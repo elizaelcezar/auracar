@@ -1607,6 +1607,52 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   #av-drive .drv-search{height:52px;border-radius:14px}
 }
 
+
+/* ===== métricas em UMA linha e instruções alinhadas ===== */
+@media (max-aspect-ratio:1/1){
+  .n3-top{width:calc(100% - 14px);align-items:stretch;gap:6px}
+  .n3-top .n3-back{width:38px;min-width:38px;height:auto;min-height:0;border-radius:12px}
+  .n3-metrics{display:flex;flex-wrap:nowrap;grid-template-columns:none;overflow:hidden}
+  .n3-m{flex:1 1 0;padding:3px 4px;min-width:0;border-top:0!important}
+  .n3-m .l{font-size:5.8px;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .n3-m .v{font-size:clamp(9.5px,2.65vw,12px);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .n3-turn{
+    top:calc(48px + env(safe-area-inset-top));
+    width:calc(100% - 60px);
+    left:50%;transform:translateX(calc(-50% + 23px));
+    padding:7px 10px;border-radius:12px;
+  }
+  .n3-next{
+    top:calc(106px + env(safe-area-inset-top));
+    width:calc(100% - 60px);
+    left:50%;transform:translateX(calc(-50% + 23px));
+  }
+  .n3-bottom{
+    width:calc(100% - 60px);
+    left:50%;transform:translateX(calc(-50% + 23px));
+    gap:5px;
+  }
+  .n3-actions .n3-btn{height:40px;font-size:clamp(10px,2.9vw,12px)}
+}
+
+
+/* ===== alinhamento exato (vence regras antigas com !important) ===== */
+.n3-turn,.n3-next,.n3-bottom{
+  width:min(1070px,calc(100% - (var(--padx)*2) - 50px))!important;
+  left:50%!important;
+  transform:translateX(calc(-50% + 25px))!important;
+}
+.n3-turn{top:calc(60px + env(safe-area-inset-top))!important}
+.n3-next{top:calc(120px + env(safe-area-inset-top))!important}
+@media (max-aspect-ratio:1/1){
+  .n3-turn,.n3-next,.n3-bottom{
+    width:calc(100% - (var(--padx)*2) - 44px)!important;
+    transform:translateX(calc(-50% + 22px))!important;
+  }
+  .n3-turn{top:calc(48px + env(safe-area-inset-top))!important}
+  .n3-next{top:calc(106px + env(safe-area-inset-top))!important}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
