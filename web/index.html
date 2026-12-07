@@ -482,7 +482,7 @@ iframe{background:#03080F;border-radius:12px}
 .lsn-actions{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
 .chipbtn{height:44px;padding:0 18px;border-radius:14px;display:flex;align-items:center;gap:8px;
  background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.18);color:#CFE6F5;font-size:13px;font-family:inherit}
-.chipbtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6}
+.chipbtn svg{width:1.15em;height:1.15em;min-width:16px;min-height:16px;fill:none;stroke:currentColor;stroke-width:1.6;flex:0 0 auto}
 .chipbtn.pri{background:rgba(63,182,255,.12);border-color:rgba(63,182,255,.4);color:#9BE7FF}
 .lsn-queue{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;max-height:80px;overflow:hidden}
 .qchip{padding:9px 13px;border-radius:11px;background:rgba(255,255,255,.025);border:1px solid rgba(96,186,255,.1);
@@ -671,7 +671,7 @@ button,.opt,.tab,.aback,.drv-go,.hl-btn,.chipbtn{touch-action:manipulation}
  border:1px solid rgba(120,200,255,.18);transition:.2s}
 .ob-btn.pri{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.5);color:#CFF2FF;
  box-shadow:0 0 34px rgba(63,182,255,.22)}
-.ob-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7}
+.ob-btn svg{width:1.2em;height:1.2em;min-width:20px;min-height:20px;fill:none;stroke:currentColor;stroke-width:1.7;flex:0 0 auto}
 .ob-btn:active{transform:scale(.99)}
 .ob-skip{margin-top:18px;font-size:12.5px;color:#4E6B80;letter-spacing:.2px}
 .ob-err{margin-top:14px;font-size:12.5px;color:#FF9D9D;max-width:520px;line-height:1.5}
@@ -689,7 +689,7 @@ body{text-rendering:optimizeLegibility}
 
 /* ---------- onboarding ---------- */
 #onboard{justify-content:center;gap:0;text-align:center}
-#onboard .ob-orb{width:clamp(88px,16vmin,150px);height:clamp(88px,16vmin,150px)}
+#onboard .ob-orb{flex:0 0 auto;width:clamp(88px,16vmin,150px);height:clamp(88px,16vmin,150px);aspect-ratio:1;min-height:88px}
 #onboard .ob-h{font-size:clamp(30px,5.6vmin,54px);line-height:1.05;margin-top:clamp(8px,1.4vmin,14px)}
 #onboard .ob-p{font-size:clamp(13px,1.5vmin,16.5px);line-height:1.65;max-width:min(660px,86vw)}
 #onboard .ob-k{margin-top:clamp(14px,2.4vmin,28px);font-size:clamp(9px,1vmin,12px)}
@@ -764,7 +764,7 @@ body{text-rendering:optimizeLegibility}
 
 /* ---------- retrato: aproveita a altura, tudo centralizado ---------- */
 @media (max-aspect-ratio: 1/1){
-  #onboard .ob-orb{width:clamp(90px,15vh,150px);height:clamp(90px,15vh,150px)}
+  #onboard .ob-orb{flex:0 0 auto;width:clamp(90px,15vh,150px);height:clamp(90px,15vh,150px);aspect-ratio:1;min-height:90px}
   #onboard .ob-h{font-size:clamp(30px,6.2vmin,44px)}
   #onboard .ob-p{font-size:clamp(13px,2.6vmin,17px)}
   #onboard .ob-actions{width:min(480px,100%)}
@@ -939,7 +939,7 @@ body{text-rendering:optimizeLegibility}
 
 /* onboarding */
 #onboard .ob-h{font-size:clamp(36px,5.8vw,72px)}
-#onboard .ob-orb{width:clamp(110px,18vmin,180px);height:clamp(110px,18vmin,180px)}
+#onboard .ob-orb{flex:0 0 auto;width:clamp(110px,18vmin,180px);height:clamp(110px,18vmin,180px);aspect-ratio:1;min-height:110px}
 #onboard .ob-btn{min-height:clamp(66px,9vw,92px);font-size:clamp(17px,2.2vw,24px);border-radius:clamp(16px,2vw,24px)}
 #onboard .ob-actions{width:min(520px,92vw)}
 #onboard .ob-step{font-size:clamp(12px,1.4vw,17px)}
