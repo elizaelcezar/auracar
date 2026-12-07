@@ -1251,10 +1251,13 @@ body{text-rendering:optimizeLegibility}
 .favrow:last-child{border-bottom:0}
 .favgo,.favadd{flex:1;display:flex;align-items:center;gap:12px;min-height:clamp(50px,6.4vw,64px);
  padding:0 clamp(14px,1.8vw,20px);text-align:left;color:#EAF6FF;font-size:clamp(14px,1.5vw,18px);background:none;border:0}
-.favrow .fi{width:1.5em;height:1.5em;border-radius:50%;background:rgba(63,182,255,.14);color:#9BE7FF;
- display:flex;align-items:center;justify-content:center;font-size:.75em;flex:0 0 auto}
+.favrow .fi{width:1.55em;height:1.55em;border-radius:50%;background:rgba(63,182,255,.14);color:#9BE7FF;
+ display:flex;align-items:center;justify-content:center;flex:0 0 auto;line-height:0;
+ box-shadow:inset 0 0 0 1px rgba(96,186,255,.10)}
+.favrow .fi svg{width:62%;height:62%;display:block;fill:currentColor;stroke:none}
+.favrow .fi svg.stroke{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 .favrow .fn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.favrow.add .fi{background:rgba(63,182,255,.2);font-size:.95em}
+.favrow.add .fi{background:rgba(63,182,255,.20);color:#BEEAFF}
 .favrow.add .favadd{color:#9BE7FF}
 .favdel{width:clamp(38px,4.6vw,48px);height:clamp(38px,4.6vw,48px);border-radius:50%;color:#6E8CA0;flex:0 0 auto}
 .favempty{padding:16px 18px;font-size:clamp(12px,1.4vw,15px);color:#44637A}
@@ -2747,8 +2750,8 @@ function renderPlaces(){
   const list=placeList();const q=($('#drv-dest').value||'').trim();
   let html='';
   if(q&&!list.some(x=>(x.name||'').toLowerCase()===q.toLowerCase()))
-    html+='<div class="favrow add"><button class="favadd" data-favadd="1"><span class="fi">+</span><span class="fn">Salvar “'+esc(q)+'”</span></button></div>';
-  html+=list.map((p,i)=>'<div class="favrow"><button class="favgo" data-place="'+i+'"><span class="fi">★</span><span class="fn">'+esc(p.name)+'</span></button><button class="favdel" data-del="'+i+'">×</button></div>').join('');
+    html+='<div class="favrow add"><button class="favadd" data-favadd="1"><span class="fi"><svg class="stroke" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></span><span class="fn">Salvar “'+esc(q)+'”</span></button></div>';
+  html+=list.map((p,i)=>'<div class="favrow"><button class="favgo" data-place="'+i+'"><span class="fi"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.11 6.5L12 17.5l-5.81 3.05 1.11-6.5-4.7-4.6 6.5-.95z"/></svg></span><span class="fn">'+esc(p.name)+'</span></button><button class="favdel" data-del="'+i+'">×</button></div>').join('');
   if(!html)html='<div class="favempty">Nenhum favorito</div>';
   el.innerHTML=html;
   el.classList.toggle('on',FAV_OPEN);
