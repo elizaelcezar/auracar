@@ -1319,6 +1319,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <div id="stage">
@@ -3189,9 +3190,28 @@ function applyGoogle(){
   el.classList.toggle('on',!!GOOGLE);
   el.title=GOOGLE?(GOOGLE.email||GOOGLE.name||'Google'):'Entrar com Google';
 }
+const GOOGLE_WEB_ID='894008723622-bv61urgj7ms7936bu5msq96lu1nig615.apps.googleusercontent.com';
 function googleSignIn(){
   if(NAT&&NAT.signIn){NAT.signIn();return}
-  toast('Login Google disponível no app instalado');
+  try{
+    if(window.google&&google.accounts&&google.accounts.oauth2){
+      const tc=google.accounts.oauth2.initTokenClient({
+        client_id:GOOGLE_WEB_ID,
+        scope:'openid email profile',
+        callback:async(resp)=>{
+          if(!resp||!resp.access_token){toast('Login cancelado');return}
+          try{
+            const r=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+resp.access_token}});
+            const u=await r.json();
+            window.__google({email:u.email,name:u.name||u.email});
+          }catch(e){toast('Falha ao ler a conta')}
+        }
+      });
+      tc.requestAccessToken();
+      return;
+    }
+  }catch(e){}
+  toast('Abra o AURACAR instalado para entrar com Google');
 }
 $('#hacc').onclick=googleSignIn;
 $('#ob-google')&&($('#ob-google').onclick=googleSignIn);

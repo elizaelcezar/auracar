@@ -2,6 +2,7 @@ package app.auracar;
 
 import android.Manifest;
 import android.app.Activity;
+import android.accounts.AccountManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
@@ -170,6 +171,39 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void pickAccount() {
+        runOnUiThread(() -> {
+            try {
+                Intent intent = AccountManager.newChooseAccountIntent(
+                        null, null, new String[]{"com.google"}, true, null, null, null, null);
+                startActivityForResult(intent, 1001);
+            } catch (Exception e) {
+                emitGoogleError("Não foi possível abrir as contas: " + e.getMessage());
+            }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 1001) {
+            if (resultCode == RESULT_OK && data != null) {
+                String email = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
+                if (email == null) email = data.getStringExtra("accountName");
+                if (email != null) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("email", email);
+                        o.put("name", email.contains("@") ? email.substring(0, email.indexOf('@')) : email);
+                        js("window.__google && window.__google(" + JSONObject.quote(o.toString()) + ")");
+                    } catch (Exception ignored) {}
+                }
+            } else {
+                js("window.__google && window.__google('{\"error\":\"cancelado\"}')");
+            }
+        }
+    }
+
     private void googleSignIn() {
         runOnUiThread(() -> {
             try {
@@ -243,7 +277,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void signIn() {
-            googleSignIn();
+            pickAccount();
         }
 
         @JavascriptInterface
