@@ -1282,6 +1282,29 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 ::-webkit-scrollbar-button{display:none;width:0;height:0}
 .cv-trips,.drv-chips,.drv-sug,.dg-list,#onboard,.view,.list,#obdlog{scrollbar-gutter:stable;overscroll-behavior:contain}
 
+
+/* confirmação minimalista */
+#confirm{position:fixed;inset:0;z-index:320;display:none;align-items:center;justify-content:center;
+ padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
+#confirm.on{display:flex}
+.cf-card{width:min(430px,100%);padding:clamp(20px,3vmin,28px);text-align:center;
+ background:linear-gradient(170deg,rgba(14,34,52,.97),rgba(5,12,20,.99));
+ border:1px solid rgba(96,186,255,.22);border-radius:clamp(18px,2.4vmin,26px);
+ box-shadow:0 40px 90px -40px #000,inset 0 1px 0 rgba(150,225,255,.10);
+ animation:cfin .22s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes cfin{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.cf-ico{width:clamp(48px,6vmin,58px);height:clamp(48px,6vmin,58px);margin:0 auto clamp(10px,2vmin,16px);
+ border-radius:50%;display:flex;align-items:center;justify-content:center;
+ background:rgba(255,90,90,.10);border:1px solid rgba(255,90,90,.28);color:#FF9D9D}
+.cf-ico svg{width:46%;height:46%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cf-t{font-size:clamp(20px,2.6vw,26px);font-weight:300;letter-spacing:-.02em;color:#EAF6FF}
+.cf-m{margin-top:8px;font-size:clamp(12px,1.4vw,15px);line-height:1.55;color:#8FB2C7}
+.cf-actions{display:flex;gap:10px;margin-top:clamp(18px,2.6vmin,26px)}
+.cf-btn{flex:1;height:clamp(48px,6.4vmin,58px);border-radius:14px;border:1px solid rgba(96,186,255,.2);
+ background:rgba(255,255,255,.03);color:#CFE6F5;font-size:clamp(13px,1.5vw,17px);font-family:inherit}
+.cf-btn.danger{background:rgba(255,90,90,.14);border-color:rgba(255,90,90,.42);color:#FFC9C9}
+.cf-btn:active{transform:scale(.99)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -1786,6 +1809,18 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
     </div>
   </div>
 </div>
+
+<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+  <div class="cf-card">
+    <div class="cf-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13"/><path d="M10 11v6M14 11v6"/></svg></div>
+    <div class="cf-t" id="cf-title">Excluir?</div>
+    <div class="cf-m" id="cf-msg"></div>
+    <div class="cf-actions">
+      <button class="cf-btn" id="cf-cancel">Cancelar</button>
+      <button class="cf-btn danger" id="cf-ok">Excluir</button>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 
@@ -2089,10 +2124,11 @@ $('#dtc-read').onclick=async()=>{
  $('#dtc').innerHTML='<div class="item">Lendo…</div>';
  try{renderDTC(parseDTC(await OBD.send('03',10000)))}catch(e){$('#dtc').innerHTML='<div class="item">Erro: '+e.message+'</div>'}
 };
-$('#dtc-clear').onclick=async()=>{
- if(!confirm('Apagar os códigos de falha e desligar a luz da injeção? Isso também zera os monitores de emissões.'))return;
+$('#dtc-clear').onclick=()=>{
  if(!connected)return toast('Conecte o adaptador OBD2 primeiro')
- try{await OBD.send('04',8000);renderDTC([]);toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
+ askConfirm('Apagar os códigos e desligar a luz da injeção? Isso também zera os monitores de emissões.','Apagar',async()=>{
+   try{await OBD.send('04',8000);renderDTC([]);toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
+ });
 };
 const LIVE=[['Carga do motor','load','%',0],['Acelerador','thr','%',0],['Ar de admissão','iat','°C',0],['MAF','maf','g/s',1],['Avanço de ignição','timing','°',1],['Temp. do óleo','oil','°C',0],['Trim curto','stft','%',1],['Trim longo','ltft','%',1],['Motor ligado há','runtime','',-1]];
 $('#live').innerHTML=LIVE.map((l,i)=>`<div class="kv"><div class="k">${l[0]}</div><div class="v"><span id="lv${i}">--</span><small> ${l[2]}</small></div></div>`).join('');
@@ -2683,7 +2719,13 @@ $('#drv-save').onclick=()=>{FAV_OPEN=!FAV_OPEN;hideSug();renderPlaces()};
 $('#drv-chips').onclick=e=>{
   const add=e.target.closest('[data-favadd]');if(add){saveCurrentPlace();return}
   const del=e.target.closest('[data-del]');
-  if(del){const l=placeList();l.splice(+del.dataset.del,1);store.set(PL_KEY,l);renderPlaces();e.stopPropagation();return}
+  if(del){
+    const idx=+del.dataset.del;const item=placeList()[idx];
+    askConfirm('Excluir “'+esc(item?item.name:'')+'” dos favoritos?','Excluir',()=>{
+      const l=placeList();l.splice(idx,1);store.set(PL_KEY,l);renderPlaces();
+    });
+    e.stopPropagation();return
+  }
   const go=e.target.closest('[data-place]');
   if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();$('#drv-dest').value=p.name;drvGo()}}
 };
@@ -3061,10 +3103,11 @@ $('#dg-read').onclick=async()=>{
   try{DGCODES=parseDTC(await OBD.send('03',9000));dgRender();diagSync();toast(DGCODES.length?DGCODES.length+' falha(s)':'Nenhuma falha')}
   catch(e){toast('Erro: '+e.message)}
 };
-$('#dg-clear').onclick=async()=>{
+$('#dg-clear').onclick=()=>{
   if(!connected){show('connect');return}
-  if(!confirm('Apagar os códigos de falha?'))return;
-  try{await OBD.send('04',8000);DGCODES=[];dgRender();toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
+  askConfirm('Apagar os códigos de falha?','Apagar',async()=>{
+    try{await OBD.send('04',8000);DGCODES=[];dgRender();toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
+  });
 };
 
 /* ---------- computador de bordo ---------- */
@@ -3100,11 +3143,32 @@ function carSync(){
 
 
 window.__auracarBack=function(){
+  const cf=document.getElementById('confirm');
+  if(cf&&cf.classList.contains('on')){closeConfirm();return true}
   const n3=document.getElementById('nav3d');
   if(n3&&n3.classList.contains('on')){n3Show(false);return true}
   if(cur&&cur!=='home'){goBack();return true}
   return false;
 };
+
+/* ---------- confirmação de exclusão ---------- */
+let __cfCb=null;
+function askConfirm(msg,okLabel,cb){
+  const m=document.getElementById('confirm');if(!m)return;
+  document.getElementById('cf-msg').textContent=msg||'';
+  document.getElementById('cf-ok').textContent=okLabel||'Excluir';
+  __cfCb=cb||null;m.classList.add('on');
+}
+function closeConfirm(){
+  const m=document.getElementById('confirm');if(m)m.classList.remove('on');__cfCb=null;
+}
+document.addEventListener('click',e=>{
+  if(e.target&&e.target.id==='confirm')closeConfirm();
+  if(e.target&&e.target.id==='cf-cancel')closeConfirm();
+  if(e.target&&e.target.id==='cf-ok'){const cb=__cfCb;closeConfirm();if(cb)cb()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeConfirm()});
+
 /* ---------- conta Google ---------- */
 let GOOGLE=store.get('mm_google',null);
 const initialsOf=t=>{const w=String(t||'G').trim().split(/\s+/);return ((w[0]||'G')[0]+((w[1]||'')[0]||'')).toUpperCase()};
