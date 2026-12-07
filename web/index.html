@@ -1636,16 +1636,16 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 
 /* ===== alinhamento exato (vence regras antigas com !important) ===== */
 .n3-turn,.n3-next,.n3-bottom{
-  width:min(1070px,calc(100% - (var(--padx)*2) - 50px))!important;
+  width:calc(100% - (var(--padx)*2))!important;
   left:50%!important;
-  transform:translateX(calc(-50% + 25px))!important;
+  transform:translateX(-50%)!important;
 }
 .n3-turn{top:calc(60px + env(safe-area-inset-top))!important}
 .n3-next{top:calc(120px + env(safe-area-inset-top))!important}
 @media (max-aspect-ratio:1/1){
   .n3-turn,.n3-next,.n3-alts,.n3-bottom{
-    width:calc(100% - (var(--padx)*2) - 44px)!important;
-    transform:translateX(calc(-50% + 22px))!important;
+    width:calc(100% - (var(--padx)*2))!important;
+    transform:translateX(-50%)!important;
   }
   .n3-turn{top:calc(48px + env(safe-area-inset-top))!important}
   .n3-next{top:calc(106px + env(safe-area-inset-top))!important}
@@ -1689,6 +1689,15 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
  background:rgba(3,12,20,.9);color:#EAF6FF;font-size:15px;font-family:inherit;padding:0 12px;outline:none}
 .vh-grid input:focus,.vh-grid select:focus{border-color:rgba(63,182,255,.6)}
 @media (max-aspect-ratio:1/1){.vh-grid{grid-template-columns:1fr 1fr;gap:8px}}
+
+
+/* marcadores de pedágio e obra na rota */
+.n3-mark{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(0,0,0,.35);backdrop-filter:blur(4px);box-shadow:0 6px 16px -6px rgba(0,0,0,.8)}
+.n3-mark svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.n3-mark.toll{background:rgba(255,196,120,.94);color:#2A1804;border-color:#FFE2B8;
+  box-shadow:0 0 18px rgba(255,190,110,.55),0 6px 16px -6px rgba(0,0,0,.8)}
+.n3-mark.works{background:rgba(255,130,70,.92);color:#260B02;border-color:#FFC49B}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -3306,7 +3315,7 @@ function n3BuildSteps(route){
 
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
-  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0};
+  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[]};
 const N3_CAM={far:{zoom:13.6,pitch:0,bearing:0},mid:{zoom:16.2,pitch:52},close:{zoom:18.2,pitch:62}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
@@ -3567,6 +3576,29 @@ async function n3ToggleUnpaved(){
   if(ok){N3.avoidUnpaved=target;n3RouteScan();toast(target?'Rota sem chão':'Rota original')}
   else toast('Não foi possível recalcular agora');
 }
+function n3ClearMarks(){
+  (N3.marks||[]).forEach(m=>{try{m.remove()}catch(e){}});
+  N3.marks=[];
+}
+function n3MarkScan(){
+  if(!N3.map||!N3.scan)return;
+  n3ClearMarks();
+  const put=(kind,items,inner)=>{
+    (items||[]).slice(0,14).forEach(it=>{
+      if(it.lat==null||it.lon==null)return;
+      const el=document.createElement('div');
+      el.className='n3-mark '+kind;
+      el.innerHTML=inner;
+      el.title=(kind==='toll'?'Pedágio':kind==='works'?'Obra':'')+(it.name?' · '+it.name:'');
+      try{
+        const m=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([it.lon,it.lat]).addTo(N3.map);
+        N3.marks.push(m);
+      }catch(e){}
+    });
+  };
+  put('toll',N3.scan.tolls,'<svg viewBox="0 0 24 24"><path d="M4 20.5h16"/><path d="M7 20.5V9.2a5 5 0 0110 0v11.3"/><path d="M9.6 13.2h4.8"/></svg>');
+  put('works',N3.scan.works,'<svg viewBox="0 0 24 24"><path d="M12 4l7.5 15h-15z"/><path d="M12 10v4"/><path d="M12 16.6h.01"/></svg>');
+}
 function n3ScanRender(){
   const el=document.getElementById('n3-tolls');if(!el)return;
   if(!N3.route){el.classList.remove('on');el.innerHTML='';return}
@@ -3649,7 +3681,7 @@ async function n3RouteScan(){
   const cached=ckey?n3ScanCacheGet()[ckey]:null;
   if(cached&&Date.now()-(cached.t||0)<6*3600e3){
     N3.scan=Object.assign({tolls:[],works:[],unpaved:[],incidents:[],fuel:[]},cached.v||{});
-    try{n3FuelUi()}catch(e){}n3ScanRender();
+    try{n3FuelUi()}catch(e){}n3ScanRender();try{n3MarkScan()}catch(e){}
   }
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   g.forEach(pt=>{x0=Math.min(x0,pt[0]);x1=Math.max(x1,pt[0]);y0=Math.min(y0,pt[1]);y1=Math.max(y1,pt[1])});
@@ -3675,8 +3707,8 @@ async function n3RouteScan(){
     return '[out:json][timeout:15];(' +
       'node(around:1200,'+list+')["amenity"="fuel"];' +
       'way(around:1200,'+list+')["amenity"="fuel"];' +
-      'node(around:400,'+list+')["barrier"="toll_booth"];' +
-      'way(around:400,'+list+')["barrier"="toll_booth"];' +
+      'node(around:1800,'+list+')["barrier"="toll_booth"];' +
+      'way(around:1800,'+list+')["barrier"="toll_booth"];' +
       'way(around:350,'+list+')["highway"="construction"];' +
       'way(around:350,'+list+')["construction"];' +
       'way(around:350,'+list+')["highway"]["surface"~"unpaved|gravel|dirt|ground|earth|compacted|fine_gravel|pebblestone"];' +
@@ -3719,7 +3751,7 @@ async function n3RouteScan(){
       const lon=e.lon!=null?e.lon:(e.center&&e.center.lon);
       if(lat==null)return;
       const t=e.tags||{};
-      if(t.barrier==='toll_booth'){if(near(lat,lon,320))N3.scan.tolls.push({lat,lon,name:t.name||t.operator||''});return}
+      if(t.barrier==='toll_booth'){if(near(lat,lon,1400))N3.scan.tolls.push({lat,lon,name:t.name||t.operator||''});return}
       if(t.highway==='construction'||t.construction){if(near(lat,lon,180))N3.scan.works.push({lat,lon,name:t.name||''});return}
       if(t.surface&&/unpaved|gravel|dirt|ground|earth|compacted|fine_gravel|pebblestone/.test(t.surface)){
         if(near(lat,lon,180))N3.scan.unpaved.push({lat,lon,surface:t.surface,name:t.name||''});
@@ -3738,6 +3770,7 @@ async function n3RouteScan(){
     }catch(e){N3.scan.fuel=N3.scan.fuel||[]}
     n3FuelUi();
     n3ScanCachePut(ckey,{tolls:N3.scan.tolls,works:N3.scan.works,unpaved:N3.scan.unpaved,fuel:N3.scan.fuel});
+    try{n3MarkScan()}catch(e){}
     /* acidentes: fonte opcional (chave em mm_traffic_key) */
     try{N3.scan.incidents=await n3Incidents(x0,y0,x1,y1)}catch(e){N3.scan.incidents=[]}
     n3ScanRender();
@@ -4454,6 +4487,7 @@ function n3ClearRoute(){
     });
     try{if(N3.map&&N3.map.getSource('route'))N3.map.removeSource('route')}catch(e){}
     (N3.poi||[]).forEach(m=>{try{m.remove()}catch(e){}});N3.poi=[];
+  try{n3ClearMarks()}catch(e){}
   }catch(e){}
 }
 function n3End(){
