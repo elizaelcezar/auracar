@@ -240,11 +240,14 @@ public class MainActivity extends Activity {
 
                             @Override
                             public void onError(GetCredentialException e) {
-                                emitGoogleError(e.getMessage());
+                                String msg = e.getMessage() == null ? "falha no login" : e.getMessage();
+                                emitGoogleError(msg);
+                                if (!msg.toLowerCase().contains("cancel")) pickAccount();
                             }
                         });
             } catch (Exception e) {
                 emitGoogleError(e.getMessage());
+                pickAccount();
             }
         });
     }
@@ -277,7 +280,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void signIn() {
-            pickAccount();
+            googleSignIn();
         }
 
         @JavascriptInterface
