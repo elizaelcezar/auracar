@@ -3675,7 +3675,11 @@ async function n3Geocode(q){
   return {name:q,lat:null,lon:null};
 }
 async function n3Start(dest,stops,destPos){
-  if(!window.maplibregl){toast('Mapa 3D indisponível');openMaps(dest,stops);return}
+  if(!window.maplibregl){
+    toast('Mapa indisponível neste aparelho');
+    try{aSay&&aSay('O mapa não está disponível aqui. Toque em Google Maps para navegar.')}catch(e){}
+    show('drive');return;
+  }
   N3.dest={name:dest,lat:null,lon:null};
   N3.stops=(stops||[]).map(x=>typeof x==='string'?{name:x,lat:null,lon:null}:x);
   N3.traveled=0;N3.last=null;N3.started=Date.now();
@@ -3714,7 +3718,14 @@ async function n3Start(dest,stops,destPos){
   for(const st of N3.stops){if(st.lat==null){const g=await n3Geocode(st.name);st.lat=g.lat;st.lon=g.lon}}
   const pts=[origin];
   N3.stops.forEach(s=>{if(s.lat!=null)pts.push([s.lon,s.lat])});
-  if(destC.lat==null){n3Loading(false);n3Show(false);toast('Destino não localizado');openMaps(dest,stops);return}
+  if(destC.lat==null){
+    n3Loading(false);
+    const tm0=document.getElementById('n3-man');if(tm0)tm0.textContent='Destino não encontrado';
+    const td0=document.getElementById('n3-dist');if(td0)td0.textContent='—';
+    toast('Destino não localizado');
+    try{aSay&&aSay('Não encontrei esse destino. Diga o endereço com a cidade.')}catch(e){}
+    return;
+  }
   pts.push([destC.lon,destC.lat]);
   try{
     const [ro,rv]=await Promise.all([n3OsrmRoute(pts),n3ValhallaData(origin,destC,N3.stops,false)]);
@@ -3736,7 +3747,10 @@ async function n3Start(dest,stops,destPos){
     if(!pos&&S.sim!=='off')n3SimStart();
   }catch(e){
     n3Loading(false);
-    n3Show(false);toast('Rota indisponível — abrindo no Google Maps');openMaps(dest,stops);
+    const tm1=document.getElementById('n3-man');if(tm1)tm1.textContent='Rota indisponível';
+    const td1=document.getElementById('n3-dist');if(td1)td1.textContent='—';
+    toast('Rota indisponível agora');
+    try{aSay&&aSay('Não consegui calcular a rota agora. Você pode tocar em Google Maps ou tentar de novo.')}catch(e){}
   }
 }
 function n3ClearRoute(){
@@ -4139,7 +4153,9 @@ const aSpeak=(txt,after)=>{
   try{
   if(!('speechSynthesis' in window)){after&&after();return}
   speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';u.rate=1.03;u.pitch=1.02;
+  const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';
+  const vv=__aVoice||aPickVoice();if(vv)u.voice=vv;
+  u.rate=0.98;u.pitch=1.0;u.volume=1;
   u.onend=()=>{after&&after()};u.onerror=()=>{after&&after()};
   speechSynthesis.speak(u);
 }catch(e){after&&after()}};
@@ -4172,6 +4188,35 @@ function aIntent(t){
 
 /* ---------- AURACAR · voz inteligente ---------- */
 const aSay=aSpeak;
+let __aVoice=null;
+function aPickVoice(){
+  try{
+    if(!('speechSynthesis' in window))return null;
+    const vs=speechSynthesis.getVoices()||[];
+    if(!vs.length)return null;
+    const pt=vs.filter(v=>/^pt/i.test(v.lang||''));
+    if(!pt.length)return null;
+    const score=v=>{
+      const n=((v.name||'')+' '+(v.voiceURI||'')).toLowerCase();
+      let s=0;
+      if(/natural|neural|online|wavenet|premium|enhanced|expressive|multilingual/.test(n))s+=60;
+      if(/google/.test(n))s+=25;
+      if(/francisca|antonio|luciana|joana|thiago|daniel|maria|helena|camila|ricardo/.test(n))s+=15;
+      if(/brazil|brasil|-br|_br/.test((v.lang||'').toLowerCase()+' '+n))s+=20;
+      if(v.localService===false)s+=8;
+      return s;
+    };
+    pt.sort((a,b)=>score(b)-score(a));
+    return pt[0]||null;
+  }catch(e){return null}
+}
+function aWarmVoice(){try{__aVoice=aPickVoice()}catch(e){}}
+try{
+  if('speechSynthesis' in window){
+    speechSynthesis.onvoiceschanged=aWarmVoice;
+    setTimeout(aWarmVoice,250);setTimeout(aWarmVoice,1200);
+  }
+}catch(e){}
 const aSetAsk=t=>{const q=document.getElementById('askq');if(q)q.textContent=t};
 const aSetSub=t=>{const s=document.getElementById('asks');if(s)s.textContent=t};
 const WMO={0:'céu limpo',1:'quase limpo',2:'poucas nuvens',3:'nublado',45:'nevoeiro',48:'nevoeiro com geada',
@@ -4352,7 +4397,7 @@ function aGreet(){
   if(__greeted)return;__greeted=true;
   const h=new Date().getHours();
   const g=h<12?'Bom dia':(h<18?'Boa tarde':'Boa noite');
-  const txt=g+'. O que você quer fazer?';
+  const txt=g+'! O que você quer fazer?';
   aSetAsk(txt);
   try{
     if('speechSynthesis' in window){

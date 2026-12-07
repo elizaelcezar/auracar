@@ -13,6 +13,7 @@ import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
+import android.speech.tts.Voice;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -147,10 +148,38 @@ public class MainActivity extends Activity {
         tts = new TextToSpeech(this, status -> {
             if (status == TextToSpeech.SUCCESS) {
                 tts.setLanguage(new Locale("pt", "BR"));
+                pickBestVoice();
             }
         });
 
         requestNeededPermissions();
+    }
+
+    /* escolhe a voz pt-BR mais natural/neural disponível no aparelho */
+    private void pickBestVoice() {
+        try {
+            if (tts == null) return;
+            Voice best = null;
+            int bestScore = -1;
+            for (Voice v : tts.getVoices()) {
+                Locale l = v.getLocale();
+                if (l == null || !"pt".equals(l.getLanguage())) continue;
+                String n = (v.getName() == null ? "" : v.getName()).toLowerCase();
+                int score = 0;
+                if ("BR".equalsIgnoreCase(l.getCountry())) score += 25;
+                if (n.contains("neural") || n.contains("natural") || n.contains("wavenet")
+                        || n.contains("expressive") || n.contains("network")) score += 45;
+                if (v.getQuality() >= Voice.QUALITY_HIGH) score += 30;
+                else if (v.getQuality() >= Voice.QUALITY_NORMAL) score += 12;
+                if (v.isNetworkConnectionRequired()) score += 6;
+                if (v.getFeatures() != null
+                        && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS)) score += 5;
+                if (score > bestScore) { bestScore = score; best = v; }
+            }
+            if (best != null) tts.setVoice(best);
+            tts.setSpeechRate(0.98f);
+            tts.setPitch(1.0f);
+        } catch (Exception ignored) {}
     }
 
     private void requestNeededPermissions() {
@@ -611,13 +640,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void speak(String text) {
-            if (tts != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "auracar");
+            if (tts == null) return;
+            if (tts.getVoice() == null) pickBestVoice();
+            try { tts.stop(); } catch (Exception ignored) {}
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "auracar");
         }
 
         @JavascriptInterface
         public void stop() {
             runOnUiThread(() -> {
                 if (recognizer != null) recognizer.cancel();
+                if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
             });
         }
     }
