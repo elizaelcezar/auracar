@@ -1702,7 +1702,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 
 /* modal do veículo sem barras de rolagem */
 #vehsel .ps-card{max-width:min(520px,100%)}
-#vehsel .vh-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow-x:hidden;
+#vehsel .vh-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:visible;
   scrollbar-width:none;max-height:none}
 #vehsel .vh-grid::-webkit-scrollbar{display:none}
 #vehsel .vh-grid label{min-width:0}
@@ -1889,29 +1889,13 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 }
 .hl-head,.conn .cv-head,.diagv .cv-head,#av-car .cv-head{padding-left:58px!important}
 .carview{padding-top:calc(64px + env(safe-area-inset-top))!important;justify-content:flex-start!important}
-.lsn{
-  align-items:flex-start!important;
-  justify-content:flex-start!important;
-  padding:calc(78px + env(safe-area-inset-top)) 40px 0 calc(var(--padx) + 58px)!important;
-}
 @media (max-aspect-ratio:1/1){
   .hl,.conn,.diagv{top:calc(64px + env(safe-area-inset-top))!important}
   .hl-head,.conn .cv-head,.diagv .cv-head,#av-car .cv-head{padding-left:54px!important}
   .carview{padding-top:calc(64px + env(safe-area-inset-top))!important}
-  .lsn{padding:calc(74px + env(safe-area-inset-top)) 18px 0 calc(var(--padx) + 52px)!important;align-items:center!important}
 }
 
 
-/* ouvir: título na mesma posição das demais páginas */
-@media (min-aspect-ratio:1/1){
-  #av-listen .lsn{
-    grid-template-columns:minmax(0,640px) minmax(220px,380px)!important;
-    align-content:start!important;
-    align-items:start!important;
-  }
-  #av-listen .lsn .cover{order:2;justify-self:end}
-  #av-listen .lsn .lsn-info{order:1;padding-top:0}
-}
 
 
 /* pergunta da home mais sutil */
@@ -1933,6 +1917,21 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .cv3d-ctl button[data-car="left"].on,.cv3d-ctl button[data-car="right"].on{background:rgba(255,190,110,.18);border-color:rgba(255,190,110,.55);color:#FFE3B8}
 .cv3d-note{margin-top:6px;font-size:10px;line-height:1.45;color:#44637A;text-align:center;max-width:460px;align-self:center}
 @media (max-aspect-ratio:1/1){.cv3d-ctl button{height:30px;padding:0 10px;font-size:10.5px}}
+
+
+/* combobox estilizado (FIPE) */
+.cbox{position:relative;display:block}
+.cbox-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:80;display:none;
+  max-height:224px;overflow-y:auto;padding:5px;
+  background:rgba(6,16,26,.99);border:1px solid rgba(96,186,255,.3);border-radius:12px;
+  box-shadow:0 26px 60px -30px #000;backdrop-filter:blur(14px);scrollbar-width:thin}
+.cbox-list.on{display:block}
+.cbox-list button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;
+  min-height:38px;padding:8px 10px;border-radius:8px;border:0;background:none;color:#EAF6FF;
+  font-size:13.5px;font-family:inherit;text-align:left}
+.cbox-list button:hover,.cbox-list button.sel{background:rgba(63,182,255,.16)}
+.cbox-list button small{color:#7FA6C0;font-size:11px;flex:0 0 auto}
+.cbox-empty{padding:10px;color:#6E8CA0;font-size:12px}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -2494,16 +2493,13 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
     <div class="ps-t" id="vh-t">Confirmar veículo</div>
     <div class="vh-vin" id="vh-vin">VIN —</div>
     <div class="vh-grid">
-      <label>Marca<input id="vh-brand" list="vh-brand-list" placeholder="Peugeot" autocomplete="off"></label>
-      <label>Modelo<input id="vh-model" list="vh-model-list" placeholder="208" autocomplete="off"></label>
-      <label>Ano<input id="vh-year" list="vh-year-list" inputmode="numeric" placeholder="2015" autocomplete="off"></label>
+      <label>Marca<span class="cbox"><input id="vh-brand" placeholder="Peugeot" autocomplete="off"><div class="cbox-list" id="vh-brand-box"></div></span></label>
+      <label>Modelo<span class="cbox"><input id="vh-model" placeholder="208" autocomplete="off"><div class="cbox-list" id="vh-model-box"></div></span></label>
+      <label>Ano<span class="cbox"><input id="vh-year" inputmode="numeric" placeholder="2015" autocomplete="off"><div class="cbox-list" id="vh-year-box"></div></span></label>
       <label>Versão<input id="vh-version" placeholder="Allure 1.5"></label>
       <label>Combustível<select id="vh-fuel"><option>Flex</option><option>Gasolina</option><option>Etanol</option><option>Diesel</option><option>GNV</option></select></label>
       <label>Tanque (L)<input id="vh-tank" type="number" placeholder="50"></label>
     </div>
-    <datalist id="vh-brand-list"></datalist>
-    <datalist id="vh-model-list"></datalist>
-    <datalist id="vh-year-list"></datalist>
     <div class="stop-actions"><button class="ps-x" id="vh-cancel">Cancelar</button><button class="ps-ok" id="vh-save">Salvar</button></div>
   </div>
 </div>
@@ -5386,8 +5382,7 @@ async function fipeBrands(){
   if(__fipeBrands)return __fipeBrands;
   const j=await fipeGet('/marcas');
   __fipeBrands=(j&&Array.isArray(j))?j:[];
-  const dl=document.getElementById('vh-brand-list');
-  if(dl)dl.innerHTML=__fipeBrands.map(b=>'<option value="'+esc(b.nome)+'"></option>').join('');
+  cbSet('brand',__fipeBrands.map(b=>({value:b.nome,label:b.nome})));
   return __fipeBrands;
 }
 function fipeFindBrand(name){
@@ -5400,8 +5395,7 @@ async function fipeLoadModels(brandName){
   if(!b)return [];
   const j=await fipeGet('/marcas/'+b.codigo+'/modelos');
   __fipeModels=(j&&j.modelos)?j.modelos:[];
-  const dl=document.getElementById('vh-model-list');
-  if(dl)dl.innerHTML=__fipeModels.map(m=>'<option value="'+esc(m.nome)+'"></option>').join('');
+  cbSet('model',__fipeModels.map(m=>({value:m.nome,label:m.nome})));
   return __fipeModels;
 }
 async function fipeLoadYears(brandName,modelName){
@@ -5413,8 +5407,7 @@ async function fipeLoadYears(brandName,modelName){
   const j=await fipeGet('/marcas/'+b.codigo+'/modelos/'+m.codigo+'/anos');
   __fipeYears=(j&&Array.isArray(j))?j:[];
   __fipeModel=m;
-  const dl=document.getElementById('vh-year-list');
-  if(dl)dl.innerHTML=__fipeYears.map(a=>'<option value="'+esc(a.nome)+'"></option>').join('');
+  cbSet('year',__fipeYears.map(a=>({value:a.nome,label:String(a.nome).split(' ')[0],sub:String(a.nome).split(' ').slice(1).join(' ')})));
   return __fipeYears;
 }
 async function fipeFillDetail(brandName,modelName,yearName){
@@ -5704,6 +5697,65 @@ function initCar3D(){
   CAR3={run:true,stop(){run=false;CAR3=null}};
   loop();
 }
+
+
+/* ---------- combobox rápido e estilizado ---------- */
+const CB={brand:[],model:[],year:[]};
+function cbSet(kind,list){
+  CB[kind]=list||[];
+  const box=document.getElementById('vh-'+kind+'-box');
+  const inp=document.getElementById('vh-'+kind);
+  if(box&&inp&&document.activeElement===inp)cbRender(kind);
+}
+function cbRender(kind,ignoreValue){
+  const box=document.getElementById('vh-'+kind+'-box');
+  const inp=document.getElementById('vh-'+kind);
+  if(!box||!inp)return;
+  const q=ignoreValue?'':nrmTxt(inp.value);
+  const all=CB[kind]||[];
+  const list=(q?all.filter(o=>nrmTxt(o.label).includes(q)||nrmTxt(o.value).includes(q)):all).slice(0,120);
+  if(!list.length){
+    box.innerHTML='<div class="cbox-empty">'+(all.length?'Nada encontrado':'Carregando…')+'</div>';
+  }else{
+    box.innerHTML=list.map(o=>'<button type="button" data-v="'+esc(o.value)+'">'+
+      '<span>'+esc(o.label)+'</span>'+(o.sub?'<small>'+esc(o.sub)+'</small>':'')+'</button>').join('');
+  }
+}
+function cbOpen(kind){
+  cbRender(kind,true);
+  const box=document.getElementById('vh-'+kind+'-box');
+  if(box)box.classList.add('on');
+}
+function cbClose(kind){
+  const box=document.getElementById('vh-'+kind+'-box');
+  if(box)box.classList.remove('on');
+}
+function cbCloseAll(){document.querySelectorAll('.cbox-list.on').forEach(b=>b.classList.remove('on'))}
+['brand','model','year'].forEach(kind=>{
+  const inp=document.getElementById('vh-'+kind);
+  const box=document.getElementById('vh-'+kind+'-box');
+  if(!inp||!box)return;
+  inp.addEventListener('focus',()=>{cbOpen(kind);setTimeout(()=>{try{inp.select()}catch(e){}},10)});
+  inp.addEventListener('click',()=>{cbOpen(kind)});
+  inp.addEventListener('input',()=>{cbRender(kind);box.classList.add('on')});
+  inp.addEventListener('keydown',e=>{
+    const items=[...box.querySelectorAll('button')];
+    let i=items.findIndex(b=>b.classList.contains('sel'));
+    if(e.key==='ArrowDown'){e.preventDefault();if(!items.length)return;items[Math.min(items.length-1,i+1)].classList.add('sel');if(i>=0)items[i].classList.remove('sel');items[Math.min(items.length-1,i+1)].scrollIntoView({block:'nearest'})}
+    else if(e.key==='ArrowUp'){e.preventDefault();if(!items.length)return;items[Math.max(0,i-1)].classList.add('sel');if(i>=0)items[i].classList.remove('sel');items[Math.max(0,i-1)].scrollIntoView({block:'nearest'})}
+    else if(e.key==='Enter'){if(i>=0){e.preventDefault();items[i].click()}else cbClose(kind)}
+    else if(e.key==='Escape'){cbClose(kind)}
+  });
+  box.addEventListener('mousedown',e=>e.preventDefault());
+  box.addEventListener('click',e=>{
+    const b=e.target.closest('button[data-v]');if(!b)return;
+    inp.value=b.dataset.v;
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+    cbClose(kind);
+  });
+});
+document.addEventListener('click',e=>{if(!e.target.closest('.cbox'))cbCloseAll()});
 
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
