@@ -3675,6 +3675,8 @@ async function n3Geocode(q){
   return {name:q,lat:null,lon:null};
 }
 async function n3Start(dest,stops,destPos){
+  /* a navegação sempre abre sobre a tela de busca, para voltar e digitar outro endereço */
+  try{show('drive');const _f=document.getElementById('drv-dest');if(_f&&dest)_f.value=dest;drvBottom()}catch(e){}
   if(!window.maplibregl){
     toast('Mapa indisponível neste aparelho');
     try{aSay&&aSay('O mapa não está disponível aqui. Toque em Google Maps para navegar.')}catch(e){}
@@ -3796,7 +3798,15 @@ function openMaps(dest,stops){
   try{if(NAV){NAV.external=true;NAV.externalAt=Date.now();store.set('mm_nav',NAV)}N3.external=true}catch(e){}
   extOpen(url);
 }
-$('#n3-back').onclick=()=>{n3Show(false)};
+$('#n3-back').onclick=()=>{
+  n3Show(false);
+  try{show('drive');
+    const f=document.getElementById('drv-dest');
+    if(f&&NAV&&NAV.dest)f.value=NAV.dest;
+    drvBottom();
+  }catch(e){}
+  renderDock();
+};
 $('#n3-end').onclick=()=>askConfirm('Encerrar viagem?','Encerrar',()=>n3End());
 $('#n3-maps').onclick=()=>openMaps(N3.dest||(NAV?NAV.dest:''),N3.stops);
 document.querySelectorAll('#n3-cam button[data-cam]').forEach(b=>b.onclick=()=>n3SetCam(b.dataset.cam));
@@ -4290,6 +4300,7 @@ function aNavTo(name,pos){
   if(!name){aSay('Para onde você quer ir?');aStart();return}
   aSay('Iniciando a rota para '+name+'.');
   try{
+    show('drive');
     NAV={dest:name,stops:[],pos:pos&&isFinite(pos.lat)?{lat:+pos.lat,lon:+pos.lon}:null,at:Date.now()};
     store.set('mm_nav',NAV);
     try{tripStart(name)}catch(e){}
