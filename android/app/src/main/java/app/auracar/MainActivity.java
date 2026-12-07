@@ -9,6 +9,10 @@ import android.bluetooth.BluetoothSocket;
 import android.content.Intent;
 import android.content.ComponentName;
 import android.content.pm.PackageManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -17,6 +21,7 @@ import android.speech.tts.Voice;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.view.Surface;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.net.Uri;
@@ -78,6 +83,10 @@ public class MainActivity extends Activity {
     private ComponentName listenerComp;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
+    private SensorManager sensorMgr;
+    private SensorEventListener compassL;
+    private boolean compassOn = false;
+    private long lastHeadingAt = 0;
 
     private final MediaController.Callback mediaCb = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { emitMedia(); }
@@ -93,6 +102,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
 
         btAdapter = BluetoothAdapter.getDefaultAdapter();
+        sensorMgr = (SensorManager) getSystemService(SENSOR_SERVICE);
         msm = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
         listenerComp = new ComponentName(this, MediaListenerService.class);
 
@@ -153,6 +163,53 @@ public class MainActivity extends Activity {
         });
 
         requestNeededPermissions();
+    }
+
+    /* bússola: direção real do aparelho para girar a seta sem atraso */
+    private void startCompass() {
+        if (sensorMgr == null || compassOn) return;
+        try {
+            if (compassL == null) {
+                compassL = new SensorEventListener() {
+                    @Override
+                    public void onSensorChanged(SensorEvent event) {
+                        long now = System.currentTimeMillis();
+                        if (now - lastHeadingAt < 40) return;
+                        lastHeadingAt = now;
+                        try {
+                            float[] r = new float[9];
+                            float[] out = new float[9];
+                            SensorManager.getRotationMatrixFromVector(r, event.values);
+                            int rot = getWindowManager().getDefaultDisplay().getRotation();
+                            int ax = SensorManager.AXIS_X, ay = SensorManager.AXIS_Y;
+                            if (rot == Surface.ROTATION_90) { ax = SensorManager.AXIS_Y; ay = SensorManager.AXIS_MINUS_X; }
+                            else if (rot == Surface.ROTATION_180) { ax = SensorManager.AXIS_MINUS_X; ay = SensorManager.AXIS_MINUS_Y; }
+                            else if (rot == Surface.ROTATION_270) { ax = SensorManager.AXIS_MINUS_Y; ay = SensorManager.AXIS_X; }
+                            SensorManager.remapCoordinateSystem(r, ax, ay, out);
+                            float[] o = new float[3];
+                            SensorManager.getOrientation(out, o);
+                            float deg = (float) Math.toDegrees(o[0]);
+                            if (deg < 0) deg += 360f;
+                            js("window.__heading && window.__heading(" + deg + ")");
+                        } catch (Exception ignored) {}
+                    }
+                    @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+                };
+            }
+            Sensor rotVec = sensorMgr.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+            if (rotVec == null) rotVec = sensorMgr.getDefaultSensor(Sensor.TYPE_ORIENTATION);
+            if (rotVec != null) {
+                sensorMgr.registerListener(compassL, rotVec, SensorManager.SENSOR_DELAY_GAME);
+                compassOn = true;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void stopCompass() {
+        try {
+            if (sensorMgr != null && compassL != null) sensorMgr.unregisterListener(compassL);
+        } catch (Exception ignored) {}
+        compassOn = false;
     }
 
     /* escolhe a voz pt-BR mais natural/neural disponível no aparelho */
@@ -342,6 +399,11 @@ public class MainActivity extends Activity {
         }
 
         /** mantém a tela/CPU ativos durante navegação e gravação da viagem */
+        @JavascriptInterface
+        public void compass(boolean on) {
+            if (on) startCompass(); else stopCompass();
+        }
+
         @JavascriptInterface
         public void keepAwake(boolean on) {
             runOnUiThread(() -> {
@@ -577,6 +639,14 @@ public class MainActivity extends Activity {
 
     private static String str(String s) { return s == null ? "" : s; }
 
+    private String voiceLabel(Voice v) {
+        String n = v.getName() == null ? "" : v.getName();
+        String rede = v.isNetworkConnectionRequired() ? "Rede" : "Aparelho";
+        String q = v.getQuality() >= Voice.QUALITY_HIGH ? "alta"
+                : (v.getQuality() >= Voice.QUALITY_NORMAL ? "média" : "baixa");
+        return n + " · " + rede + " · qualidade " + q;
+    }
+
     private String appName(String pkg) {
         if (pkg == null) return "";
         try {
@@ -644,6 +714,33 @@ public class MainActivity extends Activity {
             if (tts.getVoice() == null) pickBestVoice();
             try { tts.stop(); } catch (Exception ignored) {}
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "auracar");
+        }
+
+        @JavascriptInterface
+        public String voices() {
+            JSONArray a = new JSONArray();
+            try {
+                if (tts == null) return "[]";
+                for (Voice v : tts.getVoices()) {
+                    Locale l = v.getLocale();
+                    if (l == null || !"pt".equals(l.getLanguage())) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("name", v.getName());
+                    o.put("label", voiceLabel(v));
+                    a.put(o);
+                }
+            } catch (Exception ignored) {}
+            return a.toString();
+        }
+
+        @JavascriptInterface
+        public void setVoice(String name) {
+            try {
+                if (tts == null || name == null || name.isEmpty()) return;
+                for (Voice v : tts.getVoices()) {
+                    if (name.equals(v.getName())) { tts.setVoice(v); return; }
+                }
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface
