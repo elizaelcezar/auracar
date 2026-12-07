@@ -1714,6 +1714,20 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   #vehsel .stop-actions{margin-top:8px}
 }
 
+
+/* posição final dos blocos e altura do voltar */
+.n3-turn,.n3-next,.n3-alts,.n3-bottom{
+  left:50%!important;
+  transform:translateX(-50%)!important;
+  width:min(1120px,calc(100% - (var(--padx)*2)))!important;
+  box-sizing:border-box;
+}
+.n3-alts{top:calc(152px + env(safe-area-inset-top))!important}
+@media (max-aspect-ratio:1/1){
+  .n3-alts{top:calc(138px + env(safe-area-inset-top))!important}
+  .n3-top .n3-back{height:34px!important;min-height:34px!important;align-self:flex-start;border-radius:10px}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
