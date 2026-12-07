@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<script>document.documentElement.className+=" booting";</script>
 <meta name="theme-color" content="#050D16">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -1932,6 +1933,11 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .cbox-list button:hover,.cbox-list button.sel{background:rgba(63,182,255,.16)}
 .cbox-list button small{color:#7FA6C0;font-size:11px;flex:0 0 auto}
 .cbox-empty{padding:10px;color:#6E8CA0;font-size:12px}
+
+
+/* evita piscar outra tela ao recarregar */
+html.booting #home,html.booting .airview,html.booting .view,
+html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{visibility:hidden!important}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -6191,14 +6197,18 @@ if(__demo){S.sim=__demo;saveS()}
 applyAccent();$('#carname').textContent=S.name;try{renderHomeModel()}catch(e){}setStatus();renderContacts();hlSync();lsSync();renderTrips();renderPlaces();applyGoogle();renderDock();alertsEval();if(TRIP&&!__tripIv)__tripIv=setInterval(tripTick,1000);
 const qv=new URLSearchParams(location.search).get('view');
 const prof=store.get('mm_profile');
-if(!prof && !qv){$('#onboard').classList.add('on');}
+if(!prof && !qv){$('#onboard').classList.add('on');requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}});}
 else{
   const saved=store.get('mm_view','home');
   const target=qv?( (qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home' ):saved;
   show(target,{noSave:true});
-  /* volta exatamente para onde estava: se a navegação estava aberta, retoma */
-  if(!qv&&store.get('mm_navopen',false)&&NAV)setTimeout(()=>{try{n3Resume()}catch(e){}},400);
+  /* volta exatamente para onde estava: se a navegação estava aberta, retoma já */
+  if(!qv&&store.get('mm_navopen',false)&&NAV){
+    try{n3Resume()}catch(e){}
+  }
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}}));
+  setTimeout(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}},1600);
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
   setTimeout(()=>{try{ensureThree(()=>{})}catch(e){}},3000);
   try{
