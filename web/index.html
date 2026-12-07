@@ -3684,14 +3684,14 @@ $('#drv-chips').onclick=e=>{
   if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
     FAV_OPEN=false;renderPlaces();
     if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};drvBottom();aNavTo(p.name,{lat:p.lat,lon:p.lon})}
-    else{aGoQuick(kind)}
+    else{aAskPlace(kind)}
     return}
   const set=e.target.closest('[data-set]');
   if(set){
     const kind=set.dataset.set;
     const typed=($('#drv-dest').value||'').trim();
     if(typed){aSavePlace(kind,typed);FAV_OPEN=true;setTimeout(renderPlaces,300)}
-    else{aGoQuick(kind)}
+    else{aAskPlace(kind)}
     return}
   const add=e.target.closest('[data-favadd]');if(add){saveCurrentPlace();return}
   const del=e.target.closest('[data-del]');
@@ -6174,13 +6174,19 @@ function aDate(){
   const d=new Date();
   aSay('Hoje é '+DIAS[d.getDay()]+', '+d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear()+'.');
 }
+function aAskPlace(kind){
+  __pendingSet=kind;
+  try{if(recog&&recog.abort)recog.abort();else if(recog&&recog.stop)recog.stop()}catch(e){}
+  try{if(NATSP&&NATSP.stop)NATSP.stop()}catch(e){}
+  listening=false;
+  const q=kind==='home'?'Qual o endereço da casa?':'Qual o endereço do trabalho?';
+  aSetAsk(q);
+  aSay(q,()=>{setTimeout(()=>{try{aStart()}catch(e){}},350)});
+}
 async function aSavePlace(kind,addr){
   addr=(addr||'').trim();
-  if(!addr){
-    if(kind==='home')aSay('Qual o endereço da casa?');
-    else aSay('Qual o endereço do trabalho?');
-    __pendingSet=kind;aStart();return;
-  }
+  if(!addr){aAskPlace(kind);return}
+  if(__pendingSet===kind)__pendingSet=null;
   const g=await n3Geocode(addr);
   const key=kind==='home'?'mm_home':'mm_work';
   store.set(key,{name:addr,lat:g.lat,lon:g.lon,at:Date.now()});
@@ -6323,7 +6329,7 @@ try{
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let listening=false,recog=null,firstTap=true;
 function aStart(){
-  if(listening){try{recog&&recog.stop()}catch(e){} try{NATSP&&NATSP.stop()}catch(e){} return}
+  if(listening&&(recog||(NATSP&&NATSP.listen))){try{recog&&recog.stop()}catch(e){} try{NATSP&&NATSP.stop()}catch(e){} return}
   if(NATSP&&NATSP.listen){
     listening=true;$('#orbwrap').classList.add('listening');$('#orb').classList.add('listening');
     $('#askq').textContent='Estou ouvindo';
