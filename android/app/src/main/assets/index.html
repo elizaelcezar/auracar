@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#000814">
+<meta name="theme-color" content="#050D16">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>AURACAR</title>
@@ -1264,8 +1267,10 @@ body{text-rendering:optimizeLegibility}
 .cv-car img{max-height:30vh}
 .cv-alerts{width:100%}
 .cv-right{justify-content:center}
-.cv-trips{flex:1;min-height:0;max-height:none;display:flex;flex-direction:column}
-.cv-trips #trip-list,.cv-trips #trip-now{overflow-y:auto}
+.cv-trips{flex:0 0 auto;min-height:0;max-height:none;display:flex;flex-direction:column;margin-bottom:clamp(10px,2vmin,20px)}
+.cv-trips #trip-now{overflow:visible}
+.cv-trips #trip-list{max-height:clamp(118px,22vh,206px);overflow-y:auto;padding-bottom:8px;
+ -webkit-mask-image:linear-gradient(to bottom,#000 84%,transparent 100%);mask-image:linear-gradient(to bottom,#000 84%,transparent 100%)}
 @media (max-aspect-ratio:1/1){
   .cv-car img{max-height:26vh}
 }
@@ -1314,6 +1319,16 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 @media (max-aspect-ratio:1/1){
   .carview{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
   .cv-trips{margin-bottom:16px}
+}
+
+
+/* veículo cabe na tela com respiro inferior */
+@media (min-aspect-ratio: 1/1){
+  .cv-car img{max-height:26vh}
+  .cv-cell{padding:clamp(12px,1.9vmin,22px)}
+  .cv-cell .v{font-size:clamp(34px,5vw,60px)}
+  .cv-trips #trip-list{max-height:clamp(96px,15vh,140px)}
+  .carview{padding-top:calc(70px + env(safe-area-inset-top));padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 
 </style>
