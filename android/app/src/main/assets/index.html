@@ -1479,8 +1479,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 }
 
 
-.lsn-note{display:none;margin-top:12px;font-size:clamp(11px,1.25vw,13.5px);line-height:1.5;color:#6E8CA0;max-width:60ch}
-.lsn-note.on{display:block}
 
 
 /* métricas completas (início, chegada, rodados, faltam, duração) compactas */
@@ -1678,6 +1676,19 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .hacc.hdl{background:rgba(63,182,255,.10);border-color:rgba(63,182,255,.4);color:#BFEFFF}
 .hacc.hdl svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .hacc.hdl:active{transform:scale(.94)}
+
+
+/* confirmar veículo */
+#vehsel{position:fixed;inset:0;z-index:322;display:none;align-items:center;justify-content:center;
+ padding:18px;background:rgba(2,7,12,.64);backdrop-filter:blur(10px)}
+#vehsel.on{display:flex}
+.vh-vin{font-size:11px;letter-spacing:.12em;color:#5E7F94;margin-bottom:12px;text-transform:uppercase}
+.vh-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:52vh;overflow-y:auto}
+.vh-grid label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#7FA6C0}
+.vh-grid input,.vh-grid select{height:44px;border-radius:11px;border:1px solid rgba(96,186,255,.22);
+ background:rgba(3,12,20,.9);color:#EAF6FF;font-size:15px;font-family:inherit;padding:0 12px;outline:none}
+.vh-grid input:focus,.vh-grid select:focus{border-color:rgba(63,182,255,.6)}
+@media (max-aspect-ratio:1/1){.vh-grid{grid-template-columns:1fr 1fr;gap:8px}}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -1880,6 +1891,8 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
         <button class="btn" id="s-voice-test">Testar</button>
       </div>
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Vozes femininas e masculinas do sistema. Toque em Testar para ouvir.</p>
+      <h3>Veículo</h3>
+      <button class="btn" id="set-veh">Confirmar marca, modelo e ano</button>
       <p style="color:var(--dim);font-size:18px;margin:6px 0">Todos os valores do painel vêm do OBD2 do carro. O que o veículo não informar aparece como “--”.</p>
     </div>
   </div>
@@ -2042,7 +2055,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
         <button class="chipbtn" id="ls-access" style="display:none">Controle do YouTube Music</button>
         <button class="chipbtn" id="ls-switch" style="display:none">Trocar player</button>
       </div>
-      <div class="lsn-note" id="ls-note">No navegador, este player controla apenas o áudio desta aba. No app instalado, ele comanda Spotify, YouTube Music e outros players.</div>
       <div class="lsn-queue" id="ls-queue"></div>
     </div>
   </div>
@@ -2090,7 +2102,10 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
     <div class="cv-head">
       <div><div class="hl-k">Computador de bordo</div><div class="cv-h" id="cv-title">Verificando o carro</div>
         <div class="cv-s" id="cv-sub">conecte o OBD2 para ler os sensores</div></div>
-      <div class="cv-badge" id="cv-badge"><span class="gd"></span><span id="cv-badgetxt">desconectado</span></div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="chipbtn" id="car-edit">Veículo</button>
+        <div class="cv-badge" id="cv-badge"><span class="gd"></span><span id="cv-badgetxt">desconectado</span></div>
+      </div>
     </div>
 
     <div class="cv-main">
@@ -2203,6 +2218,22 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
       <button class="n3-btn" id="n3-maps">Google Maps</button>
       <button class="n3-btn danger" id="n3-end">Encerrar</button>
     </div>
+  </div>
+</div>
+
+<div id="vehsel" role="dialog" aria-modal="true" aria-labelledby="vh-t">
+  <div class="ps-card">
+    <div class="ps-t" id="vh-t">Confirmar veículo</div>
+    <div class="vh-vin" id="vh-vin">VIN —</div>
+    <div class="vh-grid">
+      <label>Marca<input id="vh-brand" placeholder="Peugeot"></label>
+      <label>Modelo<input id="vh-model" placeholder="208"></label>
+      <label>Ano<input id="vh-year" inputmode="numeric" placeholder="2015"></label>
+      <label>Versão<input id="vh-version" placeholder="Allure 1.5"></label>
+      <label>Combustível<select id="vh-fuel"><option>Flex</option><option>Gasolina</option><option>Etanol</option><option>Diesel</option><option>GNV</option></select></label>
+      <label>Tanque (L)<input id="vh-tank" type="number" placeholder="50"></label>
+    </div>
+    <div class="stop-actions"><button class="ps-x" id="vh-cancel">Cancelar</button><button class="ps-ok" id="vh-save">Salvar</button></div>
   </div>
 </div>
 
@@ -4710,7 +4741,6 @@ function mediaRender(){
   const acc=$('#ls-access');
   if(acc){let has=true;try{has=NATM?!!NATM.hasAccess():true}catch(e){}acc.style.display=(NATM&&!has)?'flex':'none'}
   const sw=$('#ls-switch');if(sw)sw.style.display=NATM?'flex':'none';
-  const note=$('#ls-note');if(note)note.classList.toggle('on',!NATM);
   if(sysMedia()){
     const t=$('#ls-title'),a=$('#ls-artist'),lp=$('#ls-play'),art=$('#ls-initials');
     if(t)t.textContent=SYS.title;
@@ -4780,6 +4810,55 @@ $('#ls-switch').onclick=psOpen;
 
 
 $('#h-dl').onclick=()=>extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk');
+
+/* ---------- confirmação do veículo ---------- */
+const VEH_KEY='mm_vehicle';
+const VIN_WMI={'VF3':'Peugeot','VF7':'Citroën','VF1':'Renault','VF2':'Renault','VF6':'Renault','936':'Peugeot','9BD':'Volkswagen',
+  '93H':'Honda','9BW':'Volkswagen','9BF':'Ford','9BG':'Chevrolet','9BR':'Toyota','9BM':'Mercedes-Benz','8AP':'Fiat','93W':'Fiat','9C2':'Honda'};
+const VIN_YEAR={A:2010,B:2011,C:2012,D:2013,E:2014,F:2015,G:2016,H:2017,J:2018,K:2019,L:2020,M:2021,N:2022,P:2023,R:2024,S:2025,T:2026};
+function vinDecode(vin){
+  if(!vin||vin.length<10)return {};
+  const w=vin.slice(0,3).toUpperCase();
+  const y=VIN_YEAR[vin[9].toUpperCase()]||null;
+  return {brand:VIN_WMI[w]||'',year:y};
+}
+function vehOpen(){
+  const v=store.get(VEH_KEY,null)||{};
+  const p=store.get('mm_profile',null)||{};
+  const d=vinDecode(p.vin);
+  const set=(id,val)=>{const el=document.getElementById(id);if(el)el.value=val==null?'':val};
+  const vinEl=document.getElementById('vh-vin');
+  if(vinEl)vinEl.textContent=p.vin?('VIN '+p.vin):'VIN não disponível';
+  set('vh-brand',v.brand||d.brand||'');
+  set('vh-model',v.model||'');
+  set('vh-year',v.year||d.year||'');
+  set('vh-version',v.version||'');
+  set('vh-fuel',v.fuel||'Flex');
+  set('vh-tank',v.tank||S.tank||50);
+  document.getElementById('vehsel').classList.add('on');
+}
+function vehClose(skip){
+  document.getElementById('vehsel').classList.remove('on');
+  if(skip)store.set('mm_veh_skip',1);
+}
+function vehSave(){
+  const g=id=>{const el=document.getElementById(id);return el?el.value.trim():''};
+  const v={brand:g('vh-brand'),model:g('vh-model'),year:+g('vh-year')||null,version:g('vh-version'),
+    fuel:g('vh-fuel')||'Flex',tank:+g('vh-tank')||50,at:Date.now()};
+  store.set(VEH_KEY,v);
+  store.set('mm_veh_skip',1);
+  if(v.tank){S.tank=v.tank;saveS()}
+  if(v.model){S.name=v.model;saveS();const cn=document.getElementById('carname');if(cn)cn.textContent=v.model}
+  vehClose(false);
+  toast('Veículo confirmado');
+  try{aSay&&aSay('Veículo confirmado: '+[v.brand,v.model,v.year,v.version].filter(Boolean).join(' '))}catch(e){}
+}
+document.getElementById('vh-cancel').onclick=()=>vehClose(true);
+document.getElementById('vh-save').onclick=vehSave;
+document.getElementById('vehsel').onclick=e=>{if(e.target&&e.target.id==='vehsel')vehClose(true)};
+document.getElementById('car-edit').onclick=vehOpen;
+document.getElementById('set-veh').onclick=vehOpen;
+
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
   const sel=document.getElementById('s-voice');if(!sel)return;
@@ -5223,6 +5302,9 @@ else{
   if(!qv&&store.get('mm_navopen',false)&&NAV)setTimeout(()=>{try{n3Resume()}catch(e){}},400);
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
+  try{
+    if(store.get('mm_profile')&&!store.get(VEH_KEY)&&!store.get('mm_veh_skip'))setTimeout(()=>{try{vehOpen()}catch(e){}},2600);
+  }catch(e){}
 try{const vsel=store.get('mm_voice','');if(vsel&&NATSP&&NATSP.setVoice)NATSP.setVoice(vsel)}catch(e){}
 }
 </script>
