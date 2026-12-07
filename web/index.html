@@ -2838,8 +2838,10 @@ document.addEventListener('click',e=>{
   const r=e.target.closest('[data-dest]');
   if(r){const d=decodeURIComponent(r.dataset.dest||'');if(d){show('drive');setTimeout(()=>{$('#drv-dest').value=d;drvGo()},260)}}
 });
+window.addEventListener('pagehide',()=>{try{n3SaveState(true)}catch(e){}});
 document.addEventListener('visibilitychange',()=>{
   if(TRIP)store.set(TRIP_KEY,TRIP);
+  try{n3SaveState(true)}catch(e){}
   if(document.visibilityState==='visible'){
     try{if(N3.route){n3Fresh();if(N3.external){N3.external=false;N3.offSince=0;if(N3.last)n3Reroute(N3.last[0],N3.last[1])}}}catch(e){}
     try{mediaRefresh()}catch(e){}
@@ -3435,6 +3437,7 @@ async function n3Reroute(lng,lat){
     n3Metrics();
     n3Center(500);
     n3Loading(false);
+    n3SaveState(true);
     n3TollsScan();
     toast('Rota recalculada');
   }catch(e){
@@ -3541,6 +3544,7 @@ function n3Fix(pos){
   N3.progT=setTimeout(()=>{N3.prog=false},720);
   n3PlaceArrow([lng,lat],heading!=null?heading:0);
   n3Metrics();
+  n3SaveState();
   /* rota ainda válida? recalcula durante toda a viagem */
   const off=n3DistToRoute(lng,lat);
   const along=Math.max(0,N3.traveled-(N3.base||0));
@@ -3573,6 +3577,66 @@ function n3SimStart(){
     n3Metrics();
     if(i>=coords.length-1){clearInterval(N3.sim);N3.sim=null;toast('Destino alcançado')}
   },900);
+}
+const NAVSTATE_KEY='mm_navstate';
+let __n3saveAt=0;
+function n3SaveState(force){
+  if(!N3.route||!NAV)return;
+  const now=Date.now();
+  if(!force&&now-__n3saveAt<4000)return;
+  __n3saveAt=now;
+  try{
+    store.set(NAVSTATE_KEY,{
+      dest:N3.dest,stops:N3.stops,origin:N3.origin,route:N3.route,
+      traveled:N3.traveled,base:N3.base,started:N3.started,cam:N3.cam,
+      heading:N3.heading,last:N3.last,avoid:!!N3.avoid,updated:now
+    });
+  }catch(e){}
+}
+/* retoma a navegação salva sem recalcular a rota */
+function n3Restore(){
+  let st=null;try{st=store.get(NAVSTATE_KEY,null)}catch(e){}
+  if(!st||!st.route||!st.route.geometry||!st.dest)return false;
+  if(Date.now()-(st.updated||0)>6*3600e3){store.set(NAVSTATE_KEY,null);return false}
+  N3.dest=st.dest;
+  N3.stops=st.stops||[];
+  N3.origin=st.origin||null;
+  N3.route=st.route;
+  N3.traveled=st.traveled||0;
+  N3.base=st.base||0;
+  N3.started=st.started||Date.now();
+  N3.last=st.last||null;
+  N3.heading=st.heading!=null?st.heading:null;
+  N3.cam=st.cam||'mid';
+  N3.avoid=!!st.avoid;
+  N3.rerouting=false;N3.offSince=0;N3.badTunnel=0;N3.speed=0;N3.tunnel=false;
+  show('drive');
+  n3Show(true);
+  n3InitMap();
+  const center=N3.last||N3.origin||(N3.route.geometry.coordinates&&N3.route.geometry.coordinates[0]);
+  if(N3.map){
+    try{N3.map.resize()}catch(e){}
+    if(center)N3.map.jumpTo({center:center});
+    n3SetCam(N3.cam);
+  }
+  n3BuildSteps(N3.route);
+  n3DrawRoute(N3.route);
+  n3Metrics();
+  n3Loading(false);
+  if(N3.last)n3PlaceArrow(N3.last,N3.heading||0);
+  try{n3TollsScan()}catch(e){}
+  if(navigator.geolocation){
+    if(N3.watch!=null){try{navigator.geolocation.clearWatch(N3.watch)}catch(e){}}
+    N3.watch=navigator.geolocation.watchPosition(n3Fix,()=>{},{enableHighAccuracy:true,maximumAge:2000,timeout:10000});
+    n3Heartbeat();
+    n3Fresh();
+  }
+  renderDock();
+  return true;
+}
+function n3Warm(){
+  try{n3StyleFor(n3EffectiveTheme()).catch(()=>{})}catch(e){}
+  try{if(!N3.map)n3InitMap()}catch(e){}
 }
 function n3Loading(on,txt){
   const v=document.getElementById('nav3d');
@@ -3661,6 +3725,7 @@ async function n3Start(dest,stops,destPos){
     n3DrawRoute(N3.route);
     n3Metrics();
     n3Loading(false);
+    n3SaveState(true);
     n3TollsScan();
     if(N3.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(N3.watch);
     if(navigator.geolocation){
@@ -3674,6 +3739,15 @@ async function n3Start(dest,stops,destPos){
     n3Show(false);toast('Rota indisponível — abrindo no Google Maps');openMaps(dest,stops);
   }
 }
+function n3ClearRoute(){
+  try{
+    ['route-line','route-glow','route-casing'].forEach(id=>{
+      try{if(N3.map&&N3.map.getLayer(id))N3.map.removeLayer(id)}catch(e){}
+    });
+    try{if(N3.map&&N3.map.getSource('route'))N3.map.removeSource('route')}catch(e){}
+    (N3.poi||[]).forEach(m=>{try{m.remove()}catch(e){}});N3.poi=[];
+  }catch(e){}
+}
 function n3End(){
   n3Show(false);
   if(N3.watch!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(N3.watch)}catch(e){}N3.watch=null}
@@ -3684,6 +3758,8 @@ function n3End(){
   try{if(NAT&&NAT.keepAwake&&!TRIP)NAT.keepAwake(false)}catch(e){}
   const tt=document.getElementById('n3-tolls');if(tt){tt.classList.remove('on');tt.innerHTML=''}
   if(NAV){NAV=null;store.set('mm_nav',null)}
+  try{store.set(NAVSTATE_KEY,null)}catch(e){}
+  n3ClearRoute();
   if(TRIP)tripEnd(true);
   renderDock();
 }
@@ -3805,6 +3881,8 @@ $('#docknav').onclick=e=>{if(e.target.closest('#docknav-x'))return;n3Resume()};
 function n3Resume(){
   if(!NAV){show('drive');return}
   if(N3.route){show('drive');n3Show(true);renderDock();return}
+  /* rota salva: retoma sem consultar servidor */
+  try{if(n3Restore())return}catch(e){}
   show('drive');
   n3Start(NAV.dest||'',NAV.stops||[],NAV.pos||null);
 }
@@ -4370,6 +4448,7 @@ else{
   /* volta exatamente para onde estava: se a navegação estava aberta, retoma */
   if(!qv&&store.get('mm_navopen',false)&&NAV)setTimeout(()=>{try{n3Resume()}catch(e){}},400);
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
+  setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
 }
 </script>
 </body>
