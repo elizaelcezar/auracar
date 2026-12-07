@@ -45,3 +45,6 @@ A versão web só suporta BLE ou USB/Serial.
 
 ## Aviso
 Projeto pessoal, sem vínculo com Peugeot/Stellantis. Use com responsabilidade; não opere a tela enquanto dirige.
+
+## Limitações e roadmap
+- Carro 3D, luzes, setas, limpador e lâmpada queimada não vêm do OBD2 padrão; plano em [docs/ROADMAP-3D.md](docs/ROADMAP-3D.md).

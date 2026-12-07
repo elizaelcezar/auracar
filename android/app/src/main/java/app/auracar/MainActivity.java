@@ -158,8 +158,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web == null) { finish(); return; }
+        web.evaluateJavascript("(window.__auracarBack && window.__auracarBack()) ? 'true' : 'false'", value -> {
+            if (value == null || !value.contains("true")) finish();
+        });
     }
 
     private void js(final String code) {
