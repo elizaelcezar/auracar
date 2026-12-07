@@ -2010,9 +2010,16 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 /* HUD some sozinho e volta ao toque */
 #nav3d .n3-top,#nav3d .n3-turn,#nav3d .n3-next,#nav3d .n3-bottom,
 #nav3d .n3-cam,#nav3d .n3-fuel{transition:opacity .38s ease}
-#nav3d.hudhide .n3-top,#nav3d.hudhide .n3-turn,#nav3d.hudhide .n3-next,
-#nav3d.hudhide .n3-bottom,#nav3d.hudhide .n3-cam,#nav3d.hudhide .n3-fuel{
+#nav3d.hudhide .n3-top,#nav3d.hudhide .n3-bottom,
+#nav3d.hudhide .n3-cam,#nav3d.hudhide .n3-fuel{
   opacity:0!important;pointer-events:none!important}
+#nav3d .n3-turn,#nav3d .n3-next{transition:opacity .38s ease, top .38s ease, background .38s ease}
+#nav3d.hudhide .n3-turn{top:calc(10px + env(safe-area-inset-top))!important;
+  background:rgba(5,14,24,.62)!important;backdrop-filter:blur(12px)!important}
+#nav3d.hudhide .n3-turn .n3-t{text-shadow:0 1px 2px rgba(0,0,0,.55)}
+#nav3d.hudhide .n3-next{top:calc(72px + env(safe-area-inset-top))!important}
+#nav3d.hudhide .n3-nrow{background:rgba(6,17,27,.48)!important}
+#nav3d.hudhide .n3-turn,#nav3d.hudhide .n3-next{pointer-events:none}
 
 
 /* favoritos sempre empilhados, mesmo em telas grandes */
@@ -2040,6 +2047,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .vh-mic{width:100%;height:42px;margin:-2px 0 12px;border-radius:12px;border:1px solid rgba(63,182,255,.35);
   background:rgba(63,182,255,.10);color:#BFEFFF;font-family:inherit;font-size:13px}
 .vh-mic:active{transform:scale(.99)}
+
+
+/* foto do veículo do banco compartilhado */
+#car-photo{max-height:100%;max-width:100%;object-fit:contain;display:none;
+  filter:drop-shadow(0 26px 34px rgba(0,0,0,.55));border-radius:14px}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -2463,7 +2475,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
     <div class="cv-main">
       <div class="cv-left">
-        <div class="cv-car"><canvas id="car3d" aria-label="Veículo em 3D"></canvas><span id="car3d-hint">arraste para girar</span><img id="car3d-fb" src="car.png" alt="Veículo" style="display:none"></div>
+        <div class="cv-car"><canvas id="car3d" aria-label="Veículo em 3D"></canvas><span id="car3d-hint">arraste para girar</span><img id="car-photo" alt="Veículo" style="display:none"><img id="car3d-fb" src="car.png" alt="Veículo" style="display:none"></div>
 
         <div class="cv-alerts">
           <div class="cv-ak">Avisos</div>
@@ -2770,7 +2782,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60))}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -5602,6 +5614,7 @@ function vehSave(){
   if(v.model){S.name=v.model;saveS();const cn=document.getElementById('carname');if(cn)cn.textContent=v.model}
   vehClose(false);
   try{renderHomeModel()}catch(e){}
+  try{loadCarBank().then(applyCarPhoto);applyCarPhoto()}catch(e){}
   toast('Veículo confirmado');
   try{aSay&&aSay('Veículo confirmado: '+[v.brand,v.model,v.year,v.version].filter(Boolean).join(' '))}catch(e){}
 }
@@ -6042,6 +6055,53 @@ document.getElementById('vh-voice').onclick=()=>aAskVehicle();
   const el=document.getElementById(id);
   if(el)el.addEventListener('focus',()=>{try{if(recog&&recog.abort)recog.abort();if(NATSP&&NATSP.stop)NATSP.stop()}catch(e){};__pendingVehicle=false});
 });
+
+
+/* ---------- banco de imagens dos veículos ---------- */
+let CARBANK=null;
+async function loadCarBank(){
+  if(CARBANK)return CARBANK;
+  try{
+    const r=await fetch('cars/manifest.json',{cache:'force-cache'});
+    if(!r.ok)throw 0;
+    CARBANK=await r.json();
+  }catch(e){CARBANK={cars:[]}}
+  return CARBANK;
+}
+function carImageFor(model){
+  try{
+    const n=nrmTxt(model||'');
+    if(!n||!CARBANK)return '';
+    const hit=(CARBANK.cars||[]).find(c=>(c.keys||[]).some(k=>n.includes(nrmTxt(k))));
+    return hit?('cars/'+hit.file):'';
+  }catch(e){return ''}
+}
+function applyCarPhoto(){
+  const cv=document.getElementById('car3d');
+  const hint=document.getElementById('car3d-hint');
+  const img=document.getElementById('car-photo');
+  if(!img)return;
+  const src=carImageFor((store.get('mm_vehicle',null)||{}).model||'');
+  if(src){
+    img.onload=()=>{
+      img.style.display='block';
+      if(cv)cv.style.display='none';
+      if(hint)hint.style.display='none';
+    };
+    img.onerror=()=>{
+      img.style.display='none';
+      if(cv)cv.style.display='block';
+      if(hint)hint.style.display='';
+    };
+    if(img.getAttribute('src')!==src)img.src=src;
+    else if(img.complete&&img.naturalWidth)img.onload();
+  }else{
+    img.style.display='none';
+    if(cv)cv.style.display='block';
+    if(hint)hint.style.display='';
+  }
+}
+setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}})},1200);
 
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){

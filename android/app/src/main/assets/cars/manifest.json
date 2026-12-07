@@ -1,0 +1,6 @@
+{
+  "style": "auracar-studio-v1",
+  "reference": "peugeot-208.png",
+  "note": "Banco compartilhado de imagens dos veículos. A geração automática está bloqueada por billing; adicione arquivos em cars/ e entradas aqui.",
+  "cars": []
+}
