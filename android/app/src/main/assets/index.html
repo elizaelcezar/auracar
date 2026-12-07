@@ -5375,12 +5375,26 @@ function renderStops(){
   el.innerHTML=STOPS.map((s,i)=>'<div class="stopchip"><span class="sn">'+(i+1)+'</span><span class="st">'+esc(s.name)+'</span><span class="sx" data-stopdel="'+i+'">×</span></div>').join('');
 }
 $('#drv-stops').onclick=e=>{const d=e.target.closest('[data-stopdel]');if(d){STOPS.splice(+d.dataset.stopdel,1);renderStops();drvBottom()}};
+function typedHouseNumber(q){
+  const m=String(q||'').match(/(?:^|[\s,])(\d{1,6})\s*$/);
+  return m?m[1]:'';
+}
+function mergeHouseNumber(name,typed){
+  const num=typedHouseNumber(typed);
+  if(!num)return name;
+  const n=String(name||'');
+  const re=new RegExp('(^|\D)'+num+'(\D|$)');
+  if(re.test(n))return n;
+  return n.replace(/\s+$/,'')+' '+num;
+}
 $('#drv-sug').onclick=e=>{
   const a=e.target.closest('[data-addstop]');if(a){addStop();return}
   const b=e.target.closest('[data-sug]');if(!b)return;
   const r=SUG[+b.dataset.sug];if(!r)return;
-  $('#drv-dest').value=r.name;hideSug();drvBottom();
-  if(isFinite(r.lat)&&isFinite(r.lon)){DRV_POS={lat:r.lat,lon:r.lon,name:r.name};drvRender(r.lat,r.lon,16,true)}
+  const typed=($('#drv-dest').value||'').trim();
+  const nm=mergeHouseNumber(r.name,typed);
+  $('#drv-dest').value=nm;hideSug();drvBottom();
+  if(isFinite(r.lat)&&isFinite(r.lon)){DRV_POS={lat:r.lat,lon:r.lon,name:nm};drvRender(r.lat,r.lon,16,true)}
 };
 $('#drv-dest').addEventListener('input',e=>{
   const q=e.target.value.trim();drvBottom();DRV_POS=null;
