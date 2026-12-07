@@ -29,3 +29,30 @@ Esses estados ficam na BSI (CAN proprietária PSA), fora do OBD2 genérico.
 ## Segurança
 - Não operar a tela em movimento; avisos críticos têm prioridade.
 - Alterações na CAN podem afetar o carro: testar com o veículo parado.
+
+## Bibliotecas / fontes de modelos (pesquisa)
+- **Sketchfab** — modelos gratuitos com licença CC (ex.: Peugeot 208 2012–2019 3 portas, 208 2021).
+  https://sketchfab.com/3d-models/peugeot-208-3-door-2012-2019-e564b1d9486d4c818b97b301303c08bf
+  - Download exige conta; exportar em **glTF/GLB**; modelos podem ter 500k+ vértices (precisa decimar para mobile).
+- **CGTrader / TurboSquid / Hum3D / 3DModels.org** — modelos pagos (US$ 20–150), PBR, prontos para jogo.
+  Verificar licença de **redistribuição dentro de app**; muitas permitem uso pessoal, não revenda.
+- **Não existe** uma API/biblioteca oficial que entregue “o modelo exato de qualquer carro” por VIN.
+  O mais próximo é um **registro próprio**: VIN/versão → arquivo GLB + escala + nomes das peças de luz.
+- Modelos genéricos por carroceria (hatch/sedan/SUV/picape) como fallback.
+
+## VIN → modelo
+- OBD2 entrega o **VIN** (PID 0902), não o modelo. A identificação é por decodificador:
+  - NHTSA vPIC (grátis, foco EUA) — cobertura limitada para VIN brasileiro (936...).
+  - Decodificadores pagos (Vincario, ClearVIN, CarVertical) ou base FIPE/placa no Brasil.
+  - Para o 208, mapear localmente prefixo do VIN + ano → versão (1.5 Allure).
+- Guardar o resultado no perfil (`mm_profile`) e usar como chave do modelo 3D.
+
+## Como integrar
+1. Manifesto `models.json` no servidor: `{ "vinPrefix": "...", "glb": "...", "scale": 1.0, "nodes": { "headlight": "...", "taillight": "...", "brake": "...", "reverse": "...", "indicatorL": "...", "wiper": "..." }, "license": "CC-BY ..." }`.
+2. Baixar sob demanda e cachear (não embutir dezenas de modelos no APK).
+3. Renderizar com three.js (GLTFLoader) dentro do WebView; iluminar materiais por nome.
+4. Fallback: modelo genérico + foto 2D atual.
+5. Créditos de licença na tela “Sobre”.
+
+## Limitação importante
+A maioria dos modelos de marketplace é **estática** (sem peças nomeadas). Para acender farol/seta/freio é preciso preparar o modelo (separar materiais/nós) — um trabalho por modelo, não automático.
