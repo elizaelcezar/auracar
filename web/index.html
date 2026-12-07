@@ -1212,7 +1212,7 @@ body{text-rendering:optimizeLegibility}
 .conn,.diagv,.carview,.hl{width:min(1320px,calc(100% - var(--padx)*2))!important}
 .lsn{padding-left:var(--padx)!important;padding-right:var(--padx)!important}
 .drv-top{width:min(860px,calc(100% - var(--padx)*2 - 40px))!important}
-.n3-top,.n3-turn,.n3-next,.n3-bottom{width:min(1120px,calc(100% - var(--padx)*2))!important}
+.n3-top,.n3-turn,.n3-next,.n3-alts,.n3-bottom{width:min(1120px,calc(100% - var(--padx)*2))!important}
 .view{left:var(--padx)!important;width:calc(var(--W)*1px - var(--padx)*2)!important}
 @media (max-aspect-ratio:1/1){
   .drv-top{left:var(--padx)!important;right:var(--padx)!important;width:auto!important}
@@ -1645,12 +1645,32 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .n3-turn{top:calc(60px + env(safe-area-inset-top))!important}
 .n3-next{top:calc(120px + env(safe-area-inset-top))!important}
 @media (max-aspect-ratio:1/1){
-  .n3-turn,.n3-next,.n3-bottom{
+  .n3-turn,.n3-next,.n3-alts,.n3-bottom{
     width:calc(100% - (var(--padx)*2) - 44px)!important;
     transform:translateX(calc(-50% + 22px))!important;
   }
   .n3-turn{top:calc(48px + env(safe-area-inset-top))!important}
   .n3-next{top:calc(106px + env(safe-area-inset-top))!important}
+}
+
+
+/* rotas alternativas */
+.n3-alts{position:absolute;top:calc(152px + env(safe-area-inset-top));z-index:5;display:none;gap:6px;
+  overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.n3-alts::-webkit-scrollbar{display:none}
+.n3-alts.on{display:flex}
+.n3-alt{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  background:rgba(6,17,27,.94);border:1px solid rgba(96,186,255,.22);color:#A9C6D8;
+  font-size:clamp(10.5px,1.1vw,12.5px);font-family:inherit;backdrop-filter:blur(10px);
+  box-shadow:0 12px 26px -18px #000}
+.n3-alt b{font-weight:500;color:#EAF6FF}
+.n3-alt span{color:#7FA0B6}
+.n3-alt.on{border-color:rgba(63,182,255,.65);background:rgba(16,50,78,.96);color:#DFF6FF;
+  box-shadow:0 0 18px rgba(63,182,255,.22)}
+.n3-alt.on span{color:#9BCBE6}
+@media (max-aspect-ratio:1/1){
+  .n3-alts{top:calc(138px + env(safe-area-inset-top))}
+  .n3-alt{padding:6px 10px;font-size:11px}
 }
 
 </style>
@@ -2152,6 +2172,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
     <div class="n3-dist" id="n3-dist">—</div>
   </div>
   <div class="n3-next" id="n3-next"></div>
+  <div class="n3-alts" id="n3-alts"></div>
   <div class="n3-loading" id="n3-loading"><span class="sp"></span><span id="n3-load-t">Calculando rota…</span></div>
 
   <button class="n3-fuel" id="n3-fuel" aria-label="Postos na rota">
@@ -3245,7 +3266,7 @@ function n3BuildSteps(route){
 
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
-  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false};
+  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0};
 const N3_CAM={far:{zoom:13.6,pitch:0,bearing:0},mid:{zoom:16.2,pitch:52},close:{zoom:18.2,pitch:62}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
@@ -3421,14 +3442,19 @@ const V3={1:['depart',''],2:['turn','right'],3:['turn','left'],4:['arrive',''],5
   12:['turn','uturn right'],13:['turn','uturn left'],14:['turn','sharp left'],15:['turn','left'],16:['turn','slight left'],
   17:['fork','straight'],18:['fork','right'],19:['fork','left'],20:['merge','right'],21:['merge','left'],
   22:['continue',''],23:['fork','right'],24:['fork','left'],25:['merge',''],26:['roundabout',''],27:['roundabout','']};
-async function n3OsrmRoute(pts){
+async function n3OsrmRoutes(pts,alternatives){
   const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),9000);
   try{
-    const r=await fetch(n3Url(pts),{signal:ctl.signal});
+    const url=n3Url(pts)+(alternatives?'&alternatives=2':'');
+    const r=await fetch(url,{signal:ctl.signal});
     const j=await r.json();
-    if(!j||!j.routes||!j.routes[0])return null;
-    return j.routes[0];
-  }catch(e){return null}finally{clearTimeout(t)}
+    if(!j||!j.routes||!j.routes.length)return [];
+    return j.routes;
+  }catch(e){return []}finally{clearTimeout(t)}
+}
+async function n3OsrmRoute(pts){
+  const rs=await n3OsrmRoutes(pts,false);
+  return rs[0]||null;
 }
 async function n3ValhallaData(from,dest,stops,avoidTolls,avoidBad){
   if(!from||!dest||dest.lat==null)return null;
@@ -3671,10 +3697,10 @@ async function n3Recompute(){
   const pts=[from];
   (N3.stops||[]).forEach(x=>{if(x.lat!=null)pts.push([x.lon,x.lat])});
   pts.push([N3.dest.lon,N3.dest.lat]);
-  const [ro,rv]=await Promise.all([n3OsrmRoute(pts),n3ValhallaData(from,N3.dest,N3.stops,!!N3.avoid,!!N3.avoidUnpaved)]);
-  const route=ro||rv;
-  if(!route)return false;
-  N3.route=route;N3.base=N3.traveled;N3.origin=[from[0],from[1]];
+  const [ros,rv]=await Promise.all([n3OsrmRoutes(pts,true),n3ValhallaData(from,N3.dest,N3.stops,!!N3.avoid,!!N3.avoidUnpaved)]);
+  const routes=(ros&&ros.length)?ros:(rv?[rv]:[]);
+  if(!routes.length)return false;
+  n3SetRoutes(routes);N3.base=N3.traveled;N3.origin=[from[0],from[1]];
   n3BuildSteps(N3.route);n3DrawRoute(N3.route);n3Metrics();
   n3SaveState(true);n3TollsScan();
   return true;
@@ -3989,6 +4015,7 @@ function n3Fix(pos){
   n3PlaceArrow([lng,lat],heading!=null?heading:0);
   n3Metrics();
   n3SaveState();
+  try{n3RenderAlts()}catch(e){}
   try{n3FuelWatch()}catch(e){}
   /* rota ainda válida? recalcula durante toda a viagem */
   const off=n3DistToRoute(lng,lat);
@@ -4032,7 +4059,7 @@ function n3SaveState(force){
   __n3saveAt=now;
   try{
     store.set(NAVSTATE_KEY,{
-      dest:N3.dest,stops:N3.stops,origin:N3.origin,route:N3.route,
+      dest:N3.dest,stops:N3.stops,origin:N3.origin,route:N3.route,alts:N3.alts||[],
       traveled:N3.traveled,base:N3.base,started:N3.started,cam:N3.cam,
       heading:N3.heading,last:N3.last,avoid:!!N3.avoid,updated:now
     });
@@ -4047,6 +4074,7 @@ function n3Restore(){
   N3.stops=st.stops||[];
   N3.origin=st.origin||null;
   N3.route=st.route;
+  N3.alts=st.alts||[];
   N3.traveled=st.traveled||0;
   N3.base=st.base||0;
   N3.started=st.started||Date.now();
@@ -4067,6 +4095,7 @@ function n3Restore(){
   n3BuildSteps(N3.route);
   n3DrawRoute(N3.route);
   n3Metrics();
+  n3RenderAlts();
   n3Loading(false);
   if(N3.last)n3PlaceArrow(N3.last,N3.heading||0);
   try{n3TollsScan()}catch(e){}
@@ -4120,6 +4149,74 @@ async function n3Geocode(q){
   }catch(e){}
   return {name:q,lat:null,lon:null};
 }
+function n3OffsetPoint(lng,lat,bearingDeg,distM){
+  const R=6371000,d=distM/R,br=bearingDeg*Math.PI/180;
+  const lat1=lat*Math.PI/180,lon1=lng*Math.PI/180;
+  const lat2=Math.asin(Math.sin(lat1)*Math.cos(d)+Math.cos(lat1)*Math.sin(d)*Math.cos(br));
+  const lon2=lon1+Math.atan2(Math.sin(br)*Math.sin(d)*Math.cos(lat1),Math.cos(d)-Math.sin(lat1)*Math.sin(lat2));
+  return [lon2*180/Math.PI,lat2*180/Math.PI];
+}
+async function n3FindAlternatives(origin,destC){
+  try{
+    if(!origin||!destC||destC.lat==null)return;
+    if((N3.stops||[]).length)return;
+    const g=N3.route&&N3.route.geometry&&N3.route.geometry.coordinates;
+    if(!g||g.length<4)return;
+    const i=Math.floor(g.length/2);
+    const a=g[Math.max(0,i-2)],b=g[Math.min(g.length-1,i+2)];
+    const brg=Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI;
+    const off=Math.min(7000,Math.max(1600,(N3.route.distance||4000)*0.12));
+    const c1=n3OffsetPoint(g[i][0],g[i][1],brg+90,off);
+    const c2=n3OffsetPoint(g[i][0],g[i][1],brg-90,off);
+    const dest=[destC.lon,destC.lat];
+    const rs=await Promise.all([
+      n3OsrmRoute([origin,c1,dest]),
+      n3OsrmRoute([origin,c2,dest])
+    ]);
+    const main=N3.route;
+    const out=[];
+    rs.forEach(r=>{
+      if(!r||!r.geometry)return;
+      if(r.distance>main.distance*1.28||r.distance<main.distance*0.85)return;
+      if(r.duration>main.duration*1.35)return;
+      if(Math.abs(r.distance-main.distance)<350)return;
+      if(out.some(u=>Math.abs(u.distance-r.distance)<300))return;
+      out.push(r);
+    });
+    if(out.length){N3.alts=out.slice(0,2);n3RenderAlts();n3SaveState(true)}
+  }catch(e){}
+}
+function n3RenderAlts(){
+  const el=document.getElementById('n3-alts');if(!el)return;
+  const along=Math.max(0,N3.traveled-(N3.base||0));
+  const list=[N3.route].concat(N3.alts||[]).filter(Boolean);
+  if(!N3.route||list.length<2||along>150){el.classList.remove('on');el.innerHTML='';return}
+  el.innerHTML=list.map((r,i)=>{
+    const km=r.distance>=1000?(r.distance/1000).toFixed(1).replace('.',',')+' km':Math.round(r.distance/10)*10+' m';
+    return '<button class="n3-alt'+(i===0?' on':'')+'" data-alt="'+i+'"><b>'+km+'</b><span>'+Math.max(1,Math.round(r.duration/60))+' min</span></button>';
+  }).join('');
+  el.classList.add('on');
+}
+function n3PickAlt(i){
+  const list=[N3.route].concat(N3.alts||[]).filter(Boolean);
+  if(i<=0||!list[i])return;
+  const chosen=list[i];
+  const rest=list.filter((_,k)=>k!==i);
+  N3.route=chosen;N3.alts=rest;N3.base=N3.traveled;
+  n3BuildSteps(N3.route);n3DrawRoute(N3.route);n3Metrics();n3RenderAlts();
+  n3SaveState(true);n3RouteScan();
+  toast('Rota alternativa');
+}
+function n3SetRoutes(routes){
+  const list=(routes||[]).filter(Boolean);
+  N3.route=list[0]||null;
+  N3.alts=list.slice(1,3);
+  n3RenderAlts();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('[data-alt]');
+  if(b){n3PickAlt(+b.dataset.alt)}
+});
 async function n3Start(dest,stops,destPos){
   /* a navegação sempre abre sobre a tela de busca, para voltar e digitar outro endereço */
   try{show('drive');const _f=document.getElementById('drv-dest');if(_f&&dest)_f.value=dest;drvBottom()}catch(e){}
@@ -4183,9 +4280,11 @@ async function n3Start(dest,stops,destPos){
     n3BuildSteps(N3.route);
     n3DrawRoute(N3.route);
     n3Metrics();
+    n3RenderAlts();
     n3Loading(false);
     n3SaveState(true);
     n3TollsScan();
+    n3FindAlternatives(origin,destC);
     if(N3.watch!=null&&navigator.geolocation)navigator.geolocation.clearWatch(N3.watch);
     if(navigator.geolocation){
       N3.watch=navigator.geolocation.watchPosition(n3Fix,()=>{}, {enableHighAccuracy:true,maximumAge:2000,timeout:10000});
@@ -4224,6 +4323,7 @@ function n3End(){
   if(NAV){NAV=null;store.set('mm_nav',null)}
   try{store.set(NAVSTATE_KEY,null)}catch(e){}
   n3ClearRoute();
+  N3.alts=[];N3.altSel=0;try{n3RenderAlts()}catch(e){}
   if(TRIP)tripEnd(true);
   renderDock();
 }
