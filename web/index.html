@@ -2574,7 +2574,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
       <label>Marca<span class="cbox"><input id="vh-brand" placeholder="Peugeot" autocomplete="off"><div class="cbox-list" id="vh-brand-box"></div></span></label>
       <label>Modelo<span class="cbox"><input id="vh-model" placeholder="208 Allure 1.5 Flex" autocomplete="off"><div class="cbox-list" id="vh-model-box"></div></span></label>
       <label>Ano<span class="cbox"><input id="vh-year" inputmode="numeric" placeholder="2015" autocomplete="off"><div class="cbox-list" id="vh-year-box"></div></span></label>
-      <label>Tanque (L)<input id="vh-tank" type="number" placeholder="50"></label>
+      <label>Tanque (L)<input id="vh-tank" type="number" placeholder="Automático"></label>
     </div>
     <div class="vh-sum" id="vh-sum"></div>
     <div class="stop-actions"><button class="ps-x" id="vh-cancel">Cancelar</button><button class="ps-ok" id="vh-save">Salvar</button></div>
@@ -5494,7 +5494,7 @@ $('#ls-switch').onclick=psOpen;
 const VEH_KEY='mm_vehicle';
 const VIN_WMI={'VF3':'Peugeot','VF7':'Citroën','VF1':'Renault','VF2':'Renault','VF6':'Renault','936':'Peugeot','9BD':'Volkswagen',
   '93H':'Honda','9BW':'Volkswagen','9BF':'Ford','9BG':'Chevrolet','9BR':'Toyota','9BM':'Mercedes-Benz','8AP':'Fiat','93W':'Fiat','9C2':'Honda'};
-let __vehFuel='';
+let __vehFuel='';let __tankAuto='';
 function detectFuel(text){
   const t=nrmTxt(text);
   if(/diesel/.test(t))return 'Diesel';
@@ -5504,14 +5504,22 @@ function detectFuel(text){
   if(/flex/.test(t))return 'Flex';
   return '';
 }
+function tankForModel(model){
+  const n=nrmTxt(model||'');
+  const hit=TANK_BY_MODEL.find(([k])=>n.includes(k));
+  return hit?hit[1]:null;
+}
 function vehSummary(){
   try{
     const g=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
-    const b=g('vh-brand'),m=g('vh-model'),y=g('vh-year'),t=g('vh-tank');
+    const b=g('vh-brand'),m=g('vh-model'),y=g('vh-year');
+    let t=g('vh-tank');
+    const auto=tankForModel(m);
+    if(!t&&auto){t=String(auto);const inp=document.getElementById('vh-tank');if(inp)inp.value=t}
     const fuel=__vehFuel||detectFuel(m)||'';
     const el=document.getElementById('vh-sum');
     if(!el)return;
-    const parts=[b,m,y?('ano '+y):'',fuel,t?('tanque '+t+' L'):''].filter(Boolean);
+    const parts=[b,m,y?('ano '+y):'',fuel,t?('tanque '+t+' L'+(auto?' (auto)':'')):''].filter(Boolean);
     el.textContent=parts.join(' · ');
     el.classList.toggle('on',parts.length>0);
   }catch(e){}
@@ -5533,7 +5541,8 @@ function vehOpen(){
   set('vh-brand',v.brand||d.brand||'');
   set('vh-model',v.model||'');
   set('vh-year',v.year||d.year||'');
-  set('vh-tank',v.tank||S.tank||50);
+  set('vh-tank',v.tank||'');
+  __tankAuto='';
   __vehFuel=v.fuel||detectFuel(v.model||v.version||'')||''; 
   vehSummary();
   document.getElementById('vehsel').classList.add('on');
@@ -5556,8 +5565,9 @@ function vehClose(skip){
 function vehSave(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():''};
   const model=g('vh-model');
+  const tank=+g('vh-tank')||tankForModel(model)||50;
   const v={brand:g('vh-brand'),model:model,year:+g('vh-year')||null,version:model,
-    fuel:__vehFuel||detectFuel(model)||'Flex',tank:+g('vh-tank')||50,at:Date.now()};
+    fuel:__vehFuel||detectFuel(model)||'Flex',tank:tank,at:Date.now()};
   store.set(VEH_KEY,v);
   store.set('mm_veh_skip',1);
   if(v.tank){S.tank=v.tank;saveS()}
@@ -5632,13 +5642,16 @@ async function fipeFillDetail(brandName,modelName,yearName){
   if(!j)return null;
   __vehFuel=j.Combustivel||detectFuel(j.Modelo||modelName)||__vehFuel;
   const yr=document.getElementById('vh-year');
-  if(yr&&j.AnoModelo)yr.value=String(j.AnoModelo);
+  if(yr){
+    let yv=j.AnoModelo;
+    if(!yv||yv>2100){const mm=String(y.nome||'').match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/);yv=mm?+mm[1]:new Date().getFullYear()}
+    yr.value=String(yv);
+  }
   vehSummary();
   const tank=document.getElementById('vh-tank');
   if(tank){
-    const setTank=(j.Modelo||modelName||'');
-    const hit=TANK_BY_MODEL.find(([k])=>nrmTxt(setTank).includes(k));
-    if(hit&&(!tank.value||+tank.value===50))tank.value=hit[1];
+    const hit=tankForModel(j.Modelo||modelName||'');
+    if(hit&&(!tank.value||tank.value===__tankAuto)){tank.value=hit;__tankAuto=String(hit)}
   }
   try{toast('FIPE: '+j.Modelo+' · '+j.AnoModelo+' · '+j.Combustivel)}catch(e){}
   return j;
