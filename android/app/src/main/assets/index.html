@@ -3813,7 +3813,7 @@ function n3BuildSteps(route){
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
   base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[],tollIdx:-1,freeUntil:0,follow:null,followRaf:null};
-const N3_CAM={far:{zoom:15.9,pitch:0,bearing:0},mid:{zoom:17.1,pitch:52},close:{zoom:18.5,pitch:62}};
+const N3_CAM={far:{zoom:15.9,pitch:0,bearing:0},mid:{zoom:17.4,pitch:56},close:{zoom:18.6,pitch:63}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
 N3.tunnel=false;N3.badTunnel=0;N3.speed=0;N3.avoid=false;
@@ -4739,12 +4739,24 @@ function n3FollowStart(){
           const p2=n3OffsetPoint(lng,lat,brgMove,d);
           lng=p2[0];lat=p2[1];
         }
+        const camT=N3_CAM[N3.cam]||N3_CAM.mid;
+        /* centraliza à frente do carro, deixando-o na parte de baixo da tela */
+        let clng=lng,clat=lat;
+        if(camT.pitch>10){
+          try{
+            const H=(N3.map.getContainer()&&N3.map.getContainer().clientHeight)||window.innerHeight;
+            const mpp=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,N3.map.getZoom());
+            const offFrac=(N3.cam==='close'?0.175:0.16);
+            const off=Math.min(320,offFrac*H*mpp);
+            const pp=n3OffsetPoint(lng,lat,brgView,off);
+            clng=pp[0];clat=pp[1];
+          }catch(e){}
+        }
         const c=N3.map.getCenter();
         let db=((brgView-N3.map.getBearing()+540)%360)-180;
-        const camT=N3_CAM[N3.cam]||N3_CAM.mid;
         const z=N3.map.getZoom()+(camT.zoom-N3.map.getZoom())*0.3;
         const pit=N3.map.getPitch()+(camT.pitch-N3.map.getPitch())*0.3;
-        const dl=lng-c.lng, dp=lat-c.lat;
+        const dl=clng-c.lng, dp=clat-c.lat;
         if(Math.abs(dl)>1e-7||Math.abs(dp)>1e-7||Math.abs(db)>0.12||Math.abs(z-N3.map.getZoom())>0.005||Math.abs(pit-N3.map.getPitch())>0.05){
           N3.prog=true;
           N3.map.jumpTo({center:[c.lng+dl*0.22,c.lat+dp*0.22],bearing:N3.map.getBearing()+db*0.2,zoom:z,pitch:pit});
@@ -4889,7 +4901,7 @@ function n3DrawRoute(route){
   try{
   if(!N3.map.getStyle()){N3.pendingRoute=route;return}
   const day=N3.effTheme==='day';
-  const RC={line:day?'#1E7FD0':'#5CC8FF',cas:day?'rgba(12,44,74,.55)':'rgba(2,8,14,.9)',glow:day?'rgba(30,127,208,.22)':'rgba(63,182,255,.35)'};
+  const RC={line:day?'#0E74D6':'#19C8FF',cas:day?'rgba(8,36,62,.65)':'rgba(0,10,18,.95)',glow:day?'rgba(20,120,210,.25)':'rgba(0,190,255,.42)',core:day?'rgba(255,255,255,.55)':'rgba(220,250,255,.75)'};
   const gj={type:'Feature',geometry:route.geometry};
   if(N3.map.getSource('route')){
     N3.map.getSource('route').setData(gj);
@@ -4903,7 +4915,9 @@ function n3DrawRoute(route){
     addL({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
       paint:{'line-color':RC.glow,'line-width':13,'line-blur':7}});
     addL({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.line,'line-width':8}});
+      paint:{'line-color':RC.line,'line-width':8.5}});
+    addL({id:'route-core',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':RC.core,'line-width':2.6}});
   }
   if(route.legs){
     N3.poi.forEach(m=>{try{m.remove()}catch(e){}});
