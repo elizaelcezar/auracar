@@ -1878,6 +1878,51 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   .cv-head{padding-left:52px}
 }
 
+
+/* ===== cabeçalho uniforme em todas as páginas ===== */
+.hl,.conn,.diagv{
+  top:calc(64px + env(safe-area-inset-top))!important;
+  overflow-y:auto;padding-bottom:24px;
+  transform:translateX(-50%)!important;
+  bottom:auto!important;
+  max-height:calc(100% - 84px);
+}
+.hl-head,.conn .cv-head,.diagv .cv-head,#av-car .cv-head{padding-left:58px!important}
+.carview{padding-top:calc(64px + env(safe-area-inset-top))!important;justify-content:flex-start!important}
+.lsn{
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  padding:calc(78px + env(safe-area-inset-top)) 40px 0 calc(var(--padx) + 58px)!important;
+}
+@media (max-aspect-ratio:1/1){
+  .hl,.conn,.diagv{top:calc(64px + env(safe-area-inset-top))!important}
+  .hl-head,.conn .cv-head,.diagv .cv-head,#av-car .cv-head{padding-left:54px!important}
+  .carview{padding-top:calc(64px + env(safe-area-inset-top))!important}
+  .lsn{padding:calc(74px + env(safe-area-inset-top)) 18px 0 calc(var(--padx) + 52px)!important;align-items:center!important}
+}
+
+
+/* ouvir: título na mesma posição das demais páginas */
+@media (min-aspect-ratio:1/1){
+  #av-listen .lsn{
+    grid-template-columns:minmax(0,640px) minmax(220px,380px)!important;
+    align-content:start!important;
+    align-items:start!important;
+  }
+  #av-listen .lsn .cover{order:2;justify-self:end}
+  #av-listen .lsn .lsn-info{order:1;padding-top:0}
+}
+
+
+/* pergunta da home mais sutil */
+.ask .q{
+  color:#A9C6D8!important;
+  font-weight:200!important;
+  letter-spacing:-.2px!important;
+  font-size:clamp(20px,min(2.9vw,4vh),34px)!important;
+  opacity:.95;
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
