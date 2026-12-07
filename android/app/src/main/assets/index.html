@@ -1967,7 +1967,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();drvBottom();if(NAV)$('#drv-dest').value=NAV.dest}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car')carSync();if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car')carSync();if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -2542,11 +2542,16 @@ async function drvSearch(v){
   $('#drv-dest').value=v;
 }
 async function drvGo(){
-  const d=($('#drv-dest').value||'').trim();
-  if(!d){$('#drv-dest').focus();return}
-  drvSearch(d);
-  extOpen('https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(d)+'&travelmode=driving','_blank','noopener');
-  tripStart(d);
+  const typed=($('#drv-dest').value||'').trim();
+  const dest=typed||(STOPS.length?STOPS[STOPS.length-1].name:'');
+  if(!dest){$('#drv-dest').focus();return}
+  const via=typed?STOPS.slice():STOPS.slice(0,-1);
+  drvSearch(dest);
+  NAV={dest:dest,stops:via.map(x=>x.name),at:Date.now()};
+  store.set('mm_nav',NAV);
+  tripStart(dest);
+  renderDock();
+  n3Start(dest,via,DRV_POS);
   toast('Navegação iniciada');
 }
 $('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();drvGo()}});
@@ -2729,10 +2734,13 @@ function saveCurrentPlace(){
   if(!v)return;
   const list=placeList();
   if(!list.some(x=>(x.name||'').toLowerCase()===v.toLowerCase())){
-    list.push({name:v,at:Date.now()});
+    const use=DRV_POS&&DRV_POS.name===v?DRV_POS:null;
+    list.push({name:v,at:Date.now(),lat:use?use.lat:null,lon:use?use.lon:null});
     store.set(PL_KEY,list.slice(-30));
   }
   FAV_OPEN=true;renderPlaces();drvBottom();
+  const item=list[list.length-1];
+  if(item&&item.lat==null){n3Geocode(v).then(g=>{if(g&&g.lat!=null){item.lat=g.lat;item.lon=g.lon;store.set(PL_KEY,list)}})}
 }
 function renderPlaces(){
   const el=$('#drv-chips');if(!el)return;
@@ -2758,7 +2766,10 @@ $('#drv-chips').onclick=e=>{
     e.stopPropagation();return
   }
   const go=e.target.closest('[data-place]');
-  if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();$('#drv-dest').value=p.name;drvGo()}}
+  if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();DRV_POS=null;
+    $('#drv-dest').value=p.name;hideSug();drvBottom();
+    const g=placeList()[+go.dataset.place];if(g&&g.lat!=null){DRV_POS={lat:g.lat,lon:g.lon,name:g.name};drvRender(g.lat,g.lon,16,true)}
+  }}
 };
 
 /* ---------- instruções de manobra ---------- */
@@ -2930,17 +2941,25 @@ function n3Show(on){
   if(on&&N3.map)setTimeout(()=>N3.map.resize(),150);
 }
 async function n3Geocode(q){
-  try{const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
-    const j=await r.json();if(j&&j[0])return {name:q,lat:+j[0].lat,lon:+j[0].lon}}catch(e){}
+  try{
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),7000);
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(q),{signal:ctl.signal});
+    clearTimeout(t);
+    const j=await r.json();
+    if(j&&j[0])return {name:q,lat:+j[0].lat,lon:+j[0].lon};
+  }catch(e){}
   return {name:q,lat:null,lon:null};
 }
-async function n3Start(dest,stops){
+async function n3Start(dest,stops,destPos){
   if(!window.maplibregl){toast('Mapa 3D indisponível');openMaps(dest,stops);return}
   N3.dest={name:dest,lat:null,lon:null};
   N3.stops=(stops||[]).map(x=>typeof x==='string'?{name:x,lat:null,lon:null}:x);
   N3.traveled=0;N3.last=null;N3.started=Date.now();
-  n3Show(true);
+  n3Show(true);n3SetCam('mid');
   n3el('n3-stops').innerHTML='';
+  const tc=document.getElementById('n3-turn');if(tc)tc.style.display='flex';
+  const tm=document.getElementById('n3-man');if(tm)tm.textContent='Calculando rota…';
+  const td=document.getElementById('n3-dist');if(td)td.textContent='—';
   n3Metrics();
   const pos=await Promise.race([
     new Promise(res=>{
@@ -2954,12 +2973,14 @@ async function n3Start(dest,stops){
   n3InitMap();
   if(N3.map)N3.map.jumpTo({center:origin});
   let destC=null;
-  try{destC=await n3Geocode(dest)}catch(e){destC={name:dest,lat:null,lon:null}}
+  if(destPos&&isFinite(destPos.lat)&&isFinite(destPos.lon))destC={name:dest,lat:+destPos.lat,lon:+destPos.lon};
+  else { try{destC=await n3Geocode(dest)}catch(e){destC=null} }
+  if(!destC)destC={name:dest,lat:null,lon:null};
   N3.dest=destC;
   for(const st of N3.stops){if(st.lat==null){const g=await n3Geocode(st.name);st.lat=g.lat;st.lon=g.lon}}
   const pts=[origin];
   N3.stops.forEach(s=>{if(s.lat!=null)pts.push([s.lon,s.lat])});
-  if(destC.lat==null){toast('Destino não localizado');return}
+  if(destC.lat==null){n3Show(false);toast('Destino não localizado');openMaps(dest,stops);return}
   pts.push([destC.lon,destC.lat]);
   try{
     const url='https://router.project-osrm.org/route/v1/driving/'+pts.map(p=>p[0].toFixed(6)+','+p[1].toFixed(6)).join(';')+'?overview=full&geometries=geojson&steps=true';
@@ -2976,7 +2997,7 @@ async function n3Start(dest,stops){
     }
     if(!pos&&S.sim!=='off')n3SimStart();
   }catch(e){
-    toast('Rota indisponível');
+    n3Show(false);toast('Rota indisponível — abrindo no Google Maps');openMaps(dest,stops);
   }
 }
 function n3End(){
@@ -2998,7 +3019,7 @@ $('#n3-maps').onclick=()=>openMaps(NAV?NAV.dest:(N3.dest&&N3.dest.name)||'',N3.s
 document.querySelectorAll('#n3-cam button').forEach(b=>b.onclick=()=>n3SetCam(b.dataset.cam));
 
 /* ---------- autocomplete, paradas e botão navegar ---------- */
-let SUG=[],STOPS=[],__sugT=null,__sugCtl=null;
+let SUG=[],STOPS=[],__sugT=null,__sugCtl=null,DRV_POS=null;
 function drvBottom(){
   const q=($('#drv-dest').value||'').trim();
   const has=q.length>0||STOPS.length>0;
@@ -3046,10 +3067,10 @@ $('#drv-sug').onclick=e=>{
   const b=e.target.closest('[data-sug]');if(!b)return;
   const r=SUG[+b.dataset.sug];if(!r)return;
   $('#drv-dest').value=r.name;hideSug();drvBottom();
-  if(isFinite(r.lat)&&isFinite(r.lon))drvRender(r.lat,r.lon,16,true);
+  if(isFinite(r.lat)&&isFinite(r.lon)){DRV_POS={lat:r.lat,lon:r.lon,name:r.name};drvRender(r.lat,r.lon,16,true)}
 };
 $('#drv-dest').addEventListener('input',e=>{
-  const q=e.target.value.trim();drvBottom();
+  const q=e.target.value.trim();drvBottom();DRV_POS=null;
   if(FAV_OPEN){FAV_OPEN=false;renderPlaces()}
   clearTimeout(__sugT);
   if(q.length<3){hideSug();return}
