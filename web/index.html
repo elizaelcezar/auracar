@@ -2020,6 +2020,27 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .drv-chips .favrow{width:100%!important;flex:0 0 auto!important}
 .drv-chips .favgo,.drv-chips .favadd{min-width:0}
 
+
+/* favoritos: abaixo da busca, centralizados, sem tocar na barra */
+#av-drive .drv-chips{
+  position:fixed!important;
+  left:50%!important;
+  top:calc(120px + env(safe-area-inset-top))!important;
+  transform:translateX(-50%)!important;
+  width:min(560px,calc(100% - 28px))!important;
+  margin:0!important;
+  max-height:min(62vh,430px)!important;
+  z-index:9!important;
+}
+@media (max-aspect-ratio:1/1){
+  #av-drive .drv-chips{top:calc(120px + env(safe-area-inset-top))!important;width:calc(100% - 24px)!important}
+}
+
+
+.vh-mic{width:100%;height:42px;margin:-2px 0 12px;border-radius:12px;border:1px solid rgba(63,182,255,.35);
+  background:rgba(63,182,255,.10);color:#BFEFFF;font-family:inherit;font-size:13px}
+.vh-mic:active{transform:scale(.99)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2354,8 +2375,8 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     </div>
     <div class="drv-sug" id="drv-sug"></div>
     <div class="drv-stops" id="drv-stops"></div>
-    <div class="drv-chips" id="drv-chips"></div>
   </div>
+  <div class="drv-chips" id="drv-chips"></div>
   <button class="drv-mic-big" id="drv-mic" aria-label="Falar destino">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
   </button>
@@ -2569,6 +2590,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 <div id="vehsel" role="dialog" aria-modal="true" aria-labelledby="vh-t">
   <div class="ps-card">
     <div class="ps-t" id="vh-t">Confirmar veículo</div>
+    <button class="vh-mic" id="vh-voice" type="button">🎙 Falar marca, modelo e ano</button>
     <div class="vh-vin" id="vh-vin">VIN —</div>
     <div class="vh-grid">
       <label>Marca<span class="cbox"><input id="vh-brand" placeholder="Peugeot" autocomplete="off"><div class="cbox-list" id="vh-brand-box"></div></span></label>
@@ -3516,7 +3538,13 @@ function openAlertModal(key,w){
   if(msg)msg.textContent=w.msg||'';
   if(ic)ic.textContent=w.sev==='crit'?'!':'i';
   m.classList.add('on');
-  try{aSay&&aSay((w.sev==='crit'?'Atenção. ':'Aviso. ')+(w.title||'')+'. '+(w.msg||''))}catch(e){}
+  try{
+    let phr=(w.sev==='crit'?'Atenção. ':'Aviso. ')+(w.title||'')+'. '+(w.msg||'');
+    if(key==='temp'&&w.sev==='crit')phr='Atenção: motor superaquecido. Pare com segurança.';
+    else if(key==='fuel'&&w.sev==='crit')phr='Atenção: combustível baixo.';
+    else if(key==='link')phr='Conexão com o veículo perdida.';
+    aSay&&aSay(phr);
+  }catch(e){}
   return true;
 }
 function closeAlertModal(goDiag){
@@ -5959,6 +5987,62 @@ function n3HudArm(ms){
 function n3HudStop(){clearTimeout(__hudTimer);__hudTimer=null;n3HudVisible()}
 document.getElementById('nav3d').addEventListener('pointerdown',()=>{try{n3HudVisible()}catch(e){}},{capture:true});
 
+
+/* ---------- preencher veículo por voz ---------- */
+let __pendingVehicle=false;
+function aAskVehicle(){
+  try{vehOpen()}catch(e){}
+  __pendingVehicle=true;
+  aSetAsk('Diga marca, modelo e ano');
+  aSay('Diga a marca, o modelo e o ano do seu carro. Ou digite nos campos.',()=>{
+    setTimeout(()=>{try{aStart()}catch(e){}},320);
+  });
+}
+async function vehVoiceFill(txt){
+  const raw=(txt||'').trim();
+  if(!raw)return;
+  try{await fipeBrands()}catch(e){}
+  let n=nrmTxt(raw);
+  const ym=n.match(/(?:19|20)\d{2}/);const year=ym?+ym[0]:null;
+  const b=(__fipeBrands||[]).find(x=>n.includes(nrmTxt(x.nome)));
+  const brand=b?b.nome:'';
+  if(brand)n=n.replace(nrmTxt(brand),' ');
+  if(year)n=n.replace(String(year),' ');
+  const rest=n.replace(/\b(ano|modelo|marca|carro|meu|minha|e|do|da|de|flex|gasolina|diesel|etanol|gnv)\b/g,' ')
+    .replace(/\s+/g,' ').trim();
+  const set=(id,v)=>{const el=document.getElementById(id);if(el){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))}};
+  if(brand)set('vh-brand',brand);
+  try{if(brand)await fipeLoadModels(brand)}catch(e){}
+  let best=null,score=0;
+  const toks=rest.split(' ').filter(x=>x.length>1);
+  (__fipeModels||[]).forEach(m=>{
+    const mn=nrmTxt(m.nome);let s=0;
+    toks.forEach(tk=>{if(mn.includes(tk))s+=tk.length});
+    if(s>score){score=s;best=m}
+  });
+  if(best){
+    set('vh-model',best.nome);
+    try{await fipeLoadYears(brand,best.nome)}catch(e){}
+    if(year){set('vh-year',year);try{await fipeFillDetail(brand,best.nome,year)}catch(e){}}
+    else{
+      const y0=(__fipeYears||[])[0];
+      if(y0){const m=String(y0.nome).match(/(?:^|\D)((?:19|20)\d{2})(?!\d)/);if(m)set('vh-year',m[1])}
+    }
+  }else{
+    if(rest)set('vh-model',rest);
+    if(year)set('vh-year',year);
+  }
+  vehSummary();
+  const parts=[brand,best?best.nome:(rest||''),year?String(year):''].filter(Boolean);
+  aSay('Anotei: '+parts.join(', ')+'. Confira e salve.');
+  try{toast('Confira os dados e salve')}catch(e){}
+}
+document.getElementById('vh-voice').onclick=()=>aAskVehicle();
+['vh-brand','vh-model','vh-year','vh-tank'].forEach(id=>{
+  const el=document.getElementById(id);
+  if(el)el.addEventListener('focus',()=>{try{if(recog&&recog.abort)recog.abort();if(NATSP&&NATSP.stop)NATSP.stop()}catch(e){};__pendingVehicle=false});
+});
+
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
   const sel=document.getElementById('s-voice');if(!sel)return;
@@ -6043,17 +6127,58 @@ window.__google=payload=>{
 };
 
 /* ---------- AURACAR · voz e intenções ---------- */
-const aSpeak=(txt,after)=>{
-  if(NATSP&&NATSP.speak){try{NATSP.speak(txt)}catch(e){} after&&setTimeout(after,Math.min(4500,700+txt.length*55)); return}
+const speakTTS=(txt,after)=>{
+  if(NATSP&&NATSP.speak){try{NATSP.speak(txt)}catch(e){} after&&setTimeout(after,Math.min(5200,900+txt.length*62)); return}
   try{
   if(!('speechSynthesis' in window)){after&&after();return}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';
   const vv=__aVoice||aPickVoice();if(vv)u.voice=vv;
-  u.rate=0.96;u.pitch=1.04;u.volume=1;
+  u.rate=0.9;u.pitch=0.95;u.volume=1;
   u.onend=()=>{after&&after()};u.onerror=()=>{after&&after()};
   speechSynthesis.speak(u);
 }catch(e){after&&after()}};
+const VOICE_CLIPS={
+ 'Bom dia! O que você quer fazer?':'voice/greet_morning.mp3',
+ 'Boa tarde! O que você quer fazer?':'voice/greet_afternoon.mp3',
+ 'Boa noite! O que você quer fazer?':'voice/greet_evening.mp3',
+ 'Qual o endereço da casa?':'voice/ask_home.mp3',
+ 'Qual o endereço do trabalho?':'voice/ask_work.mp3',
+ 'Estou ouvindo.':'voice/listening.mp3',
+ 'Não entendi. Tente de novo.':'voice/not_understood.mp3',
+ 'Não entendi. Você pode dizer: navegar para casa, previsão do tempo, ou abrir o diagnóstico.':'voice/not_understood_full.mp3',
+ 'Para onde você quer ir?':'voice/where_to.mp3',
+ 'Recalculando a rota.':'voice/recalculating.mp3',
+ 'Rota recalculada':'voice/recalculating.mp3',
+ 'Rota recalculada.':'voice/recalculating.mp3',
+ 'Rota atualizada.':'voice/route_updated.mp3',
+ 'Parada adicionada.':'voice/stop_added.mp3',
+ 'Você chegou ao destino.':'voice/arrived.mp3',
+ 'Atenção: combustível baixo.':'voice/low_fuel.mp3',
+ 'Atenção: motor superaquecido. Pare com segurança.':'voice/engine_hot.mp3',
+ 'Conexão com o veículo perdida.':'voice/conn_lost.mp3',
+ 'Boa viagem.':'voice/goodbye.mp3',
+ 'Consultando o tempo.':'voice/consult_weather.mp3',
+ 'Não encontrei esse destino.':'voice/not_found.mp3',
+ 'Não consegui calcular a rota agora.':'voice/no_route.mp3'
+};
+let __vclip=null,__vclipSrc='';
+function playClip(src,txt,after){
+  try{
+    if(!__vclip)__vclip=new Audio();
+    if(__vclipSrc!==src){__vclip.pause();__vclip.src=src;__vclip.load();__vclipSrc=src}
+    __vclip.currentTime=0;__vclip.volume=1;
+    __vclip.onended=()=>{after&&after()};
+    __vclip.onerror=()=>{speakTTS(txt,after)};
+    const p=__vclip.play();
+    if(p&&p.catch)p.catch(()=>speakTTS(txt,after));
+  }catch(e){speakTTS(txt,after)}
+}
+const aSpeak=(txt,after)=>{
+  const t=(txt||'').trim();
+  if(VOICE_CLIPS[t]){playClip(VOICE_CLIPS[t],t,after);return}
+  speakTTS(txt,after);
+};
 const aNorm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 let __lastGo=0;
 function aMatch(t){
@@ -6176,6 +6301,8 @@ function aDate(){
 }
 function aAskPlace(kind){
   __pendingSet=kind;
+  try{show('drive')}catch(e){}
+  setTimeout(()=>{try{const f=document.getElementById('drv-dest');if(f){f.focus()}}catch(e){}},250);
   try{if(recog&&recog.abort)recog.abort();else if(recog&&recog.stop)recog.stop()}catch(e){}
   try{if(NATSP&&NATSP.stop)NATSP.stop()}catch(e){}
   listening=false;
@@ -6239,7 +6366,13 @@ async function aHandle(t){
   if(__pendingSet){
     const kind=__pendingSet;__pendingSet=null;
     const addr=t.replace(/^(é|e|fica|na|no)\s+/i,'').trim();
+    try{const f=document.getElementById('drv-dest');if(f&&addr)f.value=addr;drvBottom()}catch(e){}
     aSavePlace(kind,addr);return;
+  }
+  if(__pendingVehicle){
+    __pendingVehicle=false;
+    try{vehVoiceFill(t)}catch(e){}
+    return;
   }
   if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('O que você quer fazer?');return}
   if(/que horas|horas sao|hora agora|me diga a hora/.test(n)){aTime();return}
@@ -6253,6 +6386,7 @@ async function aHandle(t){
     }else aSay('Nenhuma rota ativa agora.');
     return;
   }
+  if(/^(definir|cadastrar|configurar|ajustar)\s+(o\s+)?(carro|veiculo|veículo)$/.test(n)||/^meu carro/.test(n)){aAskVehicle();return}
   /* casa e trabalho */
   let m;
   if(m=n.match(/^(?:definir|salvar|configurar) casa(?: como| em| e|:)?\s*(.+)$/)){aSavePlace('home',m[1]);return}
@@ -6336,7 +6470,8 @@ function aStart(){
     window.__speech=t=>{listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
       if(t){$('#askq').textContent='\u201c'+t+'\u201d';aIntent(t)}};
     window.__speechPartial=t=>{if(!t)return;$('#askq').textContent='\u201c'+t+'\u201d';
-      if(__pendingSet)return;
+      if(__pendingSet){try{const f=document.getElementById('drv-dest');if(f)f.value=t}catch(e){};return}
+      if(__pendingVehicle){try{const b=document.getElementById('vh-brand');if(b&&b.offsetParent)b.dataset.said=t}catch(e){};return}
       const destPhrase=/\b(ir para|navegar|leva|me leva|destino|para casa|para o trabalho)\b/.test(aNorm(t));
       const g=destPhrase?null:aMatch(t);if(g&&t.length>=4){try{NATSP.stop()}catch(e){};aAct(g)}};
     window.__speechState=st=>{
@@ -6375,6 +6510,7 @@ function aStart(){
     }
     const txt=(fin||interim||'').trim();
     if(txt)$('#askq').textContent='“'+txt+'”';
+    if(__pendingSet&&txt){try{const f=document.getElementById('drv-dest');if(f)f.value=txt}catch(e){}}
     const destPhrase=/\b(ir para|navegar|leva|me leva|destino|para casa|para o trabalho)\b/.test(aNorm(txt));
     const early=destPhrase?null:aMatch(txt);
     if(early&&txt.length>=4){try{recog.stop()}catch(_){};aAct(early);return}

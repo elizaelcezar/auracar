@@ -236,8 +236,8 @@ public class MainActivity extends Activity {
                 if (score > bestScore) { bestScore = score; best = v; }
             }
             if (best != null) tts.setVoice(best);
-            tts.setSpeechRate(0.97f);
-            tts.setPitch(1.02f);
+            tts.setSpeechRate(0.90f);
+            tts.setPitch(0.96f);
         } catch (Exception ignored) {}
     }
 
