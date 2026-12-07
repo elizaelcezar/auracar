@@ -1728,6 +1728,35 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   .n3-top .n3-back{height:34px!important;min-height:34px!important;align-self:flex-start;border-radius:10px}
 }
 
+
+/* edição de parada */
+#stopedit{position:fixed;inset:0;z-index:321;display:none;align-items:center;justify-content:center;
+ padding:18px;background:rgba(2,7,12,.64);backdrop-filter:blur(10px)}
+#stopedit.on{display:flex}
+#stopedit-q{width:100%;height:52px;border-radius:13px;border:1px solid rgba(96,186,255,.24);
+ background:rgba(3,12,20,.9);color:#EAF6FF;font-size:16px;font-family:inherit;padding:0 14px;outline:none}
+#stopedit-q:focus{border-color:rgba(63,182,255,.6)}
+.ps-note{margin-top:8px;font-size:11.5px;line-height:1.45;color:#6E8CA0}
+.stop-actions .ps-x.danger{background:rgba(255,90,90,.12);border-color:rgba(255,90,90,.4);color:#FFC9C9}
+
+
+.n3-tolls .tt.tollgo{cursor:pointer;color:#FFE2B8}
+.n3-tolls .tt.tollgo:active{opacity:.7}
+
+
+/* câmeras e tema alinhados à margem direita */
+@media (max-aspect-ratio:1/1){
+  .n3-cam{
+    right:calc(var(--padx))!important;
+    bottom:calc(96px + env(safe-area-inset-bottom))!important;
+    gap:5px!important;
+  }
+  .n3-cam button{width:44px!important;height:44px!important;border-radius:12px!important}
+  .n3-cam button svg{width:16px!important;height:16px!important}
+  .n3-cam button span{font-size:7px!important}
+  .n3-cam .n3-mode{margin-left:6px!important;margin-top:0!important}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2259,18 +2288,34 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   </div>
 </div>
 
+<div id="stopedit" role="dialog" aria-modal="true" aria-labelledby="se-t">
+  <div class="ps-card">
+    <div class="ps-t" id="se-t">Editar parada</div>
+    <input id="stopedit-q" type="text" placeholder="Endereço da parada" autocomplete="off">
+    <div class="ps-note" id="stopedit-now"></div>
+    <div class="stop-actions">
+      <button class="ps-x danger" id="stopedit-rm">Remover</button>
+      <button class="ps-x" id="stopedit-cancel">Cancelar</button>
+      <button class="ps-ok" id="stopedit-save">Salvar</button>
+    </div>
+  </div>
+</div>
+
 <div id="vehsel" role="dialog" aria-modal="true" aria-labelledby="vh-t">
   <div class="ps-card">
     <div class="ps-t" id="vh-t">Confirmar veículo</div>
     <div class="vh-vin" id="vh-vin">VIN —</div>
     <div class="vh-grid">
-      <label>Marca<input id="vh-brand" placeholder="Peugeot"></label>
-      <label>Modelo<input id="vh-model" placeholder="208"></label>
-      <label>Ano<input id="vh-year" inputmode="numeric" placeholder="2015"></label>
+      <label>Marca<input id="vh-brand" list="vh-brand-list" placeholder="Peugeot" autocomplete="off"></label>
+      <label>Modelo<input id="vh-model" list="vh-model-list" placeholder="208" autocomplete="off"></label>
+      <label>Ano<input id="vh-year" list="vh-year-list" inputmode="numeric" placeholder="2015" autocomplete="off"></label>
       <label>Versão<input id="vh-version" placeholder="Allure 1.5"></label>
       <label>Combustível<select id="vh-fuel"><option>Flex</option><option>Gasolina</option><option>Etanol</option><option>Diesel</option><option>GNV</option></select></label>
       <label>Tanque (L)<input id="vh-tank" type="number" placeholder="50"></label>
     </div>
+    <datalist id="vh-brand-list"></datalist>
+    <datalist id="vh-model-list"></datalist>
+    <datalist id="vh-year-list"></datalist>
     <div class="stop-actions"><button class="ps-x" id="vh-cancel">Cancelar</button><button class="ps-ok" id="vh-save">Salvar</button></div>
   </div>
 </div>
@@ -3344,7 +3389,7 @@ function n3BuildSteps(route){
 
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
-  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[]};
+  base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[],tollIdx:-1,freeUntil:0};
 const N3_CAM={far:{zoom:13.6,pitch:0,bearing:0},mid:{zoom:16.2,pitch:52},close:{zoom:18.2,pitch:62}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
@@ -3498,6 +3543,7 @@ function n3TunnelTick(){
   if(tun!==N3.tunnel){N3.tunnel=tun;n3ApplyTheme()}
   else if(!tun)n3ApplyTheme();
   if(idle>15000&&vis)n3Fresh();
+  if(N3.freeUntil&&Date.now()>N3.freeUntil){N3.freeUntil=0;N3.tollIdx=-1;try{if(N3.last)n3Center(600)}catch(e){}}
 }
 setInterval(n3TunnelTick,5000);
 
@@ -3549,11 +3595,18 @@ async function n3ValhallaData(from,dest,stops,avoidTolls,avoidBad){
     if(!j.trip||!j.trip.legs||!j.trip.legs.length)return null;
     try{
       const sum=j.trip.summary||{};
-      const roads=[];
-      (j.trip.legs||[]).forEach(leg=>(leg.maneuvers||[]).forEach(m=>{
-        if(m.toll&&m.street_names&&m.street_names[0]&&!roads.includes(m.street_names[0]))roads.push(m.street_names[0]);
-      }));
-      N3.valhalla={hasToll:!!sum.has_toll,roads:roads.slice(0,6)};
+      const roads=[],tolls=[];
+      (j.trip.legs||[]).forEach(leg=>{
+        const shape=poly6(leg.shape||'');
+        (leg.maneuvers||[]).forEach(m=>{
+          if(!m.toll)return;
+          if(m.street_names&&m.street_names[0]&&!roads.includes(m.street_names[0]))roads.push(m.street_names[0]);
+          const idx=Math.min(shape.length-1,Math.max(0,m.begin_shape_index||0));
+          const c=shape[idx];
+          if(c)tolls.push({lat:c[1],lon:c[0],name:m.street_names&&m.street_names[0]||'Pedágio'});
+        });
+      });
+      N3.valhalla={hasToll:!!sum.has_toll,roads:roads.slice(0,6),tolls:tolls.slice(0,20)};
     }catch(e){}
     const coords=[];let dist=0,dur=0;const legs=[];
     j.trip.legs.forEach(leg=>{
@@ -3625,8 +3678,54 @@ function n3MarkScan(){
       }catch(e){}
     });
   };
-  put('toll',N3.scan.tolls,'<svg viewBox="0 0 24 24"><path d="M4 20.5h16"/><path d="M7 20.5V9.2a5 5 0 0110 0v11.3"/><path d="M9.6 13.2h4.8"/></svg>');
+  put('toll',n3TollList(),'<svg viewBox="0 0 24 24"><path d="M4 20.5h16"/><path d="M7 20.5V9.2a5 5 0 0110 0v11.3"/><path d="M9.6 13.2h4.8"/></svg>');
   put('works',N3.scan.works,'<svg viewBox="0 0 24 24"><path d="M12 4l7.5 15h-15z"/><path d="M12 10v4"/><path d="M12 16.6h.01"/></svg>');
+}
+function n3TollList(){
+  const a=(N3.scan&&N3.scan.tolls)||[];
+  const b=(N3.valhalla&&N3.valhalla.tolls)||[];
+  const out=[];
+  a.concat(b).forEach(t=>{
+    if(t.lat==null||t.lon==null)return;
+    if(out.some(o=>hav([o.lon,o.lat],[t.lon,t.lat])<600))return;
+    out.push(t);
+  });
+  return out;
+}
+function n3RouteIndex(lng,lat){
+  try{
+    const g=N3.route.geometry.coordinates;let best=0,bd=1e18;
+    for(let i=0;i<g.length;i++){
+      const d=(g[i][0]-lng)*(g[i][0]-lng)+(g[i][1]-lat)*(g[i][1]-lat);
+      if(d<bd){bd=d;best=i}
+    }
+    return best;
+  }catch(e){return 0}
+}
+function n3NextToll(){
+  const list=n3TollList();
+  if(!list.length)return;
+  const g=N3.route&&N3.route.geometry&&N3.route.geometry.coordinates;
+  if(!g)return;
+  const veh=N3.last?n3RouteIndex(N3.last[0],N3.last[1]):0;
+  const ordered=list.map(t=>({t,i:n3RouteIndex(t.lon,t.lat)}))
+    .sort((a,b)=>a.i-b.i)
+    .filter(o=>o.i>=veh-2)
+    .concat(list.map(t=>({t,i:n3RouteIndex(t.lon,t.lat)})).sort((a,b)=>a.i-b.i).filter(o=>o.i<veh-2));
+  if(!ordered.length)return;
+  N3.tollIdx=(N3.tollIdx+1)%ordered.length;
+  const t=ordered[N3.tollIdx].t;
+  const dist=N3.last?hav([N3.last[0],N3.last[1]],[t.lon,t.lat]):0;
+  N3.freeUntil=Date.now()+8000;
+  try{
+    N3.prog=true;clearTimeout(N3.progT);
+    N3.map.easeTo({center:[t.lon,t.lat],zoom:Math.max(15.2,N3.map.getZoom()),duration:900});
+    N3.progT=setTimeout(()=>{N3.prog=false},1100);
+  }catch(e){}
+  const d=dist>=1000?(dist/1000).toFixed(1).replace('.',',')+' km':Math.round(dist/10)*10+' m';
+  const total=ordered.length;
+  toast((t.name||'Pedágio')+' · a '+d+' · '+(N3.tollIdx+1)+'/'+total);
+  try{aSay&&aSay((t.name||'Pedágio')+' a '+d+' à frente.')}catch(e){}
 }
 function n3ScanRender(){
   const el=document.getElementById('n3-tolls');if(!el)return;
@@ -3643,11 +3742,14 @@ function n3ScanRender(){
   let btn='';
   if(sc.tolls.length||viaToll)btn='<button id="n3-avoid" class="'+(N3.avoid?'on':'')+'">'+(N3.avoid?'Com pedágio':'Evitar pedágio')+'</button>';
   else if(sc.unpaved.length)btn='<button id="n3-avoid" class="'+(N3.avoidUnpaved?'on':'')+'">'+(N3.avoidUnpaved?'Com chão':'Evitar chão')+'</button>';
+  const tolls=n3TollList();
   el.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M7 20.5L9.5 4M17 20.5L14.5 4"/><path d="M12 7v2.5M12 13v2.5"/></svg>'+
-    '<span class="tt">'+txt+'</span>'+btn;
+    '<span class="tt'+(tolls.length?' tollgo':'')+'"'+(tolls.length?' id="n3-strip"':'')+'>'+txt+(tolls.length?'  ›':'')+'</span>'+btn;
   el.classList.add('on');
   const b=document.getElementById('n3-avoid');
   if(b)b.onclick=()=>n3ToggleAvoid();
+  const strip=document.getElementById('n3-strip');
+  if(strip)strip.onclick=()=>n3NextToll();
   if(!b&&(sc.unpaved||[]).length){
     const ubtn=document.createElement('button');ubtn.id='n3-avoid-unpaved';ubtn.textContent=N3.avoidUnpaved?'Com chão':'Evitar chão';
     ubtn.onclick=()=>n3ToggleUnpaved();el.appendChild(ubtn);
@@ -3913,11 +4015,41 @@ async function n3Recompute(){
   n3SaveState(true);n3TollsScan();
   return true;
 }
+async function n3StopGeocode(q){
+  q=(q||'').trim();
+  if(!q)return null;
+  const ref=(N3.last)||N3.origin||(typeof drvState!=='undefined'&&drvState.lat!=null?[drvState.lon,drvState.lat]:null);
+  const bias=ref?('&viewbox='+(ref[0]-0.35)+','+(ref[1]+0.35)+','+(ref[0]+0.35)+','+(ref[1]-0.35)+'&bounded=0'):'';
+  try{
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),9000);
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=br&accept-language=pt-BR'+bias+'&q='+encodeURIComponent(q),{signal:ctl.signal});
+    clearTimeout(t);
+    const j=await r.json();
+    if(!j||!j.length)return null;
+    let best=j[0];
+    if(ref){
+      best=j.slice().sort((a,b)=>{
+        const da=hav([ref[0],ref[1]],[+a.lon,+a.lat]);
+        const db=hav([ref[0],ref[1]],[+b.lon,+b.lat]);
+        return da-db;
+      })[0];
+    }
+    const addr=best.display_name||q;
+    const short=(best.name&&String(best.name).trim())?best.name:String(addr).split(',')[0];
+    return {name:short,address:addr,lat:+best.lat,lon:+best.lon};
+  }catch(e){return null}
+}
+function n3SyncStops(){
+  if(NAV){
+    NAV.stops=(N3.stops||[]).map(x=>({name:x.name,address:x.address||x.name,lat:x.lat,lon:x.lon}));
+    store.set('mm_nav',NAV);
+  }
+  try{STOPS=(N3.stops||[]).map(x=>({name:x.name}));renderStops();drvBottom()}catch(e){}
+}
 async function n3AddStop(stop){
   if(!stop||stop.lat==null)return;
-  N3.stops=[...(N3.stops||[]),{name:stop.name,lat:stop.lat,lon:stop.lon}];
-  if(NAV){NAV.stops=N3.stops.map(x=>x.name);store.set('mm_nav',NAV)}
-  try{STOPS=N3.stops.map(x=>({name:x.name}));renderStops();drvBottom()}catch(e){}
+  N3.stops=[...(N3.stops||[]),{name:stop.name,address:stop.address||stop.name,lat:stop.lat,lon:stop.lon}];
+  n3SyncStops();
   stopSheet(false);
   toast('Adicionando parada…');
   try{aSay&&aSay('Adicionando parada e recalculando a rota.')}catch(e){}
@@ -3928,8 +4060,7 @@ async function n3AddStop(stop){
 async function n3RemoveStop(i){
   if(!N3.stops||!N3.stops[i])return;
   N3.stops.splice(i,1);
-  if(NAV){NAV.stops=N3.stops.map(x=>x.name);store.set('mm_nav',NAV)}
-  try{STOPS=N3.stops.map(x=>({name:x.name}));renderStops();drvBottom()}catch(e){}
+  n3SyncStops();
   const ok=await n3Recompute();
   if(ok){toast('Parada removida');try{aSay&&aSay('Parada removida. Rota atualizada.')}catch(e){}}
 }
@@ -3944,22 +4075,59 @@ document.getElementById('stop-sug').onclick=e=>{
   const b=e.target.closest('[data-s]');if(!b)return;
   const x=__stList[+b.dataset.s];if(!x)return;
   const nm=(x.display_name||'').split(',')[0];
-  n3AddStop({name:nm||x.display_name,lat:+x.lat,lon:+x.lon});
+  n3AddStop({name:nm||x.display_name,address:x.display_name,lat:+x.lat,lon:+x.lon});
 };
 document.getElementById('stop-ok').onclick=async()=>{
   const q=(document.getElementById('stop-q').value||'').trim();
   if(!q)return;
   const b=document.getElementById('stop-ok');if(b){b.disabled=true;b.textContent='…'}
-  const g=await n3Geocode(q);
+  const g=await n3StopGeocode(q);
   if(b){b.disabled=false;b.textContent='Adicionar'}
-  if(g.lat==null){toast('Local não encontrado');return}
-  n3AddStop({name:q,lat:g.lat,lon:g.lon});
+  if(!g||g.lat==null){toast('Local não encontrado');return}
+  n3AddStop(g);
 };
+let __stopEdit=-1;
+function stopEditOpen(i){
+  const st=(N3.stops||[])[i];if(!st)return;
+  __stopEdit=i;
+  const q=document.getElementById('stopedit-q');
+  if(q)q.value=st.address||st.name||'';
+  const now=document.getElementById('stopedit-now');
+  if(now)now.textContent=st.address?('Atual: '+st.address):'';
+  document.getElementById('stopedit').classList.add('on');
+  setTimeout(()=>{try{q.focus();q.select()}catch(e){}},60);
+}
+function stopEditClose(){document.getElementById('stopedit').classList.remove('on');__stopEdit=-1}
+document.getElementById('stopedit-cancel').onclick=stopEditClose;
+document.getElementById('stopedit').onclick=e=>{if(e.target&&e.target.id==='stopedit')stopEditClose()};
+document.getElementById('stopedit-rm').onclick=()=>{
+  const i=__stopEdit;const nm=(N3.stops&&N3.stops[i]&&N3.stops[i].name)||'';
+  stopEditClose();
+  askConfirm('Remover parada?','Remover',()=>n3RemoveStop(i),{msg:nm});
+};
+document.getElementById('stopedit-save').onclick=async()=>{
+  const i=__stopEdit;
+  const q=(document.getElementById('stopedit-q').value||'').trim();
+  if(i<0||!q)return;
+  const b=document.getElementById('stopedit-save');
+  if(b){b.disabled=true;b.textContent='…'}
+  const g=await n3StopGeocode(q);
+  if(b){b.disabled=false;b.textContent='Salvar'}
+  if(!g||g.lat==null){toast('Endereço não encontrado');return}
+  N3.stops[i]={name:g.name,address:g.address,lat:g.lat,lon:g.lon};
+  n3SyncStops();
+  stopEditClose();
+  toast('Parada atualizada');
+  try{aSay&&aSay('Parada atualizada. Recalculando a rota.')}catch(e){}
+  const ok=await n3Recompute();
+  if(!ok)toast('Não foi possível atualizar a rota');
+};
+document.getElementById('stopedit-q').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();document.getElementById('stopedit-save').click()}
+});
 document.getElementById('n3-stops').onclick=e=>{
   const st=e.target.closest('[data-stopix]');if(!st)return;
-  const i=+st.dataset.stopix;
-  const nm=(N3.stops&&N3.stops[i]&&N3.stops[i].name)||'';
-  askConfirm('Remover parada?','Remover',()=>n3RemoveStop(i),{msg:nm});
+  stopEditOpen(+st.dataset.stopix);
 };
 
 function n3InitMap(){
@@ -4199,7 +4367,7 @@ function n3Metrics(){
   n3el('n3-dur').textContent=Math.max(1,Math.round(mins))+' min';
   n3Turn();
   const st=n3el('n3-stops');
-  if(st)st.innerHTML=N3.stops.map((x,i)=>'<div class="n3-stop"><span class="n">'+(i+1)+'</span><span class="t">'+esc(x.name)+'</span></div>').join('');
+  if(st)st.innerHTML=N3.stops.map((x,i)=>'<div class="n3-stop" data-stopix="'+i+'"><span class="n">'+(i+1)+'</span><span class="t">'+esc(x.name)+'</span><span class="x">›</span></div>').join('');
 }
 const hav=(a,b)=>{const R=6371000,dLat=(b[1]-a[1])*Math.PI/180,dLon=(b[0]-a[0])*Math.PI/180;
   const la1=a[1]*Math.PI/180,la2=b[1]*Math.PI/180;const h=Math.sin(dLat/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
@@ -4217,8 +4385,10 @@ function n3Fix(pos){
   if(heading!=null)N3.heading=heading;
   if(!N3.map){N3.origin=[lng,lat];n3InitMap();return}
   if(N3.cam==='far'&&N3.heading!=null)N3.heading=null;
+  if(Date.now()>(N3.freeUntil||0)){
   N3.prog=true;clearTimeout(N3.progT);
   N3.map.easeTo({center:[lng,lat],bearing:n3Bearing(),duration:600});
+  }
   N3.progT=setTimeout(()=>{N3.prog=false},720);
   n3PlaceArrow([lng,lat],heading!=null?heading:0);
   n3Metrics();
@@ -4353,7 +4523,7 @@ async function n3Geocode(q){
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br'+bias+'&q='+encodeURIComponent(q),{signal:ctl.signal});
     clearTimeout(t);
     const j=await r.json();
-    if(j&&j[0])return {name:q,lat:+j[0].lat,lon:+j[0].lon};
+    if(j&&j[0])return {name:q,address:j[0].display_name||q,lat:+j[0].lat,lon:+j[0].lon};
   }catch(e){}
   return {name:q,lat:null,lon:null};
 }
@@ -4899,6 +5069,17 @@ function vehOpen(){
   set('vh-fuel',v.fuel||'Flex');
   set('vh-tank',v.tank||S.tank||50);
   document.getElementById('vehsel').classList.add('on');
+  (async()=>{
+    try{
+      await fipeBrands();
+      const b=document.getElementById('vh-brand').value.trim();
+      if(b)await fipeLoadModels(b);
+      const m=document.getElementById('vh-model').value.trim();
+      if(b&&m)await fipeLoadYears(b,m);
+      const y=document.getElementById('vh-year').value.trim();
+      if(b&&m&&y)await fipeFillDetail(b,m,y);
+    }catch(e){}
+  })();
 }
 function vehClose(skip){
   document.getElementById('vehsel').classList.remove('on');
@@ -4921,6 +5102,107 @@ document.getElementById('vh-save').onclick=vehSave;
 document.getElementById('vehsel').onclick=e=>{if(e.target&&e.target.id==='vehsel')vehClose(true)};
 document.getElementById('car-edit').onclick=vehOpen;
 document.getElementById('set-veh').onclick=vehOpen;
+
+
+/* ---------- tabela FIPE: marcas, modelos, anos e combustível ---------- */
+const FIPE_BASE='https://parallelum.com.br/fipe/api/v1/carros';
+const __fipeC={};
+const nrmTxt=t=>(t||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+async function fipeGet(path){
+  if(__fipeC[path])return __fipeC[path];
+  const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),9000);
+  try{
+    const r=await fetch(FIPE_BASE+path,{signal:ctl.signal,headers:{'Accept':'application/json'}});
+    clearTimeout(t);
+    if(!r.ok)return null;
+    const j=await r.json();__fipeC[path]=j;return j;
+  }catch(e){clearTimeout(t);return null}
+}
+let __fipeBrands=null,__fipeModels=null,__fipeModel=null,__fipeYears=null;
+async function fipeBrands(){
+  if(__fipeBrands)return __fipeBrands;
+  const j=await fipeGet('/marcas');
+  __fipeBrands=(j&&Array.isArray(j))?j:[];
+  const dl=document.getElementById('vh-brand-list');
+  if(dl)dl.innerHTML=__fipeBrands.map(b=>'<option value="'+esc(b.nome)+'"></option>').join('');
+  return __fipeBrands;
+}
+function fipeFindBrand(name){
+  const n=nrmTxt(name);
+  return (__fipeBrands||[]).find(b=>nrmTxt(b.nome)===n)||(__fipeBrands||[]).find(b=>nrmTxt(b.nome).includes(n)&&n);
+}
+async function fipeLoadModels(brandName){
+  await fipeBrands();
+  const b=fipeFindBrand(brandName);
+  if(!b)return [];
+  const j=await fipeGet('/marcas/'+b.codigo+'/modelos');
+  __fipeModels=(j&&j.modelos)?j.modelos:[];
+  const dl=document.getElementById('vh-model-list');
+  if(dl)dl.innerHTML=__fipeModels.map(m=>'<option value="'+esc(m.nome)+'"></option>').join('');
+  return __fipeModels;
+}
+async function fipeLoadYears(brandName,modelName){
+  await fipeLoadModels(brandName);
+  const n=nrmTxt(modelName);
+  const m=__fipeModels.find(x=>nrmTxt(x.nome)===n)||__fipeModels.find(x=>nrmTxt(x.nome).includes(n)&&n);
+  if(!m)return [];
+  const b=fipeFindBrand(brandName);
+  const j=await fipeGet('/marcas/'+b.codigo+'/modelos/'+m.codigo+'/anos');
+  __fipeYears=(j&&Array.isArray(j))?j:[];
+  __fipeModel=m;
+  const dl=document.getElementById('vh-year-list');
+  if(dl)dl.innerHTML=__fipeYears.map(a=>'<option value="'+esc(a.nome)+'"></option>').join('');
+  return __fipeYears;
+}
+async function fipeFillDetail(brandName,modelName,yearName){
+  let years=__fipeYears;
+  if(!years||!years.length)years=await fipeLoadYears(brandName,modelName);
+  const n=nrmTxt(yearName);
+  const y=years.find(a=>nrmTxt(a.nome)===n)||years.find(a=>nrmTxt(a.nome).includes(n)&&n);
+  if(!y)return null;
+  const b=fipeFindBrand(brandName);
+  const j=await fipeGet('/marcas/'+b.codigo+'/modelos/'+__fipeModel.codigo+'/anos/'+y.codigo);
+  if(!j)return null;
+  const fuel=document.getElementById('vh-fuel');
+  if(fuel&&j.Combustivel){
+    const f=nrmTxt(j.Combustivel);
+    const opt=[...fuel.options].find(o=>nrmTxt(o.value)===f)||[...fuel.options].find(o=>f.includes(nrmTxt(o.value)));
+    if(opt)fuel.value=opt.value;
+  }
+  const ver=document.getElementById('vh-version');
+  if(ver&&!ver.value&&__fipeModel&&j.Modelo)ver.value=j.Modelo;
+  const tank=document.getElementById('vh-tank');
+  if(tank){
+    const setTank=(j.Modelo||modelName||'');
+    const hit=TANK_BY_MODEL.find(([k])=>nrmTxt(setTank).includes(k));
+    if(hit&&(!tank.value||+tank.value===50))tank.value=hit[1];
+  }
+  try{toast('FIPE: '+j.Modelo+' · '+j.AnoModelo+' · '+j.Combustivel)}catch(e){}
+  return j;
+}
+const TANK_BY_MODEL=[['208',50],['2008',44],['301',50],['gol',55],['voyage',55],['saveiro',55],['onix',44],['prisma',44],
+ ['hb20',50],['creta',50],['polo',52],['virtus',52],['tcross',52],['nivus',52],['kwid',38],['sandero',50],['logan',50],
+ ['duster',50],['oroch',50],['corolla',50],['civic',47],['city',50],['fit',46],['yaris',42],['compass',60],['renegade',60],
+ ['toro',60],['strada',58],['argo',48],['mobi',47],['uno',48],['cronos',48],['hb20s',50],['versa',41],['sentra',52],
+ ['hilux',80],['s10',76],['ranger',80],['amarok',80],['frontier',80],['l200',75],['tracker',44],['spin',53],['montana',55]];
+function vehDebounce(fn,ms){let t=null;return function(){clearTimeout(t);const a=arguments;t=setTimeout(()=>fn.apply(null,a),ms)}}
+const vhBrandChange=vehDebounce(async()=>{
+  const b=document.getElementById('vh-brand').value.trim();
+  if(b.length>=2){try{await fipeLoadModels(b)}catch(e){}}
+},500);
+const vhModelChange=vehDebounce(async()=>{
+  const b=document.getElementById('vh-brand').value.trim(),m=document.getElementById('vh-model').value.trim();
+  if(b&&m.length>=2){try{await fipeLoadYears(b,m)}catch(e){}}
+},500);
+const vhYearChange=vehDebounce(async()=>{
+  const b=document.getElementById('vh-brand').value.trim(),m=document.getElementById('vh-model').value.trim(),y=document.getElementById('vh-year').value.trim();
+  if(b&&m&&y){try{await fipeFillDetail(b,m,y)}catch(e){}}
+},500);
+document.getElementById('vh-brand').addEventListener('input',vhBrandChange);
+document.getElementById('vh-model').addEventListener('input',vhModelChange);
+document.getElementById('vh-year').addEventListener('input',vhYearChange);
+document.getElementById('vh-model').addEventListener('focus',async()=>{const b=document.getElementById('vh-brand').value.trim();if(b&&!__fipeModels)try{await fipeLoadModels(b)}catch(e){}});
+document.getElementById('vh-year').addEventListener('focus',async()=>{const b=document.getElementById('vh-brand').value.trim(),m=document.getElementById('vh-model').value.trim();if(b&&m&&!__fipeYears)try{await fipeLoadYears(b,m)}catch(e){}});
 
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
