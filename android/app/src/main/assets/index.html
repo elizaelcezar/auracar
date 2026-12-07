@@ -1996,6 +1996,16 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   #av-drive .drv-go{height:36px!important}
 }
 
+
+/* HUD: informações centralizadas, cards translúcidos, botão Início */
+.n3-m{align-items:center;text-align:center}
+.n3-m .l,.n3-m .v{text-align:center}
+.n3-turn{background:rgba(5,14,24,.74)!important;border-color:rgba(96,186,255,.22)!important;backdrop-filter:blur(16px)!important}
+.n3-nrow{background:rgba(6,17,27,.68)!important;border-color:rgba(96,186,255,.14)!important}
+.n3-home{color:#9BE7FF!important}
+.n3-home svg{width:52%!important;height:52%!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.n3-alts{display:none!important}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2489,7 +2499,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 <div id="nav3d">
   <div id="navmap"></div>
   <div class="n3-top">
-    <button class="n3-back" id="n3-back" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
+    <button class="n3-back n3-home" id="n3-back" aria-label="Início" title="Início"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
     <div class="n3-metrics">
       <div class="n3-m"><span class="l">Início</span><span class="v" id="n3-start">--:--</span></div>
       <div class="n3-m"><span class="l">Chegada</span><span class="v" id="n3-eta">--:--</span></div>
@@ -2505,7 +2515,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="n3-dist" id="n3-dist">—</div>
   </div>
   <div class="n3-next" id="n3-next"></div>
-  <div class="n3-alts" id="n3-alts"></div>
   <div class="n3-loading" id="n3-loading"><span class="sp"></span><span id="n3-load-t">Calculando rota…</span></div>
 
   <button class="n3-fuel" id="n3-fuel" aria-label="Postos na rota">
@@ -5151,11 +5160,7 @@ function openMaps(dest,stops){
 }
 $('#n3-back').onclick=()=>{
   n3Show(false);
-  try{show('drive');
-    const f=document.getElementById('drv-dest');
-    if(f&&NAV&&NAV.dest)f.value=NAV.dest;
-    drvBottom();
-  }catch(e){}
+  try{show('home')}catch(e){}
   renderDock();
 };
 $('#n3-end').onclick=()=>askConfirm('Encerrar viagem?','Encerrar',()=>n3End());
