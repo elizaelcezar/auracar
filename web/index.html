@@ -1909,16 +1909,6 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 }
 
 
-/* controles do carro 3D */
-.cv3d-ctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
-.cv3d-ctl button{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(96,186,255,.2);
-  background:rgba(255,255,255,.03);color:#9BC0D4;font-size:11.5px;font-family:inherit;letter-spacing:.02em}
-.cv3d-ctl button:active{transform:scale(.97)}
-.cv3d-ctl button.on{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.55);color:#DFF6FF}
-.cv3d-ctl button[data-car="left"].on,.cv3d-ctl button[data-car="right"].on{background:rgba(255,190,110,.18);border-color:rgba(255,190,110,.55);color:#FFE3B8}
-.cv3d-note{margin-top:6px;font-size:10px;line-height:1.45;color:#44637A;text-align:center;max-width:460px;align-self:center}
-@media (max-aspect-ratio:1/1){.cv3d-ctl button{height:30px;padding:0 10px;font-size:10.5px}}
-
 
 /* combobox estilizado (FIPE) */
 .cbox{position:relative;display:block}
@@ -2368,15 +2358,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="cv-main">
       <div class="cv-left">
         <div class="cv-car"><canvas id="car3d" aria-label="Veículo em 3D"></canvas><span id="car3d-hint">arraste para girar</span><img id="car3d-fb" src="car.png" alt="Veículo" style="display:none"></div>
-        <div class="cv3d-ctl" id="car3d-ctl">
-          <button data-car="head">Farol</button>
-          <button data-car="left">← Seta</button>
-          <button data-car="right">Seta →</button>
-          <button data-car="doors">Portas</button>
-          <button data-car="belt" class="on">Cinto</button>
-          <button data-car="wiper">Limpador</button>
-        </div>
-        <div class="cv3d-note">Simulação visual — portas, cinto e lâmpadas não fazem parte do OBD2 padrão (dependem da BSI).</div>
+
         <div class="cv-alerts">
           <div class="cv-ak">Avisos</div>
           <div id="cv-list"></div>
@@ -5594,12 +5576,9 @@ function initCar3D(){
   box(0.12,0.26,1.40,-0.98,1.24,0,glassM);        // vidro traseiro
   /* colunas e portas */
   box(0.06,0.34,1.58,-0.16,1.28,0,body2);         // coluna B
-  const doorL=new T.Group();doorL.position.set(0.92,0.82,0.855);car.add(doorL);
-  box(1.26,0.44,0.05,-0.63,0.02,0,bodyM,doorL);
-  box(0.22,0.10,0.06,-1.12,0.10,0,chrome,doorL);  // maçaneta
-  const doorR=new T.Group();doorR.position.set(0.92,0.82,-0.855);car.add(doorR);
-  box(1.26,0.44,0.05,-0.63,0.02,0,bodyM,doorR);
-  box(0.22,0.10,0.06,-1.12,0.10,0,chrome,doorR);
+  /* maçanetas */
+  box(0.22,0.08,0.04,0.10,0.92,0.86,chrome);
+  box(0.22,0.08,0.04,0.10,0.92,-0.86,chrome);
   /* rodas */
   const wheels=[];
   [[1.14,0.86],[1.14,-0.86],[-1.20,0.86],[-1.20,-0.86]].forEach(([x,z])=>{
@@ -5619,9 +5598,6 @@ function initCar3D(){
   box(0.22,0.10,0.28,0.86,1.12,0.94,chrome);box(0.22,0.10,0.28,0.86,1.12,-0.94,chrome); // retrovisores
   box(0.30,0.02,0.50,-1.98,0.60,0,chrome);        // placa
   const spoiler=box(0.44,0.08,1.30,-1.86,1.30,0,body2);
-  /* cinto (tira diagonal visível na cabine) */
-  const beltD=box(0.06,0.78,0.05,-0.20,1.16,0.42,beltM);beltD.rotation.z=0.42;
-  const beltP=box(0.06,0.78,0.05,-0.20,1.16,-0.42,beltM);beltP.rotation.z=0.42;
   /* limpadores */
   const wiper=new T.Group();wiper.position.set(0.80,1.16,0);car.add(wiper);
   box(0.05,0.36,0.05,0.15,-0.18,0.24,darkM,wiper);
@@ -5633,27 +5609,6 @@ function initCar3D(){
   g2.fillStyle=rg;g2.fillRect(0,0,128,128);
   const shadow=new T.Mesh(new T.PlaneGeometry(4.8,2.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shCv),transparent:true,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=0.02;scene.add(shadow);
-
-  /* estado dos indicadores */
-  const ST={head:false,left:false,right:false,doors:false,belt:true,wiper:false,brake:false};
-  window.__car3dState=ST;
-  function syncButtons(){
-    document.querySelectorAll('#car3d-ctl button').forEach(b=>{
-      const k=b.dataset.car;
-      const on=k==='doors'?ST.doors:(k==='belt'?ST.belt:ST[k]);
-      b.classList.toggle('on',!!on);
-    });
-  }
-  document.querySelectorAll('#car3d-ctl button').forEach(b=>{
-    b.onclick=()=>{
-      const k=b.dataset.car;
-      if(k==='left'){ST.left=!ST.left;ST.right=false}
-      else if(k==='right'){ST.right=!ST.right;ST.left=false}
-      else ST[k]=!ST[k];
-      syncButtons();
-    };
-  });
-  syncButtons();
 
   /* rotação por toque/arraste */
   let rot=0.55,targetRot=0.55,drag=false,lastX=0,lastMove=0;
@@ -5675,14 +5630,14 @@ function initCar3D(){
     if(!drag){if(Date.now()-lastMove>1800)targetRot+=0.0035;rot+=(targetRot-rot)*0.12;car.rotation.y=rot}
     else{rot+=(targetRot-rot)*0.25;car.rotation.y=rot}
 
-    /* faróis automáticos à noite + manuais */
-    let headOn=ST.head;
-    try{headOn=headOn||((N3.effTheme||'')!=='day')}catch(e){}
+    /* faróis automáticos à noite/túnel */
+    let headOn=false;
+    try{headOn=((N3.effTheme||'')!=='day')}catch(e){}
     const pulse=1.6+Math.sin(t*1.6)*0.35;
     heads.concat(drl).forEach(m=>{m.material.emissiveIntensity=headOn?pulse:0.05});
 
-    /* setas: manual ou próxima manobra da navegação */
-    let IL=ST.left,IR=ST.right;
+    /* setas pela próxima manobra da navegação */
+    let IL=false,IR=false;
     try{
       if(N3.route&&N3.steps&&N3.steps.length){
         const along=Math.max(0,(N3.traveled||0)-(N3.base||0));
@@ -5708,18 +5663,6 @@ function initCar3D(){
     }catch(e){}
     const braking=performance.now()<brakeUntil;
     tails.forEach(m=>{m.material.emissiveIntensity=braking?2.4:0.7});
-
-    /* portas abrem/fecham */
-    const target=ST.doors?1.05:0;
-    doorL.rotation.y+=((target-doorL.rotation.y))*0.15;
-    doorR.rotation.y-=((target+doorR.rotation.y))*0.15;
-
-    /* cinto */
-    beltD.visible=beltP.visible=!!ST.belt;
-
-    /* limpadores */
-    const phase=t%4.6;
-    wiper.rotation.y=ST.wiper?(phase<1.4?Math.sin(phase/1.4*Math.PI)*1.0:0):0;
 
     renderer.render(scene,cam);
   };
