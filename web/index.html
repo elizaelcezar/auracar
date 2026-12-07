@@ -1699,6 +1699,21 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   box-shadow:0 0 18px rgba(255,190,110,.55),0 6px 16px -6px rgba(0,0,0,.8)}
 .n3-mark.works{background:rgba(255,130,70,.92);color:#260B02;border-color:#FFC49B}
 
+
+/* modal do veículo sem barras de rolagem */
+#vehsel .ps-card{max-width:min(520px,100%)}
+#vehsel .vh-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow-x:hidden;
+  scrollbar-width:none;max-height:none}
+#vehsel .vh-grid::-webkit-scrollbar{display:none}
+#vehsel .vh-grid label{min-width:0}
+#vehsel .vh-grid input,#vehsel .vh-grid select{width:100%;min-width:0;box-sizing:border-box}
+#vehsel .stop-actions .ps-x,#vehsel .stop-actions .ps-ok{min-width:0}
+@media (max-height:560px){
+  #vehsel .vh-grid input,#vehsel .vh-grid select{height:38px}
+  #vehsel .ps-card{padding:14px}
+  #vehsel .stop-actions{margin-top:8px}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
