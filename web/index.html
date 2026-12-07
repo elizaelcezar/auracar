@@ -2723,7 +2723,7 @@ function show(n,opts){
   $('#tabs').style.display=immersive?'none':'';
   $('#bottom').style.display=immersive?'none':'';
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
-  if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};return}
+  if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;
     if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60))}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
@@ -2779,7 +2779,9 @@ const OBD={tr:null,buf:'',res:null,q:Promise.resolve(),sup:new Set(),fails:{},
   const p=this.q.then(run);this.q=p.catch(()=>{});return p;
  },
  onData(s){this.lastRx=Date.now();this.buf+=s;if(this.buf.includes('>')){const t=this.buf.replace(/>/g,'');this.buf='';const r=this.res;this.res=null;if(r)r(t.replace(/\r/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean).join('\n'))}},
- lost(){if(connected){toast('Conexão OBD2 perdida');disconnect()}},
+ lost(){if(connected){toast('Conexão OBD2 perdida');disconnect();
+   warnSet('link','warn','OBD2 desconectado','Tentando reconectar automaticamente…');
+   try{obdAutoReconnect()}catch(e){}}},
  async init(){
   try{await this.send('ATZ',5000)}catch(e){}
   for(const c of['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP0'])await this.send(c,3000);
@@ -2812,8 +2814,22 @@ async function pollLoop(){
    if(slow.length){const p=slow[si++%slow.length];if(OBD.sup.has(parseInt(p,16)))await readPid(p)}
    if(cyc++%4===0){const v=await OBD.send('ATRV',2000);const m=v.match(/(\d+(\.\d+)?)\s*V/i);if(m)D.volt=+m[1]}
    errs=0;
-  }catch(e){if(!connected)break;if(++errs>8){toast('Sem resposta do adaptador');disconnect();break}}
+  }catch(e){if(!connected)break;if(++errs>8){OBD.lost();break}}
  }
+}
+let __reconnecting=false;
+async function obdAutoReconnect(){
+  if(connected||__reconnecting)return;
+  const kind=(()=>{try{return localStorage.getItem('mm_obd_kind')}catch(e){return null}})();
+  if(!kind)return;
+  __reconnecting=true;
+  for(let i=0;i<3&&!connected;i++){
+    await new Promise(r=>setTimeout(r,1400*(i+1)));
+    try{await obdConnect(kind,{stay:true,silent:true})}catch(e){}
+  }
+  __reconnecting=false;
+  if(connected){warnClear('link');toast('OBD2 reconectado')}
+  else warnSet('link','warn','OBD2 desconectado','Toque em conectar para tentar novamente');
 }
 function btNativeConnect(){
   return new Promise((res,rej)=>{
@@ -2856,6 +2872,7 @@ async function serialTransport(){
 }
 async function obdConnect(kind,opts){
  opts=opts||{};
+ try{localStorage.setItem('mm_obd_kind',kind)}catch(e){}
  if(connected)return toast('Já conectado');
  setStatus('Conectando…');
  try{
@@ -2867,7 +2884,7 @@ async function obdConnect(kind,opts){
   if(opts.onboard)obProg(1,'on');
   await OBD.init();
   Object.assign(D,{spd:0,rpm:0,temp:null,volt:null,fuel:null,load:null,thr:null,iat:null,maf:null,timing:null,oil:null,stft:null,ltft:null,runtime:null,mil:null});
-  connected=true;setStatus();toast('OBD2 conectado');pollLoop();dtcWatch();connSync();diagBuild();
+  connected=true;setStatus();if(!opts.silent)toast('OBD2 conectado');pollLoop();dtcWatch();connSync();diagBuild();
   if(opts.onboard){
     obProg(1,'ok');obProg(2,'on');
     const vin=await readVIN();
@@ -2878,7 +2895,7 @@ async function obdConnect(kind,opts){
     setTimeout(()=>{onboardDone(nm)},700);
   }else if(!opts.stay) show('vehicle');
  }catch(e){
-  OBD.log('Erro: '+e.message);toast('Falha OBD2: '+e.message);
+  OBD.log('Erro: '+e.message);if(!opts.silent)toast('Falha OBD2: '+e.message);
   if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=e.message;obProg(-1);}connSync();
   try{OBD.tr&&OBD.tr.close()}catch(_){}OBD.tr=null;connected=false;setStatus();
  }
@@ -3447,6 +3464,7 @@ document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'){
     try{if(N3.route){n3Fresh();if(N3.external){N3.external=false;N3.offSince=0;if(N3.last)n3Reroute(N3.last[0],N3.last[1])}}}catch(e){}
     try{mediaRefresh()}catch(e){}
+    try{if(!connected&&localStorage.getItem('mm_obd_kind'))obdAutoReconnect()}catch(e){}
   }
 });
 
@@ -3455,13 +3473,63 @@ document.addEventListener('visibilitychange',()=>{
    ============================================================ */
 const WARN={};let __warnMuted='';
 const sevRank=s=>s==='crit'?2:s==='warn'?1:0;
+const __alertShown={},__alertPending={};let __alertOpenKey=null;
+function alertSafe(){
+  try{
+    const spd=(typeof D!=='undefined'&&D.spd!=null)?D.spd:0;
+    if(cur==='home')return true;
+    const navOn=document.getElementById('nav3d')&&document.getElementById('nav3d').classList.contains('on');
+    return spd<5 && !navOn;
+  }catch(e){return true}
+}
+function openAlertModal(key,w){
+  const m=document.getElementById('alertmodal');if(!m)return false;
+  if(m.classList.contains('on'))return false;
+  __alertShown[key]=Date.now();__alertOpenKey=key;
+  const card=document.getElementById('am-card');
+  if(card)card.classList.toggle('warn',w.sev!=='crit');
+  const t=document.getElementById('am-title'),msg=document.getElementById('am-msg'),ic=document.getElementById('am-ico');
+  if(t)t.textContent=w.title||'Aviso';
+  if(msg)msg.textContent=w.msg||'';
+  if(ic)ic.textContent=w.sev==='crit'?'!':'i';
+  m.classList.add('on');
+  try{aSay&&aSay((w.sev==='crit'?'Atenção. ':'Aviso. ')+(w.title||'')+'. '+(w.msg||''))}catch(e){}
+  return true;
+}
+function closeAlertModal(goDiag){
+  const m=document.getElementById('alertmodal');if(!m)return;
+  m.classList.remove('on');__alertOpenKey=null;
+  if(goDiag){try{show('health')}catch(e){}}
+  setTimeout(()=>{
+    const k=Object.keys(__alertPending)[0];
+    if(k&&alertSafe()){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}
+  },180);
+}
+function scheduleAlert(key){
+  const w=WARN[key];if(!w||w.sev!=='crit')return;
+  if(Date.now()-(__alertShown[key]||0)<10*60000)return;
+  if(!alertSafe()||document.getElementById('alertmodal').classList.contains('on')){__alertPending[key]=w;return}
+  openAlertModal(key,w);
+}
+setInterval(()=>{
+  if(!Object.keys(__alertPending).length)return;
+  if(!alertSafe()||document.getElementById('alertmodal').classList.contains('on'))return;
+  const keys=Object.keys(__alertPending).sort((a,b)=>sevRank(__alertPending[b].sev)-sevRank(__alertPending[a].sev));
+  const k=keys[0],w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w);
+},3000);
 function warnSet(key,sev,title,msg){
   const cur=WARN[key];
   if(cur&&cur.sev===sev&&cur.title===title&&cur.msg===msg)return;
   WARN[key]={sev,title,msg};warnRender();
-  if(WARN[key]&&sev==='crit'&&key!==__warnMuted)__warnMuted='';
+  if(sev==='crit')scheduleAlert(key);
 }
-function warnClear(key){if(WARN[key]){delete WARN[key];warnRender()}}
+function warnClear(key){
+  if(WARN[key]){
+    delete WARN[key];delete __alertShown[key];delete __alertPending[key];
+    if(__alertOpenKey===key)closeAlertModal(false);
+    warnRender();
+  }
+}
 function warnRender(){
   const bar=$('#warnbar');if(!bar)return;
   const list=Object.entries(WARN).sort((a,b)=>sevRank(b[1].sev)-sevRank(a[1].sev));
@@ -3472,6 +3540,12 @@ function warnRender(){
   $('#wb-msg').textContent=w.msg||'';
   bar.classList.add('on');bar.dataset.key=key;
 }
+const __amLater=document.getElementById('am-later');
+if(__amLater)__amLater.onclick=()=>closeAlertModal(false);
+const __amDiag=document.getElementById('am-diag');
+if(__amDiag)__amDiag.onclick=()=>closeAlertModal(true);
+const __amWrap=document.getElementById('alertmodal');
+if(__amWrap)__amWrap.onclick=e=>{if(e.target&&e.target.id==='alertmodal')closeAlertModal(false)};
 $('#wb-close')&&($('#wb-close').onclick=()=>{
   const bar=$('#warnbar');__warnMuted=bar.dataset.key||'';bar.classList.remove('on');
   setTimeout(()=>{__warnMuted='';warnRender()},15000);
@@ -3485,8 +3559,32 @@ function alertsEval(){
   if(D.volt!=null&&D.volt>0&&D.volt<10.5)warnSet('volt','crit','Tensão baixa na bateria','O alternador pode ter falhado — pare com segurança');
   else if(D.volt!=null&&D.volt>0&&D.volt<12)warnSet('volt','warn','Bateria fraca','Verifique a carga e o alternador');
   else warnClear('volt');
-  if(D.fuel!=null&&D.fuel<8)warnSet('fuel','warn','Combustível muito baixo','Abasteça na próxima parada');
+  if(D.fuel!=null&&D.fuel<7)warnSet('fuel','crit','Combustível crítico','Abasteça agora — risco de parar');
+  else if(D.fuel!=null&&D.fuel<15)warnSet('fuel','warn','Combustível baixo','Abasteça na próxima parada');
   else warnClear('fuel');
+  if(D.oil!=null&&D.oil>125)warnSet('oil','crit','Óleo muito quente','Pare com segurança e verifique');
+  else if(D.oil!=null&&D.oil>115)warnSet('oil','warn','Óleo quente','Reduza o ritmo');
+  else warnClear('oil');
+  if(D.rpm!=null&&D.rpm>7000)warnSet('rpm','crit','Motor no limite','Reduza imediatamente');
+  else if(D.rpm!=null&&D.rpm>6300)warnSet('rpm','warn','RPM alto','Troque de marcha');
+  else warnClear('rpm');
+  const spd=(D.spd!=null?D.spd:(TRIP?TRIP.gpsSpd:0))||0;
+  if(spd>160)warnSet('speed','crit','Velocidade muito alta','Reduza agora');
+  else if(spd>140)warnSet('speed','warn','Velocidade alta','Reduza');
+  else warnClear('speed');
+  if(D.volt!=null&&D.volt>15.6)warnSet('volt2','crit','Tensão alta','Alternador/regulador — pare e verifique');
+  else if(D.volt!=null&&D.volt>15)warnSet('volt2','warn','Tensão alta','Verifique o alternador');
+  else warnClear('volt2');
+  try{
+    const codes=(typeof DTCS!=='undefined'&&DTCS)||[];
+    const mil=!!(D.mil!=null&&(D.mil&0x80));
+    if(codes.length)warnSet('dtc',mil?'crit':'warn','Falha no motor ('+codes.length+')',codes.slice(0,3).join(' · ')+' — veja o diagnóstico');
+    else warnClear('dtc');
+  }catch(e){}
+  if(D.rpm!=null&&D.rpm<40&&D.volt!=null&&D.volt>0&&D.volt<12.3){
+    __ignN=(__ignN||0)+1;
+    if(__ignN>2)warnSet('ign','info','Ignição desligada','Ligue o motor para leituras completas');
+  }else{__ignN=0;warnClear('ign')}
 }
 let DTCS=[];
 function dtcNameOf(c){return c}
@@ -3500,7 +3598,7 @@ async function dtcWatch(){
   try{
     const codes=parseDTC(await OBD.send('03',8000));
     const sig=codes.join('|');
-    if(sig!==DTCS.join('|')){DTCS=codes;dtcEval();
+    if(sig!==DTCS.join('|')){DTCS=codes;dtcEval();alertsEval();
       const ha=$('#hl-dtc-a');if(ha)ha.textContent=codes.length?codes.length+' código'+(codes.length>1?'s':'')+' de falha':'Nenhuma falha ativa';
       const hb=$('#hl-dtc-b');if(hb)hb.textContent=codes.length?codes.join(' · '):'leitura concluída agora';
     }
@@ -3511,7 +3609,8 @@ setInterval(dtcWatch,30000);
 setInterval(()=>{
   if(!connected)return;
   const age=Date.now()-(OBD.lastRx||0);
-  if(age>14000)warnSet('link','warn','OBD2 sem resposta','Verifique o cabo/adaptador — tentando reconectar');
+  if(age>20000)OBD.lost();
+  else if(age>12000)warnSet('link','warn','OBD2 sem resposta','Verifique o cabo/adaptador');
   else warnClear('link');
 },5000);
 
@@ -5257,6 +5356,8 @@ function carSync(){
 
 
 window.__auracarBack=function(){
+  const am=document.getElementById('alertmodal');
+  if(am&&am.classList.contains('on')){closeAlertModal(false);return true}
   const cf=document.getElementById('confirm');
   if(cf&&cf.classList.contains('on')){closeConfirm();return true}
   const n3=document.getElementById('nav3d');

@@ -226,6 +226,8 @@ public class MainActivity extends Activity {
                 if ("BR".equalsIgnoreCase(l.getCountry())) score += 25;
                 if (n.contains("neural") || n.contains("natural") || n.contains("wavenet")
                         || n.contains("expressive") || n.contains("network")) score += 45;
+                if (n.contains("ptd")) score += 30;          // voz feminina Google pt-BR
+                if (n.contains("premium") || n.contains("enhanced")) score += 15;
                 if (v.getQuality() >= Voice.QUALITY_HIGH) score += 30;
                 else if (v.getQuality() >= Voice.QUALITY_NORMAL) score += 12;
                 if (v.isNetworkConnectionRequired()) score += 6;
@@ -234,8 +236,8 @@ public class MainActivity extends Activity {
                 if (score > bestScore) { bestScore = score; best = v; }
             }
             if (best != null) tts.setVoice(best);
-            tts.setSpeechRate(0.98f);
-            tts.setPitch(1.0f);
+            tts.setSpeechRate(0.97f);
+            tts.setPitch(1.02f);
         } catch (Exception ignored) {}
     }
 
