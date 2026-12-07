@@ -2006,6 +2006,20 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .n3-home svg{width:52%!important;height:52%!important;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .n3-alts{display:none!important}
 
+
+/* HUD some sozinho e volta ao toque */
+#nav3d .n3-top,#nav3d .n3-turn,#nav3d .n3-next,#nav3d .n3-bottom,
+#nav3d .n3-cam,#nav3d .n3-fuel{transition:opacity .38s ease}
+#nav3d.hudhide .n3-top,#nav3d.hudhide .n3-turn,#nav3d.hudhide .n3-next,
+#nav3d.hudhide .n3-bottom,#nav3d.hudhide .n3-cam,#nav3d.hudhide .n3-fuel{
+  opacity:0!important;pointer-events:none!important}
+
+
+/* favoritos sempre empilhados, mesmo em telas grandes */
+.drv-chips{flex-wrap:nowrap!important;max-height:min(46vh,380px)!important}
+.drv-chips .favrow{width:100%!important;flex:0 0 auto!important}
+.drv-chips .favgo,.drv-chips .favadd{min-width:0}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -4923,7 +4937,8 @@ function n3Show(on){
   n3el('nav3d').classList.toggle('on',!!on);
   try{store.set('mm_navopen',!!on)}catch(e){};try{syncHeader()}catch(e){}
   renderDock();
-  if(!on)return;
+  if(!on){try{clearTimeout(__hudTimer)}catch(e){};return}
+  try{n3HudVisible()}catch(e){}
   if(N3.map)setTimeout(()=>{N3.map.resize();n3Center(0)},150);
   n3Fresh();
 }
@@ -5083,6 +5098,7 @@ async function n3Start(dest,stops,destPos){
     n3RenderAlts();
     try{n3MarkScan()}catch(e){}
     n3Loading(false);
+    try{n3HudArm(7000)}catch(e){}
     n3SaveState(true);
     n3TollsScan();
     n3FindAlternatives(origin,destC);
@@ -5907,6 +5923,28 @@ function cbCloseAll(){document.querySelectorAll('.cbox-list.on').forEach(b=>b.cl
   });
 });
 document.addEventListener('click',e=>{if(!e.target.closest('.cbox'))cbCloseAll()});
+
+
+/* ---------- HUD auto-oculto ---------- */
+let __hudTimer=null,__hudHidden=false;
+function n3HudVisible(){
+  const el=document.getElementById('nav3d');if(!el)return;
+  if(__hudHidden){el.classList.remove('hudhide');__hudHidden=false}
+  n3HudArm();
+}
+function n3HudHideNow(){
+  const el=document.getElementById('nav3d');if(!el)return;
+  if(!el.classList.contains('on'))return;
+  if(document.getElementById('nav3d').classList.contains('loading'))return;
+  if(document.querySelector('#stopsel.on,#fuelsel.on,#psel.on,#confirm.on,#alertmodal.on,#vehsel.on,#stopedit.on'))return;
+  el.classList.add('hudhide');__hudHidden=true;
+}
+function n3HudArm(ms){
+  clearTimeout(__hudTimer);
+  __hudTimer=setTimeout(()=>{try{n3HudHideNow()}catch(e){}},ms||6000);
+}
+function n3HudStop(){clearTimeout(__hudTimer);__hudTimer=null;n3HudVisible()}
+document.getElementById('nav3d').addEventListener('pointerdown',()=>{try{n3HudVisible()}catch(e){}},{capture:true});
 
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
