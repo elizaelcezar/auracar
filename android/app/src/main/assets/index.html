@@ -1831,6 +1831,25 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   #ghead .hmodel{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
+
+/* postos no mapa e popup */
+.n3-mark.fuel{width:26px;height:26px;background:rgba(120,232,176,.94);color:#04200F;border-color:#CFFFE6;
+  box-shadow:0 0 16px rgba(90,220,150,.5),0 6px 14px -6px rgba(0,0,0,.8);cursor:pointer}
+.n3-mark.fuel svg{width:60%;height:60%}
+.fuel-pop{background:rgba(6,16,26,.96)!important;border:1px solid rgba(96,186,255,.3)!important;
+  border-radius:10px!important;color:#EAF6FF!important;padding:8px 11px!important;box-shadow:0 18px 40px -24px #000!important}
+.fuel-pop b{display:block;font-weight:500;font-size:13px}
+.fuel-pop span{font-size:11px;color:#9BCBE6}
+.fuel-pop .maplibregl-popup-tip{border-top-color:rgba(6,16,26,.96)!important;border-bottom-color:rgba(6,16,26,.96)!important}
+.fuel-row .add{border:0;cursor:pointer}
+
+
+/* rótulos mais legíveis */
+.n3-m .l{color:#A9C9DE!important;font-weight:600;letter-spacing:.1em}
+.n3-nrow{color:#BBD6E6}
+.hl-k,.dg-k,.lsn-k,.cv-h + .cv-s,.cv-k{color:#8FB2C7}
+.ps-note,.stop-row small,.fuel-row small{color:#9BC0D4}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3747,13 +3766,14 @@ function n3ClearMarks(){
 function n3MarkScan(){
   if(!N3.map||!N3.scan)return;
   n3ClearMarks();
-  const put=(kind,items,inner)=>{
+  const put=(kind,items,inner,onClick)=>{
     (items||[]).slice(0,14).forEach(it=>{
       if(it.lat==null||it.lon==null)return;
       const el=document.createElement('div');
       el.className='n3-mark '+kind;
       el.innerHTML=inner;
-      el.title=(kind==='toll'?'Pedágio':kind==='works'?'Obra':'')+(it.name?' · '+it.name:'');
+      el.title=(kind==='toll'?'Pedágio':kind==='works'?'Obra':kind==='fuel'?'Posto':'')+(it.name?' · '+it.name:'');
+      if(onClick)el.addEventListener('click',()=>{try{onClick(it)}catch(e){}});
       try{
         const m=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([it.lon,it.lat]).addTo(N3.map);
         N3.marks.push(m);
@@ -3762,6 +3782,7 @@ function n3MarkScan(){
   };
   put('toll',n3TollList(),'<svg viewBox="0 0 24 24"><path d="M4 20.5h16"/><path d="M7 20.5V9.2a5 5 0 0110 0v11.3"/><path d="M9.6 13.2h4.8"/></svg>');
   put('works',N3.scan.works,'<svg viewBox="0 0 24 24"><path d="M12 4l7.5 15h-15z"/><path d="M12 10v4"/><path d="M12 16.6h.01"/></svg>');
+  put('fuel',(N3.scan.fuel||[]).slice(0,10),'<svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16"/><path d="M3 21h12"/><path d="M6 8h6"/><path d="M14 10h2a2 2 0 012 2v4a1.5 1.5 0 003 0V8l-3-3"/></svg>',n3FuelPreview);
 }
 function n3TollList(){
   const a=(N3.scan&&N3.scan.tolls)||[];
@@ -4011,6 +4032,30 @@ function n3FuelUi(){
   b.classList.toggle('on',n>0);
   const c=document.getElementById('n3-fuel-n');if(c)c.textContent=n;
 }
+function n3FuelPreview(f){
+  if(!f||f.lat==null)return;
+  n3FuelClose();
+  try{if(!document.getElementById('nav3d').classList.contains('on'))n3Show(true)}catch(e){}
+  N3.freeUntil=Date.now()+9000;
+  try{
+    N3.prog=true;clearTimeout(N3.progT);
+    if(N3.map)N3.map.easeTo({center:[f.lon,f.lat],zoom:16,duration:850});
+    N3.progT=setTimeout(()=>{N3.prog=false},1000);
+  }catch(e){}
+  const ref=N3.last||N3.origin;
+  const dist=ref?hav([ref[0],ref[1]],[f.lon,f.lat]):0;
+  const d=dist>=1000?(dist/1000).toFixed(1).replace('.',',')+' km':Math.round(dist/10)*10+' m';
+  try{
+    if(N3.fuelPopup){try{N3.fuelPopup.remove()}catch(e){}}
+    if(window.maplibregl&&N3.map){
+      N3.fuelPopup=new maplibregl.Popup({closeButton:false,offset:18,className:'fuel-pop'})
+        .setLngLat([f.lon,f.lat])
+        .setHTML('<b>'+esc(f.name)+'</b><span>'+esc(f.brand||'Posto')+' · a '+d+'</span>')
+        .addTo(N3.map);
+    }
+  }catch(e){}
+  toast(f.name+' · a '+d);
+}
 function n3FuelOpen(){
   const list=(N3.scan&&N3.scan.fuel)||[];
   const el=document.getElementById('fuel-list');if(!el)return;
@@ -4018,10 +4063,10 @@ function n3FuelOpen(){
   else{
     el.innerHTML=list.map((f,i)=>{
       const d=f.dist>=1000?(f.dist/1000).toFixed(1).replace('.',',')+' km':Math.round(f.dist/10)*10+' m';
-      return '<button class="fuel-row" data-f="'+i+'">'+
+      return '<div class="fuel-row" data-f="'+i+'">'+
         '<span class="fi"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 012-2h6a2 2 0 012 2v16"/><path d="M3 21h12"/><path d="M6 8h6"/><path d="M14 10h2a2 2 0 012 2v4a1.5 1.5 0 003 0V8l-3-3"/></svg></span>'+
         '<span class="fn"><b>'+esc(f.name)+'</b><small>'+esc(f.brand||'')+(f.brand?' · ':'')+'a '+d+'</small></span>'+
-        '<span class="add">+</span></button>';
+        '<button class="add" data-add="'+i+'" aria-label="Adicionar parada">+</button></div>';
     }).join('');
   }
   document.getElementById('fuelsel').classList.add('on');
@@ -4044,10 +4089,17 @@ document.getElementById('n3-fuel').onclick=n3FuelOpen;
 document.getElementById('fuel-close').onclick=n3FuelClose;
 document.getElementById('fuelsel').onclick=e=>{if(e.target&&e.target.id==='fuelsel')n3FuelClose()};
 document.getElementById('fuel-list').onclick=e=>{
-  const r=e.target.closest('[data-f]');if(!r)return;
+  const add=e.target.closest('[data-add]');
+  if(add){
+    const f=((N3.scan&&N3.scan.fuel)||[])[+add.dataset.add];if(!f)return;
+    n3FuelClose();
+    n3AddStop({name:f.name+(f.brand&&f.brand!==f.name?' · '+f.brand:''),address:f.name,lat:f.lat,lon:f.lon});
+    return;
+  }
+  const r=e.target.closest('[data-f]');
+  if(!r)return;
   const f=((N3.scan&&N3.scan.fuel)||[])[+r.dataset.f];if(!f)return;
-  n3FuelClose();
-  n3AddStop({name:f.name+(f.brand&&f.brand!==f.name?' · '+f.brand:''),lat:f.lat,lon:f.lon});
+  n3FuelPreview(f);
 };
 
 /* ---------- paradas durante a viagem ---------- */
@@ -4769,6 +4821,7 @@ function n3ClearRoute(){
     try{if(N3.map&&N3.map.getSource('route'))N3.map.removeSource('route')}catch(e){}
     (N3.poi||[]).forEach(m=>{try{m.remove()}catch(e){}});N3.poi=[];
   try{n3ClearMarks()}catch(e){}
+  try{if(N3.fuelPopup){N3.fuelPopup.remove();N3.fuelPopup=null}}catch(e){}
   }catch(e){}
 }
 function n3End(){
