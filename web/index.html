@@ -1257,6 +1257,19 @@ body{text-rendering:optimizeLegibility}
 .favempty{padding:16px 18px;font-size:clamp(12px,1.4vw,15px);color:#44637A}
 .drv-star.on{background:rgba(63,182,255,.24);border-color:rgba(63,182,255,.65);color:#DFF8FF}
 
+
+/* avisos abaixo do carro; viagens com mais espaço */
+.cv-left{display:flex;flex-direction:column;gap:clamp(12px,2vmin,22px);justify-content:center;min-width:0}
+.cv-car{max-height:30vh}
+.cv-car img{max-height:30vh}
+.cv-alerts{width:100%}
+.cv-right{justify-content:center}
+.cv-trips{flex:1;min-height:0;max-height:none;display:flex;flex-direction:column}
+.cv-trips #trip-list,.cv-trips #trip-now{overflow-y:auto}
+@media (max-aspect-ratio:1/1){
+  .cv-car img{max-height:26vh}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -1661,6 +1674,10 @@ body{text-rendering:optimizeLegibility}
     <div class="cv-main">
       <div class="cv-left">
         <div class="cv-car"><img src="car.png" alt="Peugeot 208"></div>
+        <div class="cv-alerts">
+          <div class="cv-ak">Avisos</div>
+          <div id="cv-list"></div>
+        </div>
       </div>
       <div class="cv-right">
         <div class="cv-grid">
@@ -1668,10 +1685,6 @@ body{text-rendering:optimizeLegibility}
           <div class="cv-cell"><div class="k">Bateria</div><div class="v"><span id="cv-volt">—</span><small>V</small></div></div>
           <div class="cv-cell"><div class="k">Combustível</div><div class="v"><span id="cv-fuel">—</span><small>%</small></div></div>
           <div class="cv-cell"><div class="k">Autonomia</div><div class="v"><span id="cv-range">—</span><small>km</small></div></div>
-        </div>
-        <div class="cv-alerts">
-          <div class="cv-ak">Avisos</div>
-          <div id="cv-list"></div>
         </div>
         <div class="cv-trips">
           <div class="cv-ak">Viagens <span id="cv-tripcount"></span></div>
