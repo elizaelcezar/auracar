@@ -3813,7 +3813,7 @@ function n3BuildSteps(route){
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
   base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[],tollIdx:-1,freeUntil:0,follow:null,followRaf:null};
-const N3_CAM={far:{zoom:13.6,pitch:0,bearing:0},mid:{zoom:16.2,pitch:52},close:{zoom:18.2,pitch:62}};
+const N3_CAM={far:{zoom:15.9,pitch:0,bearing:0},mid:{zoom:17.1,pitch:52},close:{zoom:18.5,pitch:62}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
 N3.tunnel=false;N3.badTunnel=0;N3.speed=0;N3.avoid=false;
@@ -4729,19 +4729,31 @@ function n3FollowStart(){
     const navOn=document.getElementById('nav3d')&&document.getElementById('nav3d').classList.contains('on');
     if(navOn&&N3.follow&&Date.now()>(N3.freeUntil||0)){
       try{
+        let lng=N3.follow.lng,lat=N3.follow.lat;
+        const brgView=n3Bearing();
+        const brgMove=(N3.moveBrg!=null&&isFinite(N3.moveBrg))?N3.moveBrg:brgView;
+        /* desliza entre os pontos do GPS usando a velocidade real */
+        const dt=(performance.now()-(N3.fixAt||0))/1000;
+        if(dt>0.3&&(N3.fixSpeed||0)>3){
+          const d=Math.min(1.8,dt)*(N3.fixSpeed/3.6);
+          const p2=n3OffsetPoint(lng,lat,brgMove,d);
+          lng=p2[0];lat=p2[1];
+        }
         const c=N3.map.getCenter();
-        const k=0.18;
-        const dl=N3.follow.lng-c.lng, dp=N3.follow.lat-c.lat;
-        let db=((N3.follow.brg-N3.map.getBearing()+540)%360)-180;
-        if(Math.abs(dl)>1e-7||Math.abs(dp)>1e-7||Math.abs(db)>0.12){
+        let db=((brgView-N3.map.getBearing()+540)%360)-180;
+        const camT=N3_CAM[N3.cam]||N3_CAM.mid;
+        const z=N3.map.getZoom()+(camT.zoom-N3.map.getZoom())*0.3;
+        const pit=N3.map.getPitch()+(camT.pitch-N3.map.getPitch())*0.3;
+        const dl=lng-c.lng, dp=lat-c.lat;
+        if(Math.abs(dl)>1e-7||Math.abs(dp)>1e-7||Math.abs(db)>0.12||Math.abs(z-N3.map.getZoom())>0.005||Math.abs(pit-N3.map.getPitch())>0.05){
           N3.prog=true;
-          N3.map.jumpTo({center:[c.lng+dl*k,c.lat+dp*k],bearing:N3.map.getBearing()+db*0.2});
-          clearTimeout(N3.progT);N3.progT=setTimeout(()=>{N3.prog=false},120);
+          N3.map.jumpTo({center:[c.lng+dl*0.22,c.lat+dp*0.22],bearing:N3.map.getBearing()+db*0.2,zoom:z,pitch:pit});
+          clearTimeout(N3.progT);N3.progT=setTimeout(()=>{N3.prog=false},130);
         }
         if(N3.marker){
           const ll=N3.marker.getLngLat();
-          N3.marker.setLngLat([ll.lng+(N3.follow.lng-ll.lng)*0.35,ll.lat+(N3.follow.lat-ll.lat)*0.35]);
-          N3.marker.setRotation(N3.follow.brg);
+          N3.marker.setLngLat([ll.lng+(lng-ll.lng)*0.35,ll.lat+(lat-ll.lat)*0.35]);
+          N3.marker.setRotation(brgMove);
         }
       }catch(e){}
     }
@@ -4749,7 +4761,6 @@ function n3FollowStart(){
   };
   N3.followRaf=requestAnimationFrame(loop);
 }
-function n3FollowStop(){if(N3.followRaf){cancelAnimationFrame(N3.followRaf);N3.followRaf=null}}
 function n3Bearing(){
   if(N3.cam==='far')return 0;
   const spd=(typeof D!=='undefined'&&D.spd!=null?D.spd:(N3.speed||0))||0;
@@ -4779,9 +4790,15 @@ function n3SetCam(cam){
   N3.cam=cam;
   document.querySelectorAll('#n3-cam button').forEach(b=>b.classList.toggle('on',b.dataset.cam===cam));
   if(!N3.map)return;
-  const c=N3_CAM[cam],p=n3Pos();
+  const c=N3_CAM[cam];
+  if(N3.route&&N3.followRaf){
+    /* o loop de acompanhamento anima zoom/inclinação sem cortar o deslize */
+    if(cam==='far'){try{N3.map.jumpTo({bearing:0})}catch(e){}}
+    N3.prog=true;clearTimeout(N3.progT);N3.progT=setTimeout(()=>{N3.prog=false},300);
+    return;
+  }
   N3.prog=true;clearTimeout(N3.progT);
-  N3.map.easeTo({center:p||N3.map.getCenter(),zoom:c.zoom,pitch:c.pitch,bearing:n3Bearing(),duration:700});
+  N3.map.easeTo({center:n3Pos()||N3.map.getCenter(),zoom:c.zoom,pitch:c.pitch,bearing:n3Bearing(),duration:700});
   N3.progT=setTimeout(()=>{N3.prog=false},840);
 }
 
@@ -4880,12 +4897,13 @@ function n3DrawRoute(route){
     const layers=(N3.map.getStyle()||{}).layers||[];
     const first=layers.find(l=>l.type==='symbol');
     N3.map.addSource('route',{type:'geojson',data:gj});
-    N3.map.addLayer({id:'route-casing',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.cas,'line-width':13}},first&&first.id);
-    N3.map.addLayer({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.glow,'line-width':11,'line-blur':6}},first&&first.id);
-    N3.map.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.line,'line-width':6.5}},first&&first.id);
+    const addL=(spec)=>{try{N3.map.addLayer(spec,first&&first.id)}catch(e){try{N3.map.addLayer(spec)}catch(_){}}};
+    addL({id:'route-casing',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':RC.cas,'line-width':15}});
+    addL({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':RC.glow,'line-width':13,'line-blur':7}});
+    addL({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
+      paint:{'line-color':RC.line,'line-width':8}});
   }
   if(route.legs){
     N3.poi.forEach(m=>{try{m.remove()}catch(e){}});
@@ -4962,6 +4980,16 @@ function n3Fix(pos){
   if(N3.cam==='far'&&N3.heading!=null)N3.heading=null;
   const brgNow=n3Bearing();
   N3.appliedBrg=brgNow;
+  try{
+    let mb=null;
+    const rc=n3RouteCourse(lng,lat);
+    if(rc!=null&&n3DistToRoute(lng,lat)<90)mb=rc;
+    else if(N3.gpsCourse!=null)mb=N3.gpsCourse;
+    else if(course!=null)mb=course;
+    if(mb!=null)N3.moveBrg=mb;
+  }catch(e){}
+  N3.fixAt=performance.now();
+  N3.fixSpeed=((pos.coords.speed||0)*3.6)||((typeof D!=='undefined'&&D.spd)||0);
   N3.follow={lng:lng,lat:lat,brg:brgNow};
   n3FollowStart();
   /* primeira posição: centraliza na hora, sem animação */
