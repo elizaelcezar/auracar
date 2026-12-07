@@ -1421,6 +1421,67 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .ps-x{margin-top:14px;width:100%;height:48px;border-radius:14px;border:1px solid rgba(96,186,255,.2);
  background:rgba(255,255,255,.03);color:#CFE6F5;font-family:inherit;font-size:14px}
 
+
+/* atalhos Casa / Trabalho nos favoritos */
+.favrow.quick .fi{background:rgba(155,231,255,.14)}
+.favrow.quick .fi svg.stroke{stroke-width:1.9}
+.favrow.quick .fn b{font-weight:500;color:#EAF6FF}
+.favrow.quick .fn small{color:#6E8CA0;font-size:.85em;margin-left:8px}
+.favset{width:clamp(38px,4.6vw,48px);height:clamp(38px,4.6vw,48px);border-radius:50%;color:#7FD3FF;flex:0 0 auto;font-size:16px}
+
+
+/* ===== HUD de navegação compacto ===== */
+.n3-top{width:min(720px,calc(100% - 20px));gap:6px}
+.n3-back{width:44px;min-width:44px;border-radius:12px}
+.n3-metrics{border-radius:12px}
+.n3-m{flex:0 1 auto;padding:6px 11px;gap:1px}
+.n3-m:nth-child(1),.n3-m:nth-child(3){display:none}
+.n3-m .l{font-size:8.5px;letter-spacing:.13em}
+.n3-m .v{font-size:clamp(14px,1.55vw,19px)}
+.n3-turn{top:calc(66px + env(safe-area-inset-top));width:min(720px,calc(100% - 20px));
+ padding:8px 11px;border-radius:13px;gap:10px}
+.n3-ico{width:38px;height:38px;border-radius:10px}
+.n3-ico svg{width:58%;height:58%}
+.n3-t{font-size:clamp(14px,1.55vw,18px)}
+.n3-s{font-size:10.5px;margin-top:1px}
+.n3-dist{font-size:clamp(17px,1.9vw,23px)}
+.n3-next{top:calc(126px + env(safe-area-inset-top));width:min(720px,calc(100% - 20px));gap:3px}
+.n3-nrow{padding:5px 10px;font-size:clamp(10px,1.05vw,12.5px);border-radius:9px}
+.n3-nrow .ni{width:15px;height:15px;flex:0 0 15px}
+.n3-cam{right:clamp(8px,1.2vw,16px);gap:6px}
+.n3-cam button{width:clamp(46px,5vw,58px);height:clamp(46px,5vw,58px);border-radius:14px;gap:1px}
+.n3-cam button svg{width:clamp(17px,2vw,21px);height:clamp(17px,2vw,21px)}
+.n3-cam button span{font-size:clamp(7px,.8vw,9.5px)}
+.n3-cam .n3-mode{margin-top:6px}
+.n3-bottom{gap:6px}
+.n3-btn{height:clamp(42px,5vw,50px);border-radius:12px;font-size:clamp(11px,1.25vw,15px)}
+.n3-tolls{padding:6px 10px;font-size:clamp(10px,1.1vw,12.5px);border-radius:10px}
+.n3-tolls button{height:30px;padding:0 12px;font-size:clamp(10px,1.1vw,12.5px)}
+.n3-stops .n3-stop{padding:5px 10px;font-size:clamp(10px,1.1vw,12.5px)}
+
+@media (max-aspect-ratio:1/1){
+  .n3-top{flex-direction:row;align-items:stretch;width:calc(100% - 14px);gap:6px}
+  .n3-top .n3-back{width:40px;height:40px}
+  .n3-metrics{flex-wrap:nowrap}
+  .n3-m{flex:1 1 0;padding:5px 7px}
+  .n3-m .l{font-size:7px;letter-spacing:.1em}
+  .n3-m .v{font-size:clamp(12px,3.3vw,16px)}
+  .n3-turn{top:calc(56px + env(safe-area-inset-top));width:calc(100% - 14px);padding:7px 9px}
+  .n3-t{font-size:clamp(13px,3.7vw,16px)}
+  .n3-dist{font-size:clamp(16px,4.6vw,21px)}
+  .n3-next{top:calc(110px + env(safe-area-inset-top));width:calc(100% - 14px)}
+  .n3-cam{bottom:calc(92px + env(safe-area-inset-bottom));right:8px;gap:5px}
+  .n3-cam button{width:44px;height:44px;border-radius:12px}
+  .n3-cam button svg{width:16px;height:16px}
+  .n3-cam button span{font-size:7px}
+  .n3-bottom{width:calc(100% - 14px);gap:5px}
+  .n3-btn{height:42px;font-size:12px}
+}
+
+
+.lsn-note{display:none;margin-top:12px;font-size:clamp(11px,1.25vw,13.5px);line-height:1.5;color:#6E8CA0;max-width:60ch}
+.lsn-note.on{display:block}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -1775,6 +1836,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
         <button class="chipbtn" id="ls-access" style="display:none">Controle do YouTube Music</button>
         <button class="chipbtn" id="ls-switch" style="display:none">Trocar player</button>
       </div>
+      <div class="lsn-note" id="ls-note">No navegador, este player controla apenas o áudio desta aba. No app instalado, ele comanda Spotify, YouTube Music e outros players.</div>
       <div class="lsn-queue" id="ls-queue"></div>
     </div>
   </div>
@@ -2868,10 +2930,20 @@ function saveCurrentPlace(){
   const item=list[list.length-1];
   if(item&&item.lat==null){n3Geocode(v).then(g=>{if(g&&g.lat!=null){item.lat=g.lat;item.lon=g.lon;store.set(PL_KEY,list)}})}
 }
+function quickRow(kind,label,p){
+  const ico=kind==='home'
+    ?'<svg class="stroke" viewBox="0 0 24 24"><path d="M4 11.2L12 4l8 7.2"/><path d="M6.6 10.4V20h10.8v-9.6"/><path d="M10.4 20v-5.2h3.2V20"/></svg>'
+    :'<svg class="stroke" viewBox="0 0 24 24"><rect x="3.6" y="7.6" width="16.8" height="12" rx="2.6"/><path d="M9 7.6V6a2.6 2.6 0 015.2 0v1.6"/><path d="M3.6 12.4h16.8"/></svg>';
+  return '<div class="favrow quick"><button class="favgo" data-quick="'+kind+'"><span class="fi">'+ico+'</span>'+
+    '<span class="fn"><b>'+label+'</b><small>'+(p?esc(p.name):'definir')+'</small></span></button>'+
+    '<button class="favset" data-set="'+kind+'" title="Definir endereço">'+(p?'✎':'+')+'</button></div>';
+}
 function renderPlaces(){
   const el=$('#drv-chips');if(!el)return;
   const list=placeList();const q=($('#drv-dest').value||'').trim();
   let html='';
+  html+=quickRow('home','Casa',store.get('mm_home',null));
+  html+=quickRow('work','Trabalho',store.get('mm_work',null));
   if(q&&!list.some(x=>(x.name||'').toLowerCase()===q.toLowerCase()))
     html+='<div class="favrow add"><button class="favadd" data-favadd="1"><span class="fi"><svg class="stroke" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg></span><span class="fn">Salvar “'+esc(q)+'”</span></button></div>';
   html+=list.map((p,i)=>'<div class="favrow"><button class="favgo" data-place="'+i+'"><span class="fi"><svg viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.11 6.5L12 17.5l-5.81 3.05 1.11-6.5-4.7-4.6 6.5-.95z"/></svg></span><span class="fn">'+esc(p.name)+'</span></button><button class="favdel" data-del="'+i+'">×</button></div>').join('');
@@ -2882,6 +2954,19 @@ function renderPlaces(){
 }
 $('#drv-save').onclick=()=>{FAV_OPEN=!FAV_OPEN;hideSug();renderPlaces()};
 $('#drv-chips').onclick=e=>{
+  const qk=e.target.closest('[data-quick]');
+  if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
+    FAV_OPEN=false;renderPlaces();
+    if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};drvBottom();aNavTo(p.name,{lat:p.lat,lon:p.lon})}
+    else{aGoQuick(kind)}
+    return}
+  const set=e.target.closest('[data-set]');
+  if(set){
+    const kind=set.dataset.set;
+    const typed=($('#drv-dest').value||'').trim();
+    if(typed){aSavePlace(kind,typed);FAV_OPEN=true;setTimeout(renderPlaces,300)}
+    else{aGoQuick(kind)}
+    return}
   const add=e.target.closest('[data-favadd]');if(add){saveCurrentPlace();return}
   const del=e.target.closest('[data-del]');
   if(del){
@@ -2943,7 +3028,7 @@ function n3Turn(){
   document.getElementById('n3-man').textContent=n3ManeuverText(st);
   document.getElementById('n3-man-sub').textContent=(st.maneuver.type==='roundabout'?(st.maneuver.exit?'saída '+st.maneuver.exit:''):(st.name&&!n3ManeuverText(st).includes(st.name)?st.name:''));
   document.getElementById('n3-dist').textContent=n3Dist(remain);
-  const nx=N3.steps.slice(idx+1,idx+3);
+  const nx=N3.steps.slice(idx+1,idx+2);
   document.getElementById('n3-next').innerHTML=nx.map(s2=>'<div class="n3-nrow"><span class="ni">'+n3Icon(s2.maneuver.type,s2.maneuver.modifier||'')+'</span><span class="nt">'+n3ManeuverText(s2)+'</span><span class="nd">'+n3Dist(s2.distance||0)+'</span></div>').join('');
 }
 function n3BuildSteps(route){
@@ -3090,13 +3175,26 @@ function n3CycleTheme(){
   n3ThemeBtn();
 }
 function n3TunnelTick(){
-  if(!N3.route)return;
+  if(!N3.route){
+    if(N3.tunnel){N3.tunnel=false;n3ApplyTheme()}
+    return;
+  }
   const idle=Date.now()-(N3.lastFixAt||0);
-  const fast=(N3.speed||0)>18;
-  const tun=!!(idle>20000&&fast)||!!(N3.badTunnel&&Date.now()-N3.badTunnel>8000);
+  const vis=document.visibilityState==='visible';
+  const obdSpd=connected?(D.spd||0):0;
+  const gpsSpd=N3.speed||0;
+  /* só considera túnel com o app visível e movimento confirmado (OBD), 
+     ou perda de precisão real por vários segundos */
+  const lostTunnel=vis&&obdSpd>25&&idle>25000;
+  const poorTunnel=vis&&!!N3.badTunnel&&(Date.now()-N3.badTunnel>12000)&&(obdSpd>20||gpsSpd>20);
+  let tun=lostTunnel||poorTunnel;
+  /* segurança: nunca ficar preso no modo túnel */
+  if(tun&&!N3.tunnelSince)N3.tunnelSince=Date.now();
+  if(!tun)N3.tunnelSince=0;
+  if(tun&&N3.tunnelSince&&Date.now()-N3.tunnelSince>4*60000)tun=false;
   if(tun!==N3.tunnel){N3.tunnel=tun;n3ApplyTheme()}
   else if(!tun)n3ApplyTheme();
-  if(idle>15000)n3Fresh();
+  if(idle>15000&&vis)n3Fresh();
 }
 setInterval(n3TunnelTick,5000);
 
@@ -3503,7 +3601,9 @@ function n3Heartbeat(){
 async function n3Geocode(q){
   try{
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),7000);
-    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&q='+encodeURIComponent(q),{signal:ctl.signal});
+    const ref=(N3&&N3.last)||(DRV_POS?[DRV_POS.lon,DRV_POS.lat]:(typeof drvState!=='undefined'&&drvState.lat!=null?[drvState.lon,drvState.lat]:null));
+    const bias=ref?('&viewbox='+(ref[0]-0.9)+','+(ref[1]+0.9)+','+(ref[0]+0.9)+','+(ref[1]-0.9)+'&bounded=0'):'';
+    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br'+bias+'&q='+encodeURIComponent(q),{signal:ctl.signal});
     clearTimeout(t);
     const j=await r.json();
     if(j&&j[0])return {name:q,lat:+j[0].lat,lon:+j[0].lon};
@@ -3845,6 +3945,7 @@ function mediaRender(){
   const acc=$('#ls-access');
   if(acc){let has=true;try{has=NATM?!!NATM.hasAccess():true}catch(e){}acc.style.display=(NATM&&!has)?'flex':'none'}
   const sw=$('#ls-switch');if(sw)sw.style.display=NATM?'flex':'none';
+  const note=$('#ls-note');if(note)note.classList.toggle('on',!NATM);
   if(sysMedia()){
     const t=$('#ls-title'),a=$('#ls-artist'),lp=$('#ls-play'),art=$('#ls-initials');
     if(t)t.textContent=SYS.title;
@@ -3863,6 +3964,20 @@ $('#ls-access')&&($('#ls-access').onclick=()=>{try{NATM&&NATM.requestAccess()}ca
 $('#ls-ytm').addEventListener('click',()=>{setTimeout(mediaRefresh,2500);setTimeout(mediaRefresh,6000)});
 if(NATM){mediaRefresh();setInterval(()=>{if(NATM)mediaRefresh()},5000)}
 
+
+/* ---------- Media Session do player local ---------- */
+function lsSession(){
+  try{
+    if(!('mediaSession' in navigator))return;
+    if(!pl||idx<0||!pl[idx]){navigator.mediaSession.metadata=null;return}
+    const m=(typeof meta==='function')?meta(pl[idx]):{title:pl[idx].name||'AURACAR',artist:'AURACAR'};
+    if('MediaMetadata' in window)navigator.mediaSession.metadata=new MediaMetadata({title:m.title,artist:m.artist||'AURACAR',album:'AURACAR'});
+    navigator.mediaSession.setActionHandler('play',()=>{try{audio.play()}catch(e){}});
+    navigator.mediaSession.setActionHandler('pause',()=>{try{audio.pause()}catch(e){}});
+    navigator.mediaSession.setActionHandler('nexttrack',()=>{try{nextTrack(false)}catch(e){}});
+    navigator.mediaSession.setActionHandler('previoustrack',()=>{try{prevTrack()}catch(e){}});
+  }catch(e){}
+}
 
 /* ---------- escolher qualquer player do dispositivo ---------- */
 function psRender(){
@@ -3974,11 +4089,211 @@ function aAct(go){
   setTimeout(()=>{if(opt)opt.classList.remove('hit')},1400);
 }
 function aIntent(t){
-  const go=aMatch(t);
-  if(go){aAct(go);return}
-  $('#askq').textContent='Não entendi';
-  aSpeak('Não entendi. Navegar, mídia ou diagnóstico?');
+  try{aHandle(t)}catch(e){aSpeak('Não entendi. Tente de novo.')}
 }
+
+/* ---------- AURACAR · voz inteligente ---------- */
+const aSay=aSpeak;
+const aSetAsk=t=>{const q=document.getElementById('askq');if(q)q.textContent=t};
+const aSetSub=t=>{const s=document.getElementById('asks');if(s)s.textContent=t};
+const WMO={0:'céu limpo',1:'quase limpo',2:'poucas nuvens',3:'nublado',45:'nevoeiro',48:'nevoeiro com geada',
+  51:'garoa fraca',53:'garoa',55:'garoa forte',61:'chuva fraca',63:'chuva',65:'chuva forte',66:'chuva congelada',67:'chuva congelada forte',
+  71:'neve fraca',73:'neve',75:'neve forte',77:'granizo',80:'pancadas fracas',81:'pancadas',82:'pancadas fortes',
+  85:'neve em pancadas',86:'neve forte em pancadas',95:'trovoada',96:'trovoada com granizo',99:'trovoada forte'};
+const DIAS=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+
+function aNowPos(){
+  return new Promise(res=>{
+    if(!navigator.geolocation){res(null);return}
+    let done=false;
+    const t=setTimeout(()=>{if(!done){done=true;res(N3&&N3.last?{lat:N3.last[1],lon:N3.last[0]}:null)}},4500);
+    try{navigator.geolocation.getCurrentPosition(
+      p=>{if(done)return;done=true;clearTimeout(t);res({lat:p.coords.latitude,lon:p.coords.longitude})},
+      ()=>{if(done)return;done=true;clearTimeout(t);res(N3&&N3.last?{lat:N3.last[1],lon:N3.last[0]}:null)},
+      {enableHighAccuracy:true,timeout:4000,maximumAge:60000})}catch(e){done=true;clearTimeout(t);res(null)}
+  });
+}
+async function aCity(lat,lon){
+  try{
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),6000);
+    const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=10&lat='+lat+'&lon='+lon,{signal:ctl.signal});
+    clearTimeout(t);
+    const j=await r.json();const a=(j&&j.address)||{};
+    return a.city||a.town||a.village||a.municipality||a.county||a.state||'sua região';
+  }catch(e){return 'sua região'}
+}
+async function aWeather(){
+  aSay('Consultando o tempo…');
+  const p=await aNowPos();
+  if(!p){aSay('Não consegui sua localização agora.');return}
+  try{
+    const url='https://api.open-meteo.com/v1/forecast?latitude='+p.lat.toFixed(4)+'&longitude='+p.lon.toFixed(4)+
+      '&current=temperature_2m,weather_code,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1';
+    const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),8000);
+    const r=await fetch(url,{signal:ctl.signal});const j=await r.json();clearTimeout(t);
+    if(!j||!j.current){aSay('O tempo está indisponível agora.');return}
+    const cidade=await aCity(p.lat,p.lon);
+    const temp=Math.round(j.current.temperature_2m);
+    const desc=WMO[j.current.weather_code]||'tempo estável';
+    const max=Math.round((j.daily&&j.daily.temperature_2m_max&&j.daily.temperature_2m_max[0])||temp);
+    const min=Math.round((j.daily&&j.daily.temperature_2m_min&&j.daily.temperature_2m_min[0])||temp);
+    aSay('Agora em '+cidade+': '+temp+' graus, '+desc+'. Máxima de '+max+' e mínima de '+min+'.');
+  }catch(e){aSay('Não consegui consultar o tempo agora.')}
+}
+function aTime(){
+  const d=new Date();const h=d.getHours();const m=d.getMinutes();
+  aSay('Agora são '+h+' horas'+(m?(' e '+m+' minutos'):'')+'.');
+}
+function aDate(){
+  const d=new Date();
+  aSay('Hoje é '+DIAS[d.getDay()]+', '+d.getDate()+' de '+MESES[d.getMonth()]+' de '+d.getFullYear()+'.');
+}
+async function aSavePlace(kind,addr){
+  addr=(addr||'').trim();
+  if(!addr){
+    if(kind==='home')aSay('Qual o endereço da casa?');
+    else aSay('Qual o endereço do trabalho?');
+    __pendingSet=kind;aStart();return;
+  }
+  const g=await n3Geocode(addr);
+  const key=kind==='home'?'mm_home':'mm_work';
+  store.set(key,{name:addr,lat:g.lat,lon:g.lon,at:Date.now()});
+  try{renderPlaces()}catch(e){}
+  aSay('Pronto. '+(kind==='home'?'Casa definida':'Trabalho definido')+' como '+addr+'.');
+}
+function aNavTo(name,pos){
+  name=(name||'').trim();
+  if(!name){aSay('Para onde você quer ir?');aStart();return}
+  aSay('Iniciando a rota para '+name+'.');
+  try{
+    NAV={dest:name,stops:[],pos:pos&&isFinite(pos.lat)?{lat:+pos.lat,lon:+pos.lon}:null,at:Date.now()};
+    store.set('mm_nav',NAV);
+    try{tripStart(name)}catch(e){}
+    n3Start(name,[],NAV.pos);
+  }catch(e){
+    try{show('drive');const i=document.getElementById('drv-dest');if(i){i.value=name;i.dispatchEvent(new Event('input',{bubbles:true}));drvGo()}}catch(_){}
+  }
+}
+async function aGoPlace(q){
+  q=(q||'').trim();
+  if(!q)return aNavTo('');
+  aSay('Buscando '+q+'…');
+  const g=await n3Geocode(q);
+  aNavTo(q,{lat:g.lat,lon:g.lon});
+}
+function aGoQuick(kind){
+  const key=kind==='home'?'mm_home':'mm_work';
+  const p=store.get(key,null);
+  if(!p){
+    const f=document.getElementById('drv-dest');
+    const typed=f?(f.value||'').trim():'';
+    if(typed){aSavePlace(kind,typed);return}
+    aSavePlace(kind,'');return;
+  }
+  aNavTo(p.name,{lat:p.lat,lon:p.lon});
+}
+const A_SCREENS=[
+  [/^(abrir |mostrar |ir para )?(navegar|navegacao|mapa|rota)$/,'drive','Abrindo a navegação'],
+  [/^(abrir |mostrar |ir para )?(midia|musica|player|ouvir)$/,'listen','Abrindo a música'],
+  [/^(abrir |mostrar |ir para )?(diagnostico|saude|falhas)$/,'health','Abrindo o diagnóstico'],
+  [/^(abrir |mostrar |ir para )?(veiculo|carro|painel|computador)$/,'car','Abrindo o computador de bordo'],
+  [/^(conectar|ligar) (o )?obd/,'connect','Abrindo a conexão OBD2'],
+  [/^(abrir |mostrar )?(configuracoes|ajustes|obd2)$/,'settings','Abrindo as configurações']
+];
+async function aHandle(t){
+  const n=aNorm(t||'').trim();
+  if(!n)return;
+  if(__pendingSet){
+    const kind=__pendingSet;__pendingSet=null;
+    const addr=t.replace(/^(é|e|fica|na|no)\s+/i,'').trim();
+    aSavePlace(kind,addr);return;
+  }
+  if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('O que você quer fazer?');return}
+  if(/que horas|horas sao|hora agora|me diga a hora/.test(n)){aTime();return}
+  if(/que dia|dia e hoje|data de hoje|qual a data/.test(n)){aDate();return}
+  if(/previsao|como (esta|ta) o tempo|clima|vai chover|temperatura la fora|temperatura agora/.test(n)){aWeather();return}
+  if(/quanto falta|falta quanto|distancia restante/.test(n)){
+    if(N3&&N3.route){
+      const total=N3.route.distance,along=Math.max(0,N3.traveled-(N3.base||0)),rem=Math.max(0,total-along);
+      const min=Math.max(1,Math.round((N3.route.duration/60)*(rem/Math.max(1,total))));
+      aSay('Faltam '+(rem>=1000?(rem/1000).toFixed(1).replace('.',',')+' quilômetros':Math.round(rem/10)*10+' metros')+' e cerca de '+min+' minutos.');
+    }else aSay('Nenhuma rota ativa agora.');
+    return;
+  }
+  /* casa e trabalho */
+  let m;
+  if(m=n.match(/^(?:definir|salvar|configurar) casa(?: como| em| e|:)?\s*(.+)$/)){aSavePlace('home',m[1]);return}
+  if(m=n.match(/^(?:definir|salvar|configurar) trabalho(?: como| em| e|:)?\s*(.+)$/)){aSavePlace('work',m[1]);return}
+  if(/^(ir |voltar |vamos )?(para |pra )?(a |minha )?casa$/.test(n)||/^(ir|vamos|voltar) (para|pra) casa/.test(n)){aGoQuick('home');return}
+  if(/^(ir |vamos )?(para |pra )?(o )?trabalho$/.test(n)||/^(ir|vamos) (para|pra) (o )?trabalho/.test(n)){aGoQuick('work');return}
+  /* navegar para um destino */
+  if(m=n.match(/^(?:ir|navegar|leva|me leva|vamos|partir)\s+(?:para|pra|ate|a|ao)\s+(.+)$/)){aGoPlace(m[1]);return}
+  if(m=n.match(/^(?:destino|rota para|navegar a)\s+(.+)$/)){aGoPlace(m[1]);return}
+  /* telas */
+  for(const [re,view,reply] of A_SCREENS){
+    if(re.test(n)&&n.length<=28){aSay(reply);try{show(view)}catch(e){};return}
+  }
+  if(/o que voce (pode|consegue) fazer|ajuda|comandos/.test(n)){
+    aSay('Posso abrir navegação, mídia, diagnóstico e veículo. Digo a hora, a data e a previsão do tempo. E navego para casa, trabalho ou qualquer endereço que você falar.');
+    return;
+  }
+  /* abre telas por palavra-chave */
+  const go=aMatch(t);
+  if(go){aSay({drive:'Abrindo a navegação',listen:'Abrindo a música',health:'Abrindo o diagnóstico',car:'Abrindo o computador de bordo'}[go]||'Abrindo');try{show(go)}catch(e){};return}
+  aSay('Não entendi. Você pode dizer: navegar para casa, previsão do tempo, ou abrir o diagnóstico.');
+}
+let __pendingSet=null;
+
+/* som de inicialização */
+let __actx=null;
+function aChime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    __actx=__actx||new AC();
+    const ctx=__actx;if(ctx.state==='suspended')ctx.resume();
+    const now=ctx.currentTime+0.03;
+    const master=ctx.createGain();master.gain.value=.22;master.connect(ctx.destination);
+    [[523.25,0],[659.25,.1],[783.99,.2],[1046.5,.3]].forEach(([f,dt])=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type='sine';o.frequency.value=f;
+      const t0=now+dt;
+      g.gain.setValueAtTime(0.0001,t0);
+      g.gain.linearRampToValueAtTime(.55,t0+.025);
+      g.gain.exponentialRampToValueAtTime(.0008,t0+.5);
+      o.connect(g);g.connect(master);o.start(t0);o.stop(t0+.55);
+    });
+    const sw=ctx.createOscillator(),sg=ctx.createGain();
+    sw.type='sine';sw.frequency.setValueAtTime(180,now);sw.frequency.exponentialRampToValueAtTime(920,now+.5);
+    sg.gain.setValueAtTime(.10,now);sg.gain.exponentialRampToValueAtTime(.0006,now+.55);
+    sw.connect(sg);sg.connect(master);sw.start(now);sw.stop(now+.6);
+  }catch(e){}
+}
+let __greeted=false,__greetHeard=false;
+function aGreet(){
+  if(__greeted)return;__greeted=true;
+  const h=new Date().getHours();
+  const g=h<12?'Bom dia':(h<18?'Boa tarde':'Boa noite');
+  const txt=g+'. O que você quer fazer?';
+  aSetAsk(txt);
+  try{
+    if('speechSynthesis' in window){
+      const u=new SpeechSynthesisUtterance(txt);
+      u.lang='pt-BR';
+      u.onstart=()=>{__greetHeard=true};
+    }
+  }catch(e){}
+  aChime();
+  aSpeak(txt,()=>{setTimeout(()=>{try{aStart()}catch(e){}},250)});
+}
+try{
+  document.addEventListener('pointerdown',()=>{
+    if(__actx&&__actx.state==='suspended'){try{__actx.resume()}catch(e){}}
+    if(!__greeted)aGreet();
+    else if(!__greetHeard&&!NATSP){__greetHeard=true;aGreet()}
+  },{capture:true,once:false});
+}catch(e){}
+
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let listening=false,recog=null,firstTap=true;
 function aStart(){
@@ -3989,7 +4304,9 @@ function aStart(){
     window.__speech=t=>{listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
       if(t){$('#askq').textContent='\u201c'+t+'\u201d';aIntent(t)}};
     window.__speechPartial=t=>{if(!t)return;$('#askq').textContent='\u201c'+t+'\u201d';
-      const g=aMatch(t);if(g&&t.length>=4){try{NATSP.stop()}catch(e){};aAct(g)}};
+      if(__pendingSet)return;
+      const destPhrase=/\b(ir para|navegar|leva|me leva|destino|para casa|para o trabalho)\b/.test(aNorm(t));
+      const g=destPhrase?null:aMatch(t);if(g&&t.length>=4){try{NATSP.stop()}catch(e){};aAct(g)}};
     window.__speechState=st=>{
       if(st==='error'){listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
         $('#askq').textContent='O que você quer fazer?'}
@@ -4001,15 +4318,23 @@ function aStart(){
   if(!SR){toast('Voz indisponível aqui — use as opções');aSpeak('A voz não está disponível. Use as opções na tela.');return}
   try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
   recog=new SR();recog.lang='pt-BR';recog.interimResults=true;recog.maxAlternatives=1;recog.continuous=false;
-  recog.onstart=()=>{listening=true;$('#orbwrap').classList.add('listening');$('#orb').classList.add('listening');
-    $('#askq').textContent='Estou ouvindo';$('#asks').textContent='fale agora…'};
-  recog.onend=()=>{listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
-    if($('#askq').textContent==='Estou ouvindo'){$('#askq').textContent='O que você quer fazer?';
-      $('#asks').textContent='Toque no círculo e fale — ou escolha uma opção abaixo'}};
-  recog.onerror=e=>{listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
+  recog.onstart=()=>{
+    listening=true;$('#orbwrap').classList.add('listening');$('#orb').classList.add('listening');
+    $('#askq').textContent='Estou ouvindo';aSetSub('fale agora…');
+  };
+  recog.onend=()=>{
+    listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
+    if($('#askq').textContent==='Estou ouvindo'){
+      $('#askq').textContent='O que você quer fazer?';
+      aSetSub('Toque no círculo e fale — ou escolha uma opção abaixo');
+    }
+  };
+  recog.onerror=e=>{
+    listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
     if(e.error==='not-allowed')toast('Permita o microfone para usar a voz');
     $('#askq').textContent='O que você quer fazer?';
-    $('#asks').textContent='Toque no círculo e fale — ou escolha uma opção abaixo'};
+    aSetSub('Toque no círculo e fale — ou escolha uma opção abaixo');
+  };
   recog.onresult=e=>{
     let interim='',fin='';
     for(let i=e.resultIndex;i<e.results.length;i++){
@@ -4018,7 +4343,8 @@ function aStart(){
     }
     const txt=(fin||interim||'').trim();
     if(txt)$('#askq').textContent='“'+txt+'”';
-    const early=aMatch(txt);
+    const destPhrase=/\b(ir para|navegar|leva|me leva|destino|para casa|para o trabalho)\b/.test(aNorm(txt));
+    const early=destPhrase?null:aMatch(txt);
     if(early&&txt.length>=4){try{recog.stop()}catch(_){};aAct(early);return}
     if(fin)aIntent(fin);
   };
@@ -4043,6 +4369,7 @@ else{
   show(target,{noSave:true});
   /* volta exatamente para onde estava: se a navegação estava aberta, retoma */
   if(!qv&&store.get('mm_navopen',false)&&NAV)setTimeout(()=>{try{n3Resume()}catch(e){}},400);
+  if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
 }
 </script>
 </body>
