@@ -3803,7 +3803,7 @@ function n3MarkScan(){
       el.className='n3-mark '+kind;
       el.innerHTML=inner;
       el.title=(kind==='toll'?'Pedágio':kind==='works'?'Obra':kind==='fuel'?'Posto':'')+(it.name?' · '+it.name:'');
-      if(onClick)el.addEventListener('click',()=>{try{onClick(it)}catch(e){}});
+      if(onClick)el.addEventListener('click',ev=>{try{ev.stopPropagation()}catch(e){};try{onClick(it)}catch(e){}});
       try{
         const m=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([it.lon,it.lat]).addTo(N3.map);
         N3.marks.push(m);
@@ -4079,7 +4079,7 @@ function n3FuelPreview(f){
     if(N3.fuelPopup){try{N3.fuelPopup.remove()}catch(e){}}
     if(window.maplibregl&&N3.map){
       N3.fuelSel=f;
-      N3.fuelPopup=new maplibregl.Popup({closeButton:false,offset:18,className:'fuel-pop'})
+      N3.fuelPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,offset:18,className:'fuel-pop'})
         .setLngLat([f.lon,f.lat])
         .setHTML('<b>'+esc(f.name)+'</b><span>'+esc(f.brand||'Posto')+' · a '+d+'</span>'+
           '<button class="fuel-pop-add" type="button">+ Adicionar parada</button>')
