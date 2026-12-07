@@ -15,6 +15,7 @@ import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.graphics.Color;
 import android.net.Uri;
@@ -71,9 +72,11 @@ public class MainActivity extends Activity {
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private MediaSessionManager msm;
+    private String preferPkg = null;
     private MediaController mc;
     private ComponentName listenerComp;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private PowerManager.WakeLock wakeLock;
 
     private final MediaController.Callback mediaCb = new MediaController.Callback() {
         @Override public void onMetadataChanged(MediaMetadata metadata) { emitMedia(); }
@@ -308,6 +311,25 @@ public class MainActivity extends Activity {
         public String version() {
             return "1.0";
         }
+
+        /** mantém a tela/CPU ativos durante navegação e gravação da viagem */
+        @JavascriptInterface
+        public void keepAwake(boolean on) {
+            runOnUiThread(() -> {
+                try {
+                    PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                    if (on) {
+                        if (wakeLock == null) {
+                            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "auracar:trip");
+                            wakeLock.setReferenceCounted(false);
+                        }
+                        if (!wakeLock.isHeld()) wakeLock.acquire();
+                    } else if (wakeLock != null && wakeLock.isHeld()) {
+                        wakeLock.release();
+                    }
+                } catch (Exception ignored) {}
+            });
+        }
     }
 
     public class BtBridge {
@@ -414,6 +436,33 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String sessions() {
+            JSONArray arr = new JSONArray();
+            try {
+                for (MediaController c : msm.getActiveSessions(listenerComp)) {
+                    JSONObject o = new JSONObject(mediaJson(c));
+                    o.put("app", appName(c.getPackageName()));
+                    arr.put(o);
+                }
+            } catch (Exception ignored) {}
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void select(String pkg) {
+            preferPkg = pkg;
+            try {
+                for (MediaController c : msm.getActiveSessions(listenerComp)) {
+                    if (pkg != null && pkg.equals(c.getPackageName())) {
+                        bindController(c);
+                        emitMedia();
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
         public void playPause() {
             MediaController c = chooseController(); bindController(c);
             if (c == null) return;
@@ -445,12 +494,17 @@ public class MainActivity extends Activity {
         try {
             java.util.List<MediaController> list = msm.getActiveSessions(listenerComp);
             if (list == null || list.isEmpty()) return null;
-            for (MediaController c : list) {
-                if (c.getPackageName() != null && c.getPackageName().contains("youtube.music")) return c;
+            if (preferPkg != null) {
+                for (MediaController c : list) {
+                    if (preferPkg.equals(c.getPackageName())) return c;
+                }
             }
             for (MediaController c : list) {
                 PlaybackState st = c.getPlaybackState();
                 if (st != null && st.getState() == PlaybackState.STATE_PLAYING) return c;
+            }
+            for (MediaController c : list) {
+                if (c.getPackageName() != null && c.getPackageName().contains("youtube.music")) return c;
             }
             return list.get(0);
         } catch (Exception e) {
@@ -482,6 +536,7 @@ public class MainActivity extends Activity {
             o.put("title", title);
             o.put("artist", artist);
             o.put("album", album);
+            o.put("app", appName(c.getPackageName()));
             o.put("playing", playing);
             o.put("position", pos);
             o.put("duration", dur);
@@ -492,6 +547,16 @@ public class MainActivity extends Activity {
     }
 
     private static String str(String s) { return s == null ? "" : s; }
+
+    private String appName(String pkg) {
+        if (pkg == null) return "";
+        try {
+            PackageManager pm = getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
 
     private void emitMedia() {
         try {
