@@ -1923,6 +1923,17 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   opacity:.95;
 }
 
+
+/* controles do carro 3D */
+.cv3d-ctl{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.cv3d-ctl button{height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(96,186,255,.2);
+  background:rgba(255,255,255,.03);color:#9BC0D4;font-size:11.5px;font-family:inherit;letter-spacing:.02em}
+.cv3d-ctl button:active{transform:scale(.97)}
+.cv3d-ctl button.on{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.55);color:#DFF6FF}
+.cv3d-ctl button[data-car="left"].on,.cv3d-ctl button[data-car="right"].on{background:rgba(255,190,110,.18);border-color:rgba(255,190,110,.55);color:#FFE3B8}
+.cv3d-note{margin-top:6px;font-size:10px;line-height:1.45;color:#44637A;text-align:center;max-width:460px;align-self:center}
+@media (max-aspect-ratio:1/1){.cv3d-ctl button{height:30px;padding:0 10px;font-size:10.5px}}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2346,6 +2357,15 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
     <div class="cv-main">
       <div class="cv-left">
         <div class="cv-car"><canvas id="car3d" aria-label="Veículo em 3D"></canvas><span id="car3d-hint">arraste para girar</span><img id="car3d-fb" src="car.png" alt="Veículo" style="display:none"></div>
+        <div class="cv3d-ctl" id="car3d-ctl">
+          <button data-car="head">Farol</button>
+          <button data-car="left">← Seta</button>
+          <button data-car="right">Seta →</button>
+          <button data-car="doors">Portas</button>
+          <button data-car="belt" class="on">Cinto</button>
+          <button data-car="wiper">Limpador</button>
+        </div>
+        <div class="cv3d-note">Simulação visual — portas, cinto e lâmpadas não fazem parte do OBD2 padrão (dependem da BSI).</div>
         <div class="cv-alerts">
           <div class="cv-ak">Avisos</div>
           <div id="cv-list"></div>
@@ -5514,110 +5534,171 @@ function initCar3D(){
   cv.style.display='block';
   const fb0=document.getElementById('car3d-fb');if(fb0)fb0.style.display='none';
   const scene=new T.Scene();
-  const cam=new T.PerspectiveCamera(32,1,0.1,100);
-  cam.position.set(4.4,2.4,5.4);cam.lookAt(0,0.6,0);
-  scene.add(new T.HemisphereLight(0xA8DBFF,0x07131F,1.25));
-  const d1=new T.DirectionalLight(0xEAF7FF,1.5);d1.position.set(5,7,4);scene.add(d1);
-  const d2=new T.DirectionalLight(0x3FB6FF,.9);d2.position.set(-6,3,-5);scene.add(d2);
-  const car=new T.Group();car.scale.set(1.22,1.22,1.22);scene.add(car);
-  const M=(c,extra)=>new T.MeshStandardMaterial(Object.assign({color:c,flatShading:true,metalness:.15,roughness:.72},extra||{}));
-  const bodyM=M(0x2E7BC4),darkM=M(0x123A5E),glassM=M(0x0A1D2E,{metalness:.3,roughness:.25}),
-        tyreM=M(0x0B0F14,{roughness:.95}),rimM=M(0xA9C2D6,{metalness:.55,roughness:.35}),
-        headM=M(0xDFF8FF,{emissive:0xEAFBFF,emissiveIntensity:2.4}),
-        tailM=M(0xFF4D4D,{emissive:0xFF3B3B,emissiveIntensity:1.2}),
-        amberM=M(0xFFC46B,{emissive:0xFFB347,emissiveIntensity:1.1}),
-        chrome=M(0x9FB6C9,{metalness:.6,roughness:.3});
+  const cam=new T.PerspectiveCamera(30,1,0.1,100);
+  cam.position.set(3.9,2.1,5.1);cam.lookAt(0,0.62,0);
+  scene.add(new T.HemisphereLight(0xA8DBFF,0x07131F,1.2));
+  const d1=new T.DirectionalLight(0xEAF7FF,1.6);d1.position.set(5,7,4);scene.add(d1);
+  const d2=new T.DirectionalLight(0x3FB6FF,1.0);d2.position.set(-6,3,-5);scene.add(d2);
+  const d3=new T.DirectionalLight(0x9BE7FF,.5);d3.position.set(0,4,-8);scene.add(d3);
+  const car=new T.Group();car.scale.set(1.18,1.18,1.18);scene.add(car);
+
+  const M=(c,x)=>new T.MeshStandardMaterial(Object.assign({color:c,flatShading:true,metalness:.18,roughness:.7},x||{}));
+  const bodyM=M(0x2E7BC4),body2=M(0x24659F),darkM=M(0x0F2C48),glassM=M(0x0A1D2E,{metalness:.35,roughness:.22}),
+        tyreM=M(0x0A0E13,{roughness:.95}),rimM=M(0xAFC6D8,{metalness:.6,roughness:.32}),
+        chrome=M(0x9FB6C9,{metalness:.65,roughness:.28}),
+        headM=M(0xDFF8FF,{emissive:0xEAFBFF,emissiveIntensity:1.8}),
+        tailM=M(0xFF4D4D,{emissive:0xFF3B3B,emissiveIntensity:.8}),
+        amberM=M(0xFFC46B,{emissive:0xFFB347,emissiveIntensity:.25}),
+        beltM=M(0x2A3B4C,{roughness:.9}),redM=M(0xE23B3B,{emissive:0xE23B3B,emissiveIntensity:.6});
   const add=(geo,mat,x,y,z,g)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);(g||car).add(m);return m};
   const box=(w,h,d,x,y,z,mat,g)=>add(new T.BoxGeometry(w,h,d),mat,x,y,z,g);
-  /* carroceria em blocos */
-  box(3.5,0.46,1.62,0,0.62,0,bodyM);          // base
-  box(3.2,0.30,1.70,0,0.92,0,bodyM);          // cintura
-  box(2.15,0.34,1.58,-0.15,1.22,0,bodyM);     // cabine
-  box(2.30,0.16,1.50,-0.15,1.42,0,darkM);     // teto
-  box(0.62,0.34,1.60,1.55,0.98,0,bodyM);      // capô
-  box(0.30,0.30,1.60,-1.75,0.96,0,bodyM);     // porta-malas
-  box(0.22,0.16,1.66,1.86,0.72,0,darkM);      // para-choque dianteiro
-  box(0.22,0.16,1.66,-1.90,0.72,0,darkM);     // traseiro
+
+  /* corpo em camadas (pixel) */
+  box(3.62,0.34,1.66,0,0.50,0,bodyM);
+  box(3.44,0.30,1.70,0,0.78,0,bodyM);
+  box(3.12,0.24,1.64,-0.02,1.00,0,bodyM);
+  box(0.96,0.16,1.58,1.28,1.12,0,body2);          // capô
+  box(1.72,0.36,1.50,-0.12,1.26,0,bodyM);         // cabine
+  box(1.92,0.12,1.46,-0.10,1.47,0,body2);         // teto
+  box(0.34,0.30,1.58,-1.78,1.02,0,body2);         // traseira
+  box(0.24,0.15,1.66,1.88,0.66,0,darkM);          // para-choque
+  box(0.24,0.15,1.66,-1.92,0.66,0,darkM);
+  box(0.30,0.10,0.34,0.05,1.54,-0.55,darkM);      // rack
+  box(0.30,0.10,0.34,0.05,1.54,0.55,darkM);
   /* vidros */
-  box(1.95,0.30,1.62,-0.15,1.26,0,glassM);
-  box(0.30,0.26,1.48,0.96,1.20,0,glassM);     // para-brisa
-  box(0.26,0.24,1.48,-1.30,1.20,0,glassM);    // vidro traseiro
-  /* rodas em blocos */
+  box(0.72,0.28,1.56,0.34,1.28,0,glassM);
+  box(0.62,0.26,1.56,-0.52,1.27,0,glassM);
+  box(0.14,0.30,1.42,0.80,1.26,0,glassM);         // para-brisa
+  box(0.12,0.26,1.40,-0.98,1.24,0,glassM);        // vidro traseiro
+  /* colunas e portas */
+  box(0.06,0.34,1.58,-0.16,1.28,0,body2);         // coluna B
+  const doorL=new T.Group();doorL.position.set(0.92,0.82,0.855);car.add(doorL);
+  box(1.26,0.44,0.05,-0.63,0.02,0,bodyM,doorL);
+  box(0.22,0.10,0.06,-1.12,0.10,0,chrome,doorL);  // maçaneta
+  const doorR=new T.Group();doorR.position.set(0.92,0.82,-0.855);car.add(doorR);
+  box(1.26,0.44,0.05,-0.63,0.02,0,bodyM,doorR);
+  box(0.22,0.10,0.06,-1.12,0.10,0,chrome,doorR);
+  /* rodas */
   const wheels=[];
-  [[1.12,0.86],[1.12,-0.86],[-1.18,0.86],[-1.18,-0.86]].forEach(([x,z])=>{
-    const g=new T.Group();g.position.set(x,0.36,z);car.add(g);
-    box(0.54,0.54,0.26,0,0,0,tyreM,g);
-    box(0.26,0.26,0.28,0,0,0,rimM,g);
+  [[1.14,0.86],[1.14,-0.86],[-1.20,0.86],[-1.20,-0.86]].forEach(([x,z])=>{
+    const g=new T.Group();g.position.set(x,0.38,z);car.add(g);
+    add(new T.CylinderGeometry(0.40,0.40,0.28,14),tyreM,0,0,0,g).rotation.x=Math.PI/2;
+    add(new T.CylinderGeometry(0.22,0.22,0.30,12),rimM,0,0,0,g).rotation.x=Math.PI/2;
+    add(new T.BoxGeometry(0.10,0.10,0.32),darkM,0,0,0,g);
     wheels.push(g);
   });
-  /* arcos de roda */
-  [[1.12,0.9],[1.12,-0.9],[-1.18,0.9],[-1.18,-0.9]].forEach(([x,z])=>{
-    box(0.66,0.16,0.10,x,0.62,z+(z>0?0.03:-0.03),darkM);
-  });
   /* faróis, lanternas, setas */
-  const head=[box(0.12,0.18,0.32,2.00,0.90,0.54,headM),box(0.12,0.18,0.32,2.00,0.90,-0.54,headM)];
-  const tail=[box(0.10,0.17,0.30,-2.00,0.94,0.54,tailM),box(0.10,0.17,0.30,-2.00,0.94,-0.54,tailM)];
-  const inds=[box(0.09,0.10,0.16,1.82,0.78,0.72,amberM),box(0.09,0.10,0.16,1.82,0.78,-0.72,amberM),
-              box(0.09,0.10,0.16,-1.88,0.78,0.72,amberM),box(0.09,0.10,0.16,-1.88,0.78,-0.72,amberM)];
-  /* grade e retrovisores */
-  box(0.08,0.16,0.86,2.05,0.74,0,darkM);
-  box(0.10,0.10,0.26,0.85,1.10,0.92,chrome);box(0.10,0.10,0.26,0.85,1.10,-0.92,chrome);
+  const heads=[box(0.12,0.16,0.34,2.00,0.92,0.52,headM),box(0.12,0.16,0.34,2.00,0.92,-0.52,headM)];
+  const drl=[box(0.06,0.05,0.70,2.04,0.80,0,headM)];
+  const tails=[box(0.10,0.16,0.32,-2.02,0.94,0.54,tailM),box(0.10,0.16,0.32,-2.02,0.94,-0.54,tailM)];
+  const indsL=[box(0.09,0.10,0.18,2.02,0.78,0.70,amberM),box(0.09,0.10,0.18,-2.04,0.78,0.70,amberM)];
+  const indsR=[box(0.09,0.10,0.18,2.02,0.78,-0.70,amberM),box(0.09,0.10,0.18,-2.04,0.78,-0.70,amberM)];
+  box(0.08,0.14,0.86,2.06,0.70,0,darkM);          // grade
+  box(0.22,0.10,0.28,0.86,1.12,0.94,chrome);box(0.22,0.10,0.28,0.86,1.12,-0.94,chrome); // retrovisores
+  box(0.30,0.02,0.50,-1.98,0.60,0,chrome);        // placa
+  const spoiler=box(0.44,0.08,1.30,-1.86,1.30,0,body2);
+  /* cinto (tira diagonal visível na cabine) */
+  const beltD=box(0.06,0.78,0.05,-0.20,1.16,0.42,beltM);beltD.rotation.z=0.42;
+  const beltP=box(0.06,0.78,0.05,-0.20,1.16,-0.42,beltM);beltP.rotation.z=0.42;
   /* limpadores */
-  const wiper=new T.Group();wiper.position.set(0.78,1.10,0);car.add(wiper);
-  box(0.05,0.34,0.05,0.16,-0.17,0.22,darkM,wiper);
-  box(0.05,0.34,0.05,0.16,-0.17,-0.22,darkM,wiper);
+  const wiper=new T.Group();wiper.position.set(0.80,1.16,0);car.add(wiper);
+  box(0.05,0.36,0.05,0.15,-0.18,0.24,darkM,wiper);
+  box(0.05,0.36,0.05,0.15,-0.18,-0.24,darkM,wiper);
   /* sombra */
   const shCv=document.createElement('canvas');shCv.width=shCv.height=128;
   const g2=shCv.getContext('2d');const rg=g2.createRadialGradient(64,64,8,64,64,62);
   rg.addColorStop(0,'rgba(0,0,0,.55)');rg.addColorStop(1,'rgba(0,0,0,0)');
   g2.fillStyle=rg;g2.fillRect(0,0,128,128);
-  const shTex=new T.CanvasTexture(shCv);
-  const shadow=new T.Mesh(new T.PlaneGeometry(4.6,2.6),new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));
+  const shadow=new T.Mesh(new T.PlaneGeometry(4.8,2.7),new T.MeshBasicMaterial({map:new T.CanvasTexture(shCv),transparent:true,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;shadow.position.y=0.02;scene.add(shadow);
+
+  /* estado dos indicadores */
+  const ST={head:false,left:false,right:false,doors:false,belt:true,wiper:false,brake:false};
+  window.__car3dState=ST;
+  function syncButtons(){
+    document.querySelectorAll('#car3d-ctl button').forEach(b=>{
+      const k=b.dataset.car;
+      const on=k==='doors'?ST.doors:(k==='belt'?ST.belt:ST[k]);
+      b.classList.toggle('on',!!on);
+    });
+  }
+  document.querySelectorAll('#car3d-ctl button').forEach(b=>{
+    b.onclick=()=>{
+      const k=b.dataset.car;
+      if(k==='left'){ST.left=!ST.left;ST.right=false}
+      else if(k==='right'){ST.right=!ST.right;ST.left=false}
+      else ST[k]=!ST[k];
+      syncButtons();
+    };
+  });
+  syncButtons();
 
   /* rotação por toque/arraste */
   let rot=0.55,targetRot=0.55,drag=false,lastX=0,lastMove=0;
-  const down=e=>{drag=true;try{document.getElementById('car3d-hint').classList.add('off')}catch(_){};lastX=(e.touches?e.touches[0].clientX:e.clientX);lastMove=Date.now();try{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)}catch(_){} };
+  const down=e=>{drag=true;try{document.getElementById('car3d-hint').classList.add('off')}catch(_){};lastX=(e.touches?e.touches[0].clientX:e.clientX);lastMove=Date.now();try{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)}catch(_){}};
   const move=e=>{if(!drag)return;const x=(e.touches?e.touches[0].clientX:e.clientX);targetRot+=(x-lastX)*0.012;lastX=x;lastMove=Date.now();e.preventDefault&&e.preventDefault()};
   const up=()=>{drag=false;lastMove=Date.now()};
-  cv.addEventListener('pointerdown',down);
-  cv.addEventListener('pointermove',move);
-  cv.addEventListener('pointerup',up);
-  cv.addEventListener('pointercancel',up);
-  cv.addEventListener('touchstart',down,{passive:true});
-  cv.addEventListener('touchmove',move,{passive:false});
-  cv.addEventListener('touchend',up);
+  cv.addEventListener('pointerdown',down);cv.addEventListener('pointermove',move);
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('touchstart',down,{passive:true});cv.addEventListener('touchmove',move,{passive:false});cv.addEventListener('touchend',up);
 
-  let t0=performance.now(),run=true;
-  const resize=()=>{
-    const w=cv.clientWidth||600,h=cv.clientHeight||300;
-    if(w<10||h<10)return;
-    renderer.setSize(w,h,false);
-    cam.aspect=w/h;cam.updateProjectionMatrix();
-  };
-  new ResizeObserver(resize).observe(cv);
-  resize();
+  let t0=performance.now(),run=true,lastSpd=null,brakeUntil=0;
+  const resize=()=>{const w=cv.clientWidth||600,h=cv.clientHeight||300;if(w<10||h<10)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  new ResizeObserver(resize).observe(cv);resize();
+
   const loop=()=>{
     if(!run)return;
     requestAnimationFrame(loop);
     const t=(performance.now()-t0)/1000;
-    if(!drag){
-      if(Date.now()-lastMove>1800)targetRot+=0.0035;
-      rot+=(targetRot-rot)*0.12;
-      car.rotation.y=rot;
-    }else{
-      rot+=(targetRot-rot)*0.25;
-      car.rotation.y=rot;
-    }
-    /* luzes: faróis pulsando, setas piscando */
-    const pulse=2.1+Math.sin(t*1.7)*0.5;
-    head.forEach(m=>{m.material.emissiveIntensity=pulse});
-    const blink=(Math.sin(t*4.2)>0.2)?1.6:0.15;
-    inds.forEach((m,i)=>{m.material.emissiveIntensity=(i<2?blink:0.25)});
-    tail.forEach(m=>{m.material.emissiveIntensity=0.9+Math.sin(t*2.2)*0.25});
-    /* limpadores: varre a cada 5s */
-    const phase=(t%5.5);
-    wiper.rotation.y=phase<1.6?Math.sin(phase/1.6*Math.PI)*0.9:0;
+    if(!drag){if(Date.now()-lastMove>1800)targetRot+=0.0035;rot+=(targetRot-rot)*0.12;car.rotation.y=rot}
+    else{rot+=(targetRot-rot)*0.25;car.rotation.y=rot}
+
+    /* faróis automáticos à noite + manuais */
+    let headOn=ST.head;
+    try{headOn=headOn||((N3.effTheme||'')!=='day')}catch(e){}
+    const pulse=1.6+Math.sin(t*1.6)*0.35;
+    heads.concat(drl).forEach(m=>{m.material.emissiveIntensity=headOn?pulse:0.05});
+
+    /* setas: manual ou próxima manobra da navegação */
+    let IL=ST.left,IR=ST.right;
+    try{
+      if(N3.route&&N3.steps&&N3.steps.length){
+        const along=Math.max(0,(N3.traveled||0)-(N3.base||0));
+        const idx=N3.steps.findIndex(x=>along<x.end);
+        const st=N3.steps[idx];
+        if(st&&(st.end-along)<130){
+          const mod=((st.maneuver&&st.maneuver.modifier)||'');
+          if(/left/.test(mod)){IL=true;IR=false}
+          else if(/right/.test(mod)){IR=true;IL=false}
+        }
+      }
+    }catch(e){}
+    const blink=(Math.sin(t*5.2)>0.15)?2.2:0.08;
+    indsL.forEach(m=>m.material.emissiveIntensity=IL?blink:0.12);
+    indsR.forEach(m=>m.material.emissiveIntensity=IR?blink:0.12);
+
+    /* freio: desaceleração */
+    try{
+      if(typeof D!=='undefined'&&D.spd!=null){
+        if(lastSpd!=null&&D.spd<lastSpd-1.2)brakeUntil=performance.now()+1200;
+        lastSpd=D.spd;
+      }
+    }catch(e){}
+    const braking=performance.now()<brakeUntil;
+    tails.forEach(m=>{m.material.emissiveIntensity=braking?2.4:0.7});
+
+    /* portas abrem/fecham */
+    const target=ST.doors?1.05:0;
+    doorL.rotation.y+=((target-doorL.rotation.y))*0.15;
+    doorR.rotation.y-=((target+doorR.rotation.y))*0.15;
+
+    /* cinto */
+    beltD.visible=beltP.visible=!!ST.belt;
+
+    /* limpadores */
+    const phase=t%4.6;
+    wiper.rotation.y=ST.wiper?(phase<1.4?Math.sin(phase/1.4*Math.PI)*1.0:0):0;
+
     renderer.render(scene,cam);
   };
   CAR3={run:true,stop(){run=false;CAR3=null}};
