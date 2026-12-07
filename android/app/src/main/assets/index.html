@@ -1305,6 +1305,17 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 .cf-btn.danger{background:rgba(255,90,90,.14);border-color:rgba(255,90,90,.42);color:#FFC9C9}
 .cf-btn:active{transform:scale(.99)}
 
+
+/* respiro inferior da lista de viagens */
+.cv-trips{margin-bottom:clamp(6px,1.4vmin,14px);padding-bottom:clamp(4px,1vmin,10px)}
+.cv-trips #trip-list{padding-bottom:clamp(4px,1vmin,10px)}
+.cv-right{padding-bottom:clamp(4px,1.2vmin,12px)}
+.carview{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+@media (max-aspect-ratio:1/1){
+  .carview{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+  .cv-trips{margin-bottom:16px}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
