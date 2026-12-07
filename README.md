@@ -32,8 +32,10 @@ A versão web só suporta BLE ou USB/Serial.
 - Client ID web: `894008723622-bv61urgj7ms7936bu5msq96lu1nig615.apps.googleusercontent.com`
 - Pacote Android: `app.auracar`
 - SHA-1 da assinatura: `01:10:D6:57:D8:E2:76:41:11:D2:D8:5D:E1:BB:68:D8:9C:3A:54:83`
-- Para o login funcionar, crie um **OAuth client do tipo Android** no Google Cloud com esse pacote e SHA-1.
-- O `client_secret` **não** deve ser commitado.
+- Para o login funcionar, crie um **OAuth client do tipo Android** (não Web, não "installed") no Google Cloud com esse pacote e SHA-1.
+- Passo a passo: https://console.cloud.google.com/apis/credentials?project=auracar-517016 → Criar credenciais → ID do cliente OAuth → **Android** → pacote `app.auracar` + SHA-1 acima. Não é preciso baixar JSON.
+- O Client ID **web** acima é usado como `serverClientId`; o cliente Android apenas autoriza o pacote/assinatura.
+- O `client_secret` **não** deve ser commitado nem compartilhado.
 
 ## OBD2
 - PIDs suportados são lidos do carro (`0100/0120/0140/0160`), VIN por `0902`.
