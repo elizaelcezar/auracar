@@ -3813,7 +3813,7 @@ function n3BuildSteps(route){
 const N3={map:null,marker:null,route:null,origin:null,dest:null,stops:[],watch:null,
   traveled:0,last:null,cam:'mid',sim:null,arrowEl:null,started:0,heading:null,prog:false,
   base:0,offSince:0,lastReroute:0,rerouting:false,poi:[],lastFixAt:0,hb:null,scan:null,avoidUnpaved:false,alts:[],altSel:0,marks:[],tollIdx:-1,freeUntil:0,follow:null,followRaf:null};
-const N3_CAM={far:{zoom:15.9,pitch:0,bearing:0},mid:{zoom:17.4,pitch:56},close:{zoom:18.6,pitch:63}};
+const N3_CAM={far:{zoom:16.6,pitch:0,bearing:0},mid:{zoom:18.0,pitch:56},close:{zoom:19.2,pitch:63}};
 const n3el=id=>document.getElementById(id);
 N3.themeMode=store.get('mm_maptheme','auto')||'auto';
 N3.tunnel=false;N3.badTunnel=0;N3.speed=0;N3.avoid=false;
@@ -4740,18 +4740,17 @@ function n3FollowStart(){
           lng=p2[0];lat=p2[1];
         }
         const camT=N3_CAM[N3.cam]||N3_CAM.mid;
-        /* centraliza à frente do carro, deixando-o na parte de baixo da tela */
+        /* carro na parte de baixo: usa padding da câmera (exato) */
         let clng=lng,clat=lat;
-        if(camT.pitch>10){
-          try{
-            const H=(N3.map.getContainer()&&N3.map.getContainer().clientHeight)||window.innerHeight;
-            const mpp=156543.03392*Math.cos(lat*Math.PI/180)/Math.pow(2,N3.map.getZoom());
-            const offFrac=(N3.cam==='close'?0.175:0.16);
-            const off=Math.min(320,offFrac*H*mpp);
-            const pp=n3OffsetPoint(lng,lat,brgView,off);
-            clng=pp[0];clat=pp[1];
-          }catch(e){}
-        }
+        try{
+          const H=(N3.map.getContainer()&&N3.map.getContainer().clientHeight)||window.innerHeight;
+          const padTop=camT.pitch>10?Math.round(0.44*H):0;
+          const pk=padTop+':'+H;
+          if(N3.padKey!==pk){
+            N3.padKey=pk;
+            N3.map.setPadding({top:padTop,bottom:0,left:0,right:0});
+          }
+        }catch(e){}
         const c=N3.map.getCenter();
         let db=((brgView-N3.map.getBearing()+540)%360)-180;
         const z=N3.map.getZoom()+(camT.zoom-N3.map.getZoom())*0.3;
@@ -4915,9 +4914,9 @@ function n3DrawRoute(route){
     addL({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
       paint:{'line-color':RC.glow,'line-width':13,'line-blur':7}});
     addL({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.line,'line-width':8.5}});
+      paint:{'line-color':RC.line,'line-width':9}});
     addL({id:'route-core',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},
-      paint:{'line-color':RC.core,'line-width':2.6}});
+      paint:{'line-color':RC.core,'line-width':3.2}});
   }
   if(route.legs){
     N3.poi.forEach(m=>{try{m.remove()}catch(e){}});
