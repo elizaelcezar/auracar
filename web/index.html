@@ -2256,6 +2256,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Vozes femininas e masculinas do sistema. Toque em Testar para ouvir.</p>
       <h3>Veículo</h3>
       <button class="btn" id="set-veh">Confirmar marca, modelo e ano</button>
+      <h3>Bússola</h3>
+      <label style="display:flex;align-items:center;gap:10px;font-size:14px;color:#9BC0D4">
+        <input type="checkbox" id="set-compass-auto" style="width:18px;height:18px;accent-color:#3FB6FF">
+        Calibração automática pelo movimento do GPS
+      </label>
       <p style="color:var(--dim);font-size:18px;margin:6px 0">Todos os valores do painel vêm do OBD2 do carro. O que o veículo não informar aparece como “--”.</p>
     </div>
   </div>
@@ -4630,6 +4635,17 @@ function n3InitMap(){
   return N3.map;
 }
 let __devHeading=null,__devAt=0,__compassOn=false;
+let __brgSmooth=null;
+try{N3.compassOff=store.get('mm_compass_off',0)||0;N3.compassOK=!!store.get('mm_compass_ok',false)}catch(e){N3.compassOff=0;N3.compassOK=false}
+function n3BrgSmooth(t){
+  t=((t%360)+360)%360;
+  if(__brgSmooth==null){__brgSmooth=t;return t}
+  let d=((t-__brgSmooth+540)%360)-180;
+  if(Math.abs(d)<1.5)return __brgSmooth;
+  __brgSmooth=((__brgSmooth+d*0.28)%360+360)%360;
+  return __brgSmooth;
+}
+function n3CompassAuto(){try{return store.get('mm_compass_auto',true)!==false}catch(e){return true}}
 function n3HeadingIn(deg){
   const d=+deg;if(!isFinite(d))return;
   let cur=__devHeading;
@@ -4638,10 +4654,27 @@ function n3HeadingIn(deg){
   if(cur<0)cur+=360;if(cur>=360)cur-=360;
   __devHeading=cur;__devAt=Date.now();
   N3.devHeading=cur;N3.devAt=__devAt;
+  /* calibração automática: compara com o rumo real do GPS */
+  try{
+    const spd=(typeof D!=='undefined'&&D.spd)||N3.speed||0;
+    if(n3CompassAuto()&&spd>12&&N3.gpsCourse!=null&&isFinite(N3.gpsCourse)){
+      const delta=((N3.gpsCourse-cur+540)%360)-180;
+      if(Math.abs(delta)>18){
+        N3.compassOff=(N3.compassOff||0)+delta*0.18;
+        N3.compassOff=((N3.compassOff+540)%360)-180;
+        store.set('mm_compass_off',+N3.compassOff.toFixed(1));
+      }else if(Math.abs(delta)<14&&!N3.compassOK){
+        N3.compassOK=true;store.set('mm_compass_ok',true);
+      }
+    }
+  }catch(e){}
   if(!N3.route||!N3.map||!N3.last)return;
-  const now=Date.now();if(now-(N3.lastHeadApply||0)<60)return;N3.lastHeadApply=now;
-  try{N3.map.setBearing(n3Bearing())}catch(e){}
-  try{n3PlaceArrow(N3.last,n3Bearing())}catch(e){}
+  const now=Date.now();if(now-(N3.lastHeadApply||0)<120)return;N3.lastHeadApply=now;
+  const b=n3Bearing();
+  if(Math.abs(((b-(N3.appliedBrg||0)+540)%360)-180)<1.5)return;
+  N3.appliedBrg=b;
+  try{N3.map.setBearing(b)}catch(e){}
+  try{n3PlaceArrow(N3.last,b)}catch(e){}
 }
 window.__heading=function(deg){try{n3HeadingIn(deg)}catch(e){}};
 function startCompass(){
@@ -4675,11 +4708,36 @@ function n3Pos(){
   if(N3.marker){const ll=N3.marker.getLngLat();if(ll)return [ll.lng,ll.lat]}
   return N3.origin||null;
 }
+function n3RouteCourse(lng,lat){
+  try{
+    const g=N3.route&&N3.route.geometry&&N3.route.geometry.coordinates;
+    if(!g||g.length<3)return null;
+    let bi=0,bd=1e18;
+    for(let i=0;i<g.length;i++){
+      const d=(g[i][0]-lng)*(g[i][0]-lng)+(g[i][1]-lat)*(g[i][1]-lat);
+      if(d<bd){bd=d;bi=i}
+    }
+    const a=g[Math.max(0,bi-2)],b=g[Math.min(g.length-1,bi+2)];
+    const brg=Math.atan2((b[0]-a[0])*Math.cos(lat*Math.PI/180),b[1]-a[1])*180/Math.PI;
+    return ((brg%360)+360)%360;
+  }catch(e){return null}
+}
 function n3Bearing(){
   if(N3.cam==='far')return 0;
-  if(N3.devHeading!=null&&Date.now()-(N3.devAt||0)<2500)return N3.devHeading;
-  if(N3.heading!=null&&isFinite(N3.heading))return N3.heading;
-  return N3.map?N3.map.getBearing():0;
+  const spd=(typeof D!=='undefined'&&D.spd!=null?D.spd:(N3.speed||0))||0;
+  const moving=spd>3||(TRIP&&TRIP.gpsSpd>3);
+  if(moving&&N3.last){
+    /* 1) direção do próprio traçado (estável e sempre para frente) */
+    const rc=n3RouteCourse(N3.last[0],N3.last[1]);
+    const offRoute=rc!=null?n3DistToRoute(N3.last[0],N3.last[1]):999;
+    if(rc!=null&&offRoute<90)return n3BrgSmooth(rc);
+    /* 2) direção real do deslocamento */
+    if(N3.gpsCourse!=null&&isFinite(N3.gpsCourse))return n3BrgSmooth(N3.gpsCourse);
+  }
+  /* parado: mantém a última direção (evita girar sozinho) */
+  if(N3.appliedBrg!=null&&isFinite(N3.appliedBrg))return N3.appliedBrg;
+  if(N3.gpsCourse!=null&&isFinite(N3.gpsCourse))return n3BrgSmooth(N3.gpsCourse);
+  return 0;
 }
 /* mantém o veículo sempre no centro, sem mexer em zoom/inclinação */
 function n3Center(duration){
@@ -4856,14 +4914,32 @@ function n3Fix(pos){
   if(acc>45)N3.badTunnel=N3.badTunnel||Date.now();else N3.badTunnel=0;
   const lat=pos.coords.latitude,lng=pos.coords.longitude;
   const heading=(pos.coords.heading!=null&&isFinite(pos.coords.heading)&&pos.coords.heading>=0)?pos.coords.heading:null;
-  if(N3.last){const d=hav([N3.last[0],N3.last[1]],[lng,lat]);if(d>3&&d<500){N3.traveled+=d;if(TRIP)tripAddKm(d)}}
+  let course=(pos.coords.heading!=null&&isFinite(pos.coords.heading)&&pos.coords.heading>=0)?pos.coords.heading:null;
+  if(N3.last){
+    const d=hav([N3.last[0],N3.last[1]],[lng,lat]);
+    if(d>4&&d<500){
+      try{
+        const brg=Math.atan2((lng-N3.last[0])*Math.cos(lat*Math.PI/180),lat-N3.last[1])*180/Math.PI;
+        course=((brg%360)+360)%360;
+      }catch(e){}
+    }
+    if(d>3&&d<500){N3.traveled+=d;if(TRIP)tripAddKm(d)}
+  }
+  if(course!=null&&((pos.coords.speed||0)>2||(()=>{try{return true}catch(e){return false}})())){
+    N3.gpsCourse=course;
+  }
   N3.last=[lng,lat];
   if(heading!=null)N3.heading=heading;
   if(!N3.map){N3.origin=[lng,lat];n3InitMap();return}
   if(N3.cam==='far'&&N3.heading!=null)N3.heading=null;
-  if(Date.now()>(N3.freeUntil||0)){
-  N3.prog=true;clearTimeout(N3.progT);
-  N3.map.easeTo({center:[lng,lat],bearing:n3Bearing(),duration:600});
+  const distFromCenter=N3.lastCenter?hav(N3.lastCenter,[lng,lat]):999;
+  const brgNow=n3Bearing();
+  const brgDelta=Math.abs(((brgNow-(N3.appliedBrg||0)+540)%360)-180);
+  if(Date.now()>(N3.freeUntil||0)&&(distFromCenter>2.5||brgDelta>2.5)){
+    N3.lastCenter=[lng,lat];
+    N3.prog=true;clearTimeout(N3.progT);
+    N3.map.easeTo({center:[lng,lat],bearing:brgNow,duration:700});
+    N3.appliedBrg=brgNow;
   }
   N3.progT=setTimeout(()=>{N3.prog=false},720);
   n3PlaceArrow([lng,lat],heading!=null?heading:0);
@@ -5623,6 +5699,8 @@ document.getElementById('vh-save').onclick=vehSave;
 document.getElementById('vehsel').onclick=e=>{if(e.target&&e.target.id==='vehsel')vehClose(true)};
 document.getElementById('car-edit').onclick=vehOpen;
 document.getElementById('set-veh').onclick=vehOpen;
+const __cauto=document.getElementById('set-compass-auto');
+if(__cauto){__cauto.checked=n3CompassAuto();__cauto.onchange=()=>store.set('mm_compass_auto',!!__cauto.checked)}
 
 
 /* ---------- tabela FIPE: marcas, modelos, anos e combustível ---------- */
