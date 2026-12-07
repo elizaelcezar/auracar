@@ -5169,6 +5169,8 @@ async function fipeFillDetail(brandName,modelName,yearName){
     const opt=[...fuel.options].find(o=>nrmTxt(o.value)===f)||[...fuel.options].find(o=>f.includes(nrmTxt(o.value)));
     if(opt)fuel.value=opt.value;
   }
+  const yr=document.getElementById('vh-year');
+  if(yr&&j.AnoModelo)yr.value=String(j.AnoModelo);
   const ver=document.getElementById('vh-version');
   if(ver&&!ver.value&&__fipeModel&&j.Modelo)ver.value=j.Modelo;
   const tank=document.getElementById('vh-tank');
