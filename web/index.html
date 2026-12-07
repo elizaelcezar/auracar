@@ -1883,9 +1883,11 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 /* ===== cabeçalho uniforme em todas as páginas ===== */
 .hl,.conn,.diagv{
   top:calc(64px + env(safe-area-inset-top))!important;
-  overflow-y:auto;padding-bottom:24px;
-  transform:translateX(-50%)!important;
+  left:50%!important;
+  right:auto!important;
   bottom:auto!important;
+  transform:translateX(-50%)!important;
+  overflow-y:auto;padding-bottom:24px;
   max-height:calc(100% - 84px);
 }
 .hl-head,.conn .cv-head,.diagv .cv-head,#av-car .cv-head{padding-left:58px!important}
@@ -1934,6 +1936,65 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .vh-sum{margin-top:10px;padding:8px 11px;border-radius:10px;background:rgba(63,182,255,.08);
   border:1px solid rgba(96,186,255,.18);font-size:12.5px;color:#9BCBE6;display:none}
 .vh-sum.on{display:block}
+
+
+/* modal de alerta crítico */
+#alertmodal{position:fixed;inset:0;z-index:330;display:none;align-items:center;justify-content:center;
+  padding:20px;background:rgba(2,7,12,.66);backdrop-filter:blur(9px)}
+#alertmodal.on{display:flex}
+.am-card{width:min(430px,100%);padding:clamp(20px,3vmin,28px);text-align:center;
+  background:linear-gradient(170deg,rgba(24,16,18,.99),rgba(8,6,8,.99));
+  border:1px solid rgba(255,120,110,.42);border-radius:clamp(18px,2.4vmin,24px);
+  box-shadow:0 40px 90px -40px #000}
+.am-card.warn{background:linear-gradient(170deg,rgba(28,22,12,.99),rgba(10,8,5,.99));
+  border-color:rgba(255,190,110,.42)}
+.am-ico{width:clamp(46px,6vmin,56px);height:clamp(46px,6vmin,56px);margin:0 auto 12px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;font-size:clamp(20px,2.6vmin,26px);
+  background:rgba(255,90,90,.14);border:1px solid rgba(255,120,110,.45);color:#FFC9C9}
+.am-card.warn .am-ico{background:rgba(255,190,110,.14);border-color:rgba(255,190,110,.45);color:#FFE3B8}
+.am-t{font-size:clamp(19px,2.4vw,24px);font-weight:400;color:#FFF1F0;letter-spacing:-.01em}
+.am-card.warn .am-t{color:#FFF6E8}
+.am-m{margin-top:8px;font-size:clamp(13px,1.5vw,16px);line-height:1.5;color:#E4B9B6}
+.am-card.warn .am-m{color:#E8D3B6}
+.am-actions{display:flex;gap:10px;margin-top:clamp(18px,2.6vmin,24px)}
+.am-btn{flex:1;height:clamp(48px,6.4vmin,56px);border-radius:14px;border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.04);color:#EAF6FF;font-family:inherit;font-size:clamp(13px,1.5vw,16px)}
+.am-btn.pri{background:rgba(255,120,110,.18);border-color:rgba(255,120,110,.5);color:#FFE1DE}
+.am-card.warn .am-btn.pri{background:rgba(255,190,110,.16);border-color:rgba(255,190,110,.5);color:#FFF0D8}
+
+
+@media (max-aspect-ratio:1/1){
+  .hl,.conn,.diagv{width:calc(100% - (var(--padx)*2))!important}
+}
+
+
+/* barra de busca na altura e posição do botão voltar */
+#av-drive .drv-top{
+  top:calc(64px + env(safe-area-inset-top))!important;
+  left:clamp(14px,2vw,30px)!important;
+  right:clamp(14px,2vw,30px)!important;
+  transform:none!important;width:auto!important;
+  gap:8px!important;align-items:center!important;
+}
+#av-drive .drv-back{
+  width:46px!important;height:46px!important;min-height:46px!important;
+  border-radius:50%!important;align-self:center!important;
+  background:rgba(8,20,32,.6)!important;border:1px solid rgba(120,200,255,.22)!important;
+  color:#BFE9FF!important;box-shadow:none!important;
+}
+#av-drive .drv-search{
+  height:46px!important;border-radius:14px!important;padding:0 8px 0 14px!important;
+}
+#av-drive .drv-search input{font-size:16px!important}
+#av-drive .drv-star{width:38px!important;height:38px!important;border-radius:11px!important}
+#av-drive .drv-go{height:38px!important;border-radius:11px!important;padding:0 14px!important}
+@media (max-aspect-ratio:1/1){
+  #av-drive .drv-top{left:14px!important;right:14px!important;width:auto!important;top:calc(64px + env(safe-area-inset-top))!important}
+  #av-drive .drv-back{width:46px!important;height:46px!important;min-height:46px!important}
+  #av-drive .drv-search{height:46px!important}
+  #av-drive .drv-star{width:36px!important;height:36px!important}
+  #av-drive .drv-go{height:36px!important}
+}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -2522,6 +2583,18 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="ps-t" id="ps-title">Player</div>
     <div class="ps-list" id="ps-list"></div>
     <button class="ps-x" id="ps-x">Fechar</button>
+  </div>
+</div>
+
+<div id="alertmodal" role="dialog" aria-modal="true" aria-labelledby="am-title">
+  <div class="am-card" id="am-card">
+    <div class="am-ico" id="am-ico">!</div>
+    <div class="am-t" id="am-title">Aviso</div>
+    <div class="am-m" id="am-msg"></div>
+    <div class="am-actions">
+      <button class="am-btn" id="am-later">Depois</button>
+      <button class="am-btn pri" id="am-diag">Ver diagnóstico</button>
+    </div>
   </div>
 </div>
 
