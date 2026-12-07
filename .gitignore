@@ -1,0 +1,13 @@
+# Android
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# misc
+.DS_Store
+*.log

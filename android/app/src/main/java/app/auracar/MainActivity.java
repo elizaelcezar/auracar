@@ -1,0 +1,394 @@
+package app.auracar;
+
+import android.Manifest;
+import android.app.Activity;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothSocket;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import java.util.concurrent.Executor;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+
+public class MainActivity extends Activity {
+    private static final String TAG = "AURACAR";
+    private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+    private WebView web;
+    private BluetoothAdapter btAdapter;
+    private BluetoothSocket socket;
+    private InputStream btIn;
+    private OutputStream btOut;
+    private SpeechRecognizer recognizer;
+    private TextToSpeech tts;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+
+        btAdapter = BluetoothAdapter.getDefaultAdapter();
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#03080F"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setGeolocationEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        if (Build.VERSION.SDK_INT >= 26) s.setSafeBrowsingEnabled(false);
+        WebView.setWebContentsDebuggingEnabled(true);
+
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                String scheme = u.getScheme() == null ? "" : u.getScheme();
+                if (scheme.equals("http") || scheme.equals("https") || scheme.equals("geo")
+                        || scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("intent")) {
+                    openExternal(u.toString());
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                cb.invoke(origin, true, false);
+            }
+
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                request.grant(request.getResources());
+            }
+        });
+
+        web.addJavascriptInterface(new NativeBridge(), "AuraCar");
+        web.addJavascriptInterface(new BtBridge(), "AuraCarBt");
+        web.addJavascriptInterface(new SpeechBridge(), "AuraCarSpeech");
+
+        setContentView(web);
+        hideSystemUi();
+        web.loadUrl("file:///android_asset/index.html");
+
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                tts.setLanguage(new Locale("pt", "BR"));
+            }
+        });
+
+        requestNeededPermissions();
+    }
+
+    private void requestNeededPermissions() {
+        List<String> need = new ArrayList<>();
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.RECORD_AUDIO);
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 10);
+    }
+
+    private void hideSystemUi() {
+        getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) web.goBack();
+        else super.onBackPressed();
+    }
+
+    private void js(final String code) {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript(code, null);
+        });
+    }
+
+    private void googleSignIn() {
+        runOnUiThread(() -> {
+            try {
+                CredentialManager manager = CredentialManager.create(this);
+                GetGoogleIdOption option = new GetGoogleIdOption.Builder()
+                        .setFilterByAuthorizedAccounts(false)
+                        .setServerClientId(getString(R.string.google_client_id))
+                        .setAutoSelectEnabled(false)
+                        .build();
+                GetCredentialRequest request = new GetCredentialRequest.Builder()
+                        .addCredentialOption(option)
+                        .build();
+                Executor exec = command -> runOnUiThread(command);
+                manager.getCredentialAsync(this, request, null, exec,
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override
+                            public void onResult(GetCredentialResponse result) {
+                                try {
+                                    Credential c = result.getCredential();
+                                    if (GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                        GoogleIdTokenCredential g = GoogleIdTokenCredential.createFrom(c.getData());
+                                        JSONObject o = new JSONObject();
+                                        o.put("email", g.getId());
+                                        o.put("name", g.getDisplayName() == null ? "" : g.getDisplayName());
+                                        o.put("photo", g.getProfilePictureUri() == null ? "" : g.getProfilePictureUri().toString());
+                                        js("window.__google && window.__google(" + JSONObject.quote(o.toString()) + ")");
+                                    } else {
+                                        emitGoogleError("Tipo de credencial nao suportado");
+                                    }
+                                } catch (Exception e) {
+                                    emitGoogleError(e.getMessage());
+                                }
+                            }
+
+                            @Override
+                            public void onError(GetCredentialException e) {
+                                emitGoogleError(e.getMessage());
+                            }
+                        });
+            } catch (Exception e) {
+                emitGoogleError(e.getMessage());
+            }
+        });
+    }
+
+    private void emitGoogleError(String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("error", msg == null ? "falha no login" : msg);
+            js("window.__google && window.__google(" + JSONObject.quote(o.toString()) + ")");
+        } catch (Exception ignored) {}
+    }
+
+    private void openExternal(String url) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) {
+            Log.e(TAG, "openExternal: " + e.getMessage());
+        }
+    }
+
+    /* ---------------- bridges ---------------- */
+
+    public class NativeBridge {
+        @JavascriptInterface
+        public void openExternal(String url) {
+            MainActivity.this.openExternal(url);
+        }
+
+        @JavascriptInterface
+        public void signIn() {
+            googleSignIn();
+        }
+
+        @JavascriptInterface
+        public String version() {
+            return "1.0";
+        }
+    }
+
+    public class BtBridge {
+        @JavascriptInterface
+        public String pairedDevices() {
+            JSONArray arr = new JSONArray();
+            try {
+                if (btAdapter == null) return "[]";
+                if (Build.VERSION.SDK_INT >= 31
+                        && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+                    return "[]";
+                Set<BluetoothDevice> devices = btAdapter.getBondedDevices();
+                for (BluetoothDevice d : devices) {
+                    JSONObject o = new JSONObject();
+                    o.put("name", d.getName() == null ? "" : d.getName());
+                    o.put("address", d.getAddress());
+                    arr.put(o);
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "pairedDevices: " + e.getMessage());
+            }
+            return arr.toString();
+        }
+
+        @JavascriptInterface
+        public void connect(String address) {
+            new Thread(() -> {
+                try {
+                    if (btAdapter == null) throw new Exception("Bluetooth indisponível");
+                    BluetoothDevice dev = btAdapter.getRemoteDevice(address);
+                    try { btAdapter.cancelDiscovery(); } catch (Exception ignored) {}
+                    closeQuietly();
+                    socket = dev.createRfcommSocketToServiceRecord(SPP);
+                    socket.connect();
+                    btIn = socket.getInputStream();
+                    btOut = socket.getOutputStream();
+                    js("window.__bt && window.__bt('connected')");
+                    readLoop();
+                } catch (Exception e) {
+                    js("window.__bt && window.__bt(" + JSONObject.quote("error:" + (e.getMessage() == null ? "falha" : e.getMessage())) + ")");
+                    closeQuietly();
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void send(String cmd) {
+            new Thread(() -> {
+                try {
+                    if (btOut != null) {
+                        btOut.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
+                        btOut.flush();
+                    }
+                } catch (Exception e) {
+                    Log.e(TAG, "send: " + e.getMessage());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void disconnect() {
+            closeQuietly();
+            js("window.__bt && window.__bt('disconnected')");
+        }
+    }
+
+    private void readLoop() {
+        byte[] buf = new byte[1024];
+        try {
+            int n;
+            while ((n = btIn.read(buf)) > 0) {
+                String chunk = new String(buf, 0, n, StandardCharsets.US_ASCII);
+                js("window.__btData && window.__btData(" + JSONObject.quote(chunk) + ")");
+            }
+            js("window.__bt && window.__bt('disconnected')");
+        } catch (Exception e) {
+            js("window.__bt && window.__bt('disconnected')");
+        }
+    }
+
+    private void closeQuietly() {
+        try { if (btIn != null) btIn.close(); } catch (Exception ignored) {}
+        try { if (btOut != null) btOut.close(); } catch (Exception ignored) {}
+        try { if (socket != null) socket.close(); } catch (Exception ignored) {}
+        btIn = null; btOut = null; socket = null;
+    }
+
+    public class SpeechBridge {
+        @JavascriptInterface
+        public void listen() {
+            runOnUiThread(() -> {
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 11);
+                    js("window.__speechState && window.__speechState('error')");
+                    return;
+                }
+                try {
+                    if (recognizer == null) {
+                        recognizer = SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                        recognizer.setRecognitionListener(new RecognitionListener() {
+                            public void onReadyForSpeech(Bundle params) {}
+                            public void onBeginningOfSpeech() {}
+                            public void onRmsChanged(float rmsdB) {}
+                            public void onBufferReceived(byte[] buffer) {}
+                            public void onEndOfSpeech() {}
+                            public void onError(int error) {
+                                js("window.__speechState && window.__speechState('error')");
+                            }
+                            public void onResults(Bundle results) {
+                                ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                                String text = (list != null && !list.isEmpty()) ? list.get(0) : "";
+                                js("window.__speech && window.__speech(" + JSONObject.quote(text) + ")");
+                                js("window.__speechState && window.__speechState('end')");
+                            }
+                            public void onPartialResults(Bundle partialResults) {}
+                            public void onEvent(int eventType, Bundle params) {}
+                        });
+                    }
+                    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR");
+                    i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+                    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                    js("window.__speechState && window.__speechState('listening')");
+                    recognizer.startListening(i);
+                } catch (Exception e) {
+                    js("window.__speechState && window.__speechState('error')");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void speak(String text) {
+            if (tts != null) tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "auracar");
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                if (recognizer != null) recognizer.cancel();
+            });
+        }
+    }
+}
