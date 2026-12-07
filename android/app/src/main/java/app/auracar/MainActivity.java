@@ -7,7 +7,15 @@ import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
 import android.content.Intent;
+import android.content.ComponentName;
 import android.content.pm.PackageManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -62,6 +70,16 @@ public class MainActivity extends Activity {
     private OutputStream btOut;
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
+    private MediaSessionManager msm;
+    private MediaController mc;
+    private ComponentName listenerComp;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    private final MediaController.Callback mediaCb = new MediaController.Callback() {
+        @Override public void onMetadataChanged(MediaMetadata metadata) { emitMedia(); }
+        @Override public void onPlaybackStateChanged(PlaybackState state) { emitMedia(); }
+        @Override public void onSessionDestroyed() { mc = null; emitMedia(); }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,6 +89,8 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
 
         btAdapter = BluetoothAdapter.getDefaultAdapter();
+        msm = (MediaSessionManager) getSystemService(MEDIA_SESSION_SERVICE);
+        listenerComp = new ComponentName(this, MediaListenerService.class);
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#03080F"));
@@ -115,6 +135,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new NativeBridge(), "AuraCar");
         web.addJavascriptInterface(new BtBridge(), "AuraCarBt");
         web.addJavascriptInterface(new SpeechBridge(), "AuraCarSpeech");
+        web.addJavascriptInterface(new MediaBridge(), "AuraCarMedia");
 
         setContentView(web);
         hideSystemUi();
@@ -372,6 +393,111 @@ public class MainActivity extends Activity {
         try { if (btOut != null) btOut.close(); } catch (Exception ignored) {}
         try { if (socket != null) socket.close(); } catch (Exception ignored) {}
         btIn = null; btOut = null; socket = null;
+    }
+
+    public class MediaBridge {
+        @JavascriptInterface
+        public boolean hasAccess() {
+            try { msm.getActiveSessions(listenerComp); return true; }
+            catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public String list() {
+            try {
+                MediaController c = chooseController();
+                bindController(c);
+                return mediaJson(c);
+            } catch (Exception e) {
+                return "{\"active\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public void playPause() {
+            MediaController c = chooseController(); bindController(c);
+            if (c == null) return;
+            PlaybackState st = c.getPlaybackState();
+            boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+            if (playing) c.getTransportControls().pause();
+            else c.getTransportControls().play();
+        }
+
+        @JavascriptInterface
+        public void next() { MediaController c = chooseController(); bindController(c); if (c != null) c.getTransportControls().skipToNext(); }
+
+        @JavascriptInterface
+        public void prev() { MediaController c = chooseController(); bindController(c); if (c != null) c.getTransportControls().skipToPrevious(); }
+
+        @JavascriptInterface
+        public void seek(long ms) { MediaController c = chooseController(); bindController(c); if (c != null) c.getTransportControls().seekTo(ms); }
+
+        @JavascriptInterface
+        public void requestAccess() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
+                catch (Exception e) { emitGoogleError("Não foi possível abrir o acesso a notificações"); }
+            });
+        }
+    }
+
+    private MediaController chooseController() {
+        try {
+            java.util.List<MediaController> list = msm.getActiveSessions(listenerComp);
+            if (list == null || list.isEmpty()) return null;
+            for (MediaController c : list) {
+                if (c.getPackageName() != null && c.getPackageName().contains("youtube.music")) return c;
+            }
+            for (MediaController c : list) {
+                PlaybackState st = c.getPlaybackState();
+                if (st != null && st.getState() == PlaybackState.STATE_PLAYING) return c;
+            }
+            return list.get(0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void bindController(MediaController c) {
+        if (mc == c) return;
+        if (mc != null) { try { mc.unregisterCallback(mediaCb); } catch (Exception ignored) {} }
+        mc = c;
+        if (mc != null) { try { mc.registerCallback(mediaCb, uiHandler); } catch (Exception ignored) {} }
+    }
+
+    private String mediaJson(MediaController c) {
+        try {
+            if (c == null) return "{\"active\":false}";
+            MediaMetadata md = c.getMetadata();
+            PlaybackState st = c.getPlaybackState();
+            String title = md == null ? "" : str(md.getString(MediaMetadata.METADATA_KEY_TITLE));
+            String artist = md == null ? "" : str(md.getString(MediaMetadata.METADATA_KEY_ARTIST));
+            String album = md == null ? "" : str(md.getString(MediaMetadata.METADATA_KEY_ALBUM));
+            long dur = md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+            long pos = st == null ? 0 : st.getPosition();
+            JSONObject o = new JSONObject();
+            o.put("active", !(title.isEmpty() && artist.isEmpty()));
+            o.put("package", str(c.getPackageName()));
+            o.put("title", title);
+            o.put("artist", artist);
+            o.put("album", album);
+            o.put("playing", playing);
+            o.put("position", pos);
+            o.put("duration", dur);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"active\":false}";
+        }
+    }
+
+    private static String str(String s) { return s == null ? "" : s; }
+
+    private void emitMedia() {
+        try {
+            if (mc == null) { js("window.__mediaUpdate && window.__mediaUpdate('{\"active\":false}')"); return; }
+            js("window.__mediaUpdate && window.__mediaUpdate(" + JSONObject.quote(mediaJson(mc)) + ")");
+        } catch (Exception ignored) {}
     }
 
     public class SpeechBridge {

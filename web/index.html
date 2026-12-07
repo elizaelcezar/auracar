@@ -1685,6 +1685,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
         <button class="chipbtn pri" id="ls-ytm"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Abrir YouTube Music</button>
         <button class="chipbtn" id="ls-files"><svg viewBox="0 0 24 24"><path d="M4 7h5l2 2h9v10H4z"/></svg>Meus arquivos</button>
         <button class="chipbtn" id="ls-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Bluetooth</button>
+        <button class="chipbtn" id="ls-access" style="display:none">Controle do YouTube Music</button>
       </div>
       <div class="lsn-queue" id="ls-queue"></div>
     </div>
@@ -1966,7 +1967,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();drvBottom();if(NAV)$('#drv-dest').value=NAV.dest}if(n==='listen')lsSync();if(n==='health'){hlBuild();hlSync();}if(n==='car')carSync();if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();drvBottom();if(NAV)$('#drv-dest').value=NAV.dest}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car')carSync();if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3063,7 +3064,8 @@ $('#drv-navbtn').onclick=()=>drvGo();
 let NAV=store.get('mm_nav',null);
 function renderDock(){
   const dock=$('#dock');if(!dock)return;
-  const hasMedia=(typeof idx!=='undefined'&&idx>=0&&pl&&pl.length);
+  const sysOn=!!(typeof SYS!=='undefined'&&SYS&&SYS.active&&SYS.title);
+  const hasMedia=sysOn||(typeof idx!=='undefined'&&idx>=0&&pl&&pl.length);
   const blocked=cur==='drive'||cur==='listen'||($('#onboard')&&$('#onboard').classList.contains('on'))||($('#nav3d')&&$('#nav3d').classList.contains('on'));
   const show=!blocked&&(!!NAV||hasMedia);
   dock.classList.toggle('on',show);
@@ -3071,16 +3073,22 @@ function renderDock(){
   $('#dockmedia').style.display=hasMedia?'flex':'none';
   if(NAV){$('#docknav-t').textContent=NAV.dest||'Navegando'}
   if(hasMedia){
-    const m=meta(pl[idx]);
-    $('#dockmedia-t').textContent=m.title;
-    const p=$('#dockmedia-p');
-    p.innerHTML='<svg viewBox="0 0 24 24">'+(audio.paused?'<path d="M8 5v14l11-7z"/>':'<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>')+'</svg>';
+    if(sysOn){
+      $('#dockmedia-t').textContent=SYS.title;
+      const p=$('#dockmedia-p');
+      p.innerHTML='<svg viewBox="0 0 24 24">'+(SYS.playing?P.pause:P.play)+'</svg>';
+    }else{
+      const m=meta(pl[idx]);
+      $('#dockmedia-t').textContent=m.title;
+      const p=$('#dockmedia-p');
+      p.innerHTML='<svg viewBox="0 0 24 24">'+(audio.paused?P.play:P.pause)+'</svg>';
+    }
   }
 }
 $('#docknav').onclick=e=>{if(e.target.closest('#docknav-x'))return;show('drive');n3Show(true);renderDock()};
 $('#docknav-x').onclick=e=>{e.stopPropagation();n3End();toast('Navegação encerrada')};
 $('#dockmedia').onclick=e=>{if(e.target.closest('#dockmedia-p'))return;show('listen');renderDock()};
-$('#dockmedia-p').onclick=e=>{e.stopPropagation();togglePlay()};
+$('#dockmedia-p').onclick=e=>{e.stopPropagation();mediaToggle()};
 
 /* ---------- conectar ---------- */
 function connSync(){
@@ -3198,6 +3206,33 @@ document.addEventListener('click',e=>{
   if(e.target&&e.target.id==='cf-ok'){const cb=__cfCb;closeConfirm();if(cb)cb()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeConfirm()});
+
+
+/* ---------- controle do player do sistema (YouTube Music) ---------- */
+const NATM=window.AuraCarMedia||null;
+let SYS=null;
+window.__mediaUpdate=j=>{try{SYS=typeof j==='string'?JSON.parse(j):j;mediaRender()}catch(e){}};
+function sysMedia(){return !!(SYS&&SYS.active&&SYS.title)}
+function mediaRender(){
+  const acc=$('#ls-access');
+  if(acc){let has=true;try{has=NATM?!!NATM.hasAccess():true}catch(e){}acc.style.display=(NATM&&!has)?'flex':'none'}
+  if(sysMedia()){
+    const t=$('#ls-title'),a=$('#ls-artist'),lp=$('#ls-play'),art=$('#ls-initials');
+    if(t)t.textContent=SYS.title;
+    if(a)a.textContent=SYS.artist||SYS.album||'YouTube Music';
+    if(art)art.textContent=(SYS.title||'♪').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'♪';
+    if(lp)lp.innerHTML='<svg viewBox="0 0 24 24">'+(SYS.playing?P.pause:P.play)+'</svg>';
+  }
+  renderDock();
+}
+function mediaRefresh(){if(!NATM)return;try{SYS=JSON.parse(NATM.list()||'{}');mediaRender()}catch(e){}}
+function mediaToggle(){if(sysMedia()&&NATM){NATM.playPause();setTimeout(mediaRefresh,250);return}togglePlay()}
+$('#ls-play').onclick=()=>mediaToggle();
+$('#ls-prev').onclick=()=>{if(sysMedia()&&NATM){NATM.prev();setTimeout(mediaRefresh,250)}else prevTrack()};
+$('#ls-next').onclick=()=>{if(sysMedia()&&NATM){NATM.next();setTimeout(mediaRefresh,250)}else nextTrack(false)};
+$('#ls-access')&&($('#ls-access').onclick=()=>{try{NATM&&NATM.requestAccess()}catch(e){}});
+$('#ls-ytm').addEventListener('click',()=>{setTimeout(mediaRefresh,2500);setTimeout(mediaRefresh,6000)});
+if(NATM){mediaRefresh();setInterval(()=>{if(NATM)mediaRefresh()},5000)}
 
 /* ---------- conta Google ---------- */
 let GOOGLE=store.get('mm_google',null);
