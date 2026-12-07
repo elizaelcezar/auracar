@@ -1757,6 +1757,80 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   .n3-cam .n3-mode{margin-left:6px!important;margin-top:0!important}
 }
 
+
+/* botão do veículo na home */
+#home .hmodel{background:none;border:0;border-left:1px solid rgba(120,200,255,.18);cursor:default;
+  padding-left:16px;letter-spacing:.18em;text-transform:uppercase;transition:.2s}
+#home .hmodel.act{color:#9BE7FF;cursor:pointer}
+#home .hmodel.act:active{opacity:.7}
+
+
+/* carro 3D */
+.cv-car{position:relative;display:flex;align-items:center;justify-content:center;
+  height:clamp(150px,27vh,280px);width:100%;min-height:0}
+#car3d{width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#car3d:active{cursor:grabbing}
+#car3d-fb{max-height:100%;max-width:100%;object-fit:contain;margin:0 auto}
+
+
+/* cabeçalho global em todas as telas */
+#ghead{position:fixed;left:0;right:0;top:0;z-index:200;display:flex;align-items:center;
+  gap:clamp(10px,1.4vw,18px);min-height:56px;
+  padding:env(safe-area-inset-top) clamp(14px,2.6vw,34px) 0;
+  background:linear-gradient(180deg,rgba(3,8,15,.94),rgba(3,8,15,.62));
+  border-bottom:1px solid rgba(96,186,255,.10);backdrop-filter:blur(14px)}
+#ghead.hide{display:none}
+#ghead .gh-brand{background:none;border:0;padding:0;cursor:pointer;font-family:'Saira',sans-serif;
+  font-weight:600;font-size:clamp(14px,1.5vw,20px);letter-spacing:.24em;color:#DFF3FF}
+#ghead .gh-brand em{font-style:normal;color:#4FB6FF}
+#ghead .hmodel{background:none;border:0;border-left:1px solid rgba(120,200,255,.18);cursor:pointer;
+  padding-left:14px;font-size:clamp(9px,.8vw,11.5px);letter-spacing:.18em;color:#5E7F94;text-transform:uppercase}
+#ghead .hmodel.act{color:#9BE7FF}
+#ghead .gh-right{margin-left:auto;display:flex;align-items:center;gap:clamp(10px,1.4vw,18px)}
+#ghead .hclock{font-size:clamp(15px,1.6vw,20px);color:#EAF6FF}
+#gh-obd{display:flex;align-items:center;gap:7px;font-size:clamp(9px,.72vw,11px);letter-spacing:.14em;
+  text-transform:uppercase;color:#7FA6C0}
+#gh-obd .hdot{width:6px;height:6px;border-radius:50%;background:#4FE0B0;box-shadow:0 0 10px #4FE0B0}
+
+/* espaço para o cabeçalho */
+#home{padding-top:calc(66px + env(safe-area-inset-top))!important}
+.aback{top:calc(66px + env(safe-area-inset-top))!important}
+.drv-gps{top:calc(70px + env(safe-area-inset-top))!important}
+.drv-top{top:calc(66px + clamp(14px,2vw,28px) + env(safe-area-inset-top))!important}
+@media (max-aspect-ratio:1/1){
+  .aback{top:calc(64px + env(safe-area-inset-top))!important}
+  #av-drive .drv-top{top:calc(64px + env(safe-area-inset-top))!important}
+  .conn,.diagv{padding-top:calc(134px + env(safe-area-inset-top))!important}
+}
+/*
+  As telas legadas continuam com a barra antiga; o cabeçalho global
+  aparece na home e nas telas em tela cheia (navegar, ouvir, diagnóstico,
+  veículo, conectar).
+*/
+
+
+/* ajustes do cabeçalho global nas telas */
+.carview{padding-top:calc(128px + env(safe-area-inset-top))!important}
+.cv-car{height:clamp(190px,34vh,330px)!important}
+@media (max-aspect-ratio:1/1){
+  .carview{padding-top:calc(120px + env(safe-area-inset-top))!important}
+  .cv-car{height:clamp(170px,26vh,250px)!important}
+}
+
+
+#car3d-hint{position:absolute;right:10px;bottom:6px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+  color:#44637A;pointer-events:none;transition:.4s}
+#car3d-hint.off{opacity:0}
+
+
+@media (max-width:560px){
+  #gh-obd span:last-child{display:none}
+  #gh-obd{white-space:nowrap}
+  #ghead{gap:8px}
+  #ghead .hclock{font-size:15px}
+  #ghead .hmodel{max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2027,22 +2101,24 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 
 </div>
 
+
+<!-- AURACAR · CABEÇALHO GLOBAL -->
+<header id="ghead">
+  <button class="hbrand gh-brand" id="gh-home" type="button">AURA<em>CAR</em></button>
+  <button class="hmodel" id="gh-model" type="button">DEFINIR CARRO</button>
+  <div class="hright gh-right">
+    <button id="gh-dl" class="hacc hdl" aria-label="Baixar APK" title="Baixar o aplicativo Android">
+      <svg viewBox="0 0 24 24"><path d="M12 3.2v11.6"/><path d="M7.6 10.6L12 15l4.4-4.4"/><path d="M4.2 19.6h15.6"/></svg>
+    </button>
+    <span id="gh-obd"><span class="hdot"></span><span id="gh-obdtxt">OBD2</span></span>
+    <span class="hclock" id="gh-clock">--:--</span>
+  </div>
+</header>
+
 <!-- AURACAR · ASSISTENTE -->
 <div id="home" class="on">
   <div class="air a1"></div><div class="air a2"></div><div class="air a3"></div>
 
-  <div class="htop">
-    <div class="hbrand">AURA<em>CAR</em></div>
-    <div class="hmodel">PEUGEOT 208</div>
-    <div class="hright">
-      <button id="h-dl" class="hacc hdl" aria-label="Baixar APK" title="Baixar o aplicativo Android">
-        <svg viewBox="0 0 24 24"><path d="M12 3.2v11.6"/><path d="M7.6 10.6L12 15l4.4-4.4"/><path d="M4.2 19.6h15.6"/></svg>
-      </button>
-    <button id="hacc" class="hacc" aria-label="Conta Google">G</button>
-      <span id="a-obd"><span class="hdot"></span>OBD2</span>
-      <span class="hclock" id="a-clock">14:35</span>
-    </div>
-  </div>
 
   <div class="hmain">
   <div class="orbwrap" id="orbwrap">
@@ -2177,7 +2253,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 
     <div class="cv-main">
       <div class="cv-left">
-        <div class="cv-car"><img src="car.png" alt="Peugeot 208"></div>
+        <div class="cv-car"><canvas id="car3d" aria-label="Veículo em 3D"></canvas><span id="car3d-hint">arraste para girar</span><img id="car3d-fb" src="car.png" alt="Veículo" style="display:none"></div>
         <div class="cv-alerts">
           <div class="cv-ak">Avisos</div>
           <div id="cv-list"></div>
@@ -2473,9 +2549,9 @@ function show(n,opts){
   $('#tabs').style.display=immersive?'none':'';
   $('#bottom').style.display=immersive?'none':'';
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
-  if(n==='home'){cur='home';renderDock();return}
+  if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car')carSync();if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60))}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -2490,6 +2566,7 @@ function show(n,opts){
   }
   if(n==='settings')fillSettings();
   renderDock();
+  try{syncHeader()}catch(e){}
 }
 const ACT={play(){show('music');extOpen('https://music.youtube.com','_blank','noopener')},next(){},prev(){}};
 function goBack(){
@@ -2508,7 +2585,8 @@ let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add
 function tick(){const d=new Date();$('#clock').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
  const cap=s=>s.replace('.','').replace(/^./,c=>c.toUpperCase());
  $('#date').textContent=cap(d.toLocaleDateString('pt-BR',{weekday:'short'}))+', '+String(d.getDate()).padStart(2,'0')+' '+cap(d.toLocaleDateString('pt-BR',{month:'short'}));
- const ac=$('#a-clock'); if(ac) ac.textContent=$('#clock').textContent}
+ const ac=$('#a-clock'); if(ac) ac.textContent=$('#clock').textContent;
+ const gc=document.getElementById('gh-clock'); if(gc) gc.textContent=$('#clock').textContent}
 setInterval(tick,1000);tick();
 
 /* ---------- OBD2 ---------- */
@@ -2640,6 +2718,10 @@ function setStatus(txt){
  const ao=$('#a-obd');
  if(ao){const c=on?'#4FE0B0':(S.sim!=='off'?'#E9B27C':'#5E7F94');
    ao.innerHTML='<span class="hdot" style="background:'+c+';box-shadow:0 0 10px '+c+'"></span>'+(on?'OBD2 conectado':(S.sim!=='off'?'Demo':'OBD2 desconectado'))}
+  const go=document.getElementById('gh-obd');
+  if(go){const c=on?'#4FE0B0':(S.sim!=='off'?'#E9B27C':'#5E7F94');
+    go.innerHTML='<span class="hdot" style="background:'+c+';box-shadow:0 0 10px '+c+'"></span><span>'+(on?'OBD2 conectado':(S.sim!=='off'?'Demo':'OBD2 desconectado'))+'</span>'}
+  try{renderHomeModel();syncHeader()}catch(e){}
 }
 $('#c-ble').onclick=()=>obdConnect(NATBT?'bt':'ble');
 $('#c-ser').onclick=()=>obdConnect('serial');
@@ -4499,7 +4581,7 @@ function n3Loading(on,txt){
 }
 function n3Show(on){
   n3el('nav3d').classList.toggle('on',!!on);
-  try{store.set('mm_navopen',!!on)}catch(e){}
+  try{store.set('mm_navopen',!!on)}catch(e){};try{syncHeader()}catch(e){}
   renderDock();
   if(!on)return;
   if(N3.map)setTimeout(()=>{N3.map.resize();n3Center(0)},150);
@@ -5042,7 +5124,6 @@ $('#ps-list').onclick=e=>{
 $('#ls-switch').onclick=psOpen;
 
 
-$('#h-dl').onclick=()=>extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk');
 
 /* ---------- confirmação do veículo ---------- */
 const VEH_KEY='mm_vehicle';
@@ -5094,6 +5175,7 @@ function vehSave(){
   if(v.tank){S.tank=v.tank;saveS()}
   if(v.model){S.name=v.model;saveS();const cn=document.getElementById('carname');if(cn)cn.textContent=v.model}
   vehClose(false);
+  try{renderHomeModel()}catch(e){}
   toast('Veículo confirmado');
   try{aSay&&aSay('Veículo confirmado: '+[v.brand,v.model,v.year,v.version].filter(Boolean).join(' '))}catch(e){}
 }
@@ -5206,6 +5288,181 @@ document.getElementById('vh-year').addEventListener('input',vhYearChange);
 document.getElementById('vh-model').addEventListener('focus',async()=>{const b=document.getElementById('vh-brand').value.trim();if(b&&!__fipeModels)try{await fipeLoadModels(b)}catch(e){}});
 document.getElementById('vh-year').addEventListener('focus',async()=>{const b=document.getElementById('vh-brand').value.trim(),m=document.getElementById('vh-model').value.trim();if(b&&m&&!__fipeYears)try{await fipeLoadYears(b,m)}catch(e){}});
 
+
+/* ---------- veículo na home ---------- */
+function syncHeader(){
+  const h=document.getElementById('ghead');if(!h)return;
+  const nav=document.getElementById('nav3d');
+  const navOn=!!(nav&&nav.classList.contains('on'));
+  const ok=(cur==='home'||(typeof AIRVIEWS!=='undefined'&&AIRVIEWS.includes(cur)))&&!navOn;
+  h.classList.toggle('hide',!ok);
+}
+function renderHomeModel(){
+  const el=document.getElementById('hmodel');
+  const gm=document.getElementById('gh-model');
+  if(!el&&!gm)return;
+  let txt='DEFINIR CARRO',act=true;
+  try{
+    const v=store.get('mm_vehicle',null);
+    const p=store.get('mm_profile',null);
+    if(v&&(v.brand||v.model))txt=[v.brand,v.model].filter(Boolean).join(' ');
+    else if(p&&p.vin)txt='CONFIRMAR VEÍCULO';
+  }catch(e){}
+  const gtxt=txt.toUpperCase();
+  if(el){el.textContent=gtxt;el.classList.toggle('act',act)}
+  if(gm){gm.textContent=gtxt;gm.classList.toggle('act',act)}
+}
+['hmodel','gh-model'].forEach(id=>{const el=document.getElementById(id);if(el)el.onclick=()=>{try{vehOpen()}catch(e){}}});
+const ghHome=document.getElementById('gh-home');if(ghHome)ghHome.onclick=()=>{try{show('home')}catch(e){}};
+const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk');
+
+/* ---------- carro 3D em blocos (pixel) ---------- */
+let __threeLoading=false,__threeQ=[];
+function ensureThree(cb){
+  if(window.THREE){cb();return}
+  if(__threeLoading){__threeQ.push(cb);return}
+  __threeLoading=true;__threeQ=[cb];
+  const urls=['https://unpkg.com/three@0.152.2/build/three.min.js',
+              'https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js'];
+  let i=0;
+  const load=()=>{
+    if(i>=urls.length){__threeLoading=false;car3Fallback();return}
+    const sc=document.createElement('script');
+    sc.src=urls[i++];
+    sc.onload=()=>{__threeLoading=false;__threeQ.forEach(f=>{try{f()}catch(e){}});__threeQ=[]};
+    sc.onerror=()=>{try{sc.remove()}catch(e){};load()};
+    document.head.appendChild(sc);
+  };
+  load();
+}
+function car3Fallback(){
+  const cv=document.getElementById('car3d');if(cv)cv.style.display='none';
+  const fb=document.getElementById('car3d-fb');if(fb)fb.style.display='block';
+}
+let CAR3=null;
+function initCar3D(){
+  const cv=document.getElementById('car3d');
+  if(!cv)return;
+  if(CAR3){CAR3.run=true;return}
+  const T=window.THREE;
+  if(!T){car3Fallback();return}
+  let renderer;
+  try{renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}
+  catch(e){car3Fallback();return}
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+  cv.style.display='block';
+  const fb0=document.getElementById('car3d-fb');if(fb0)fb0.style.display='none';
+  const scene=new T.Scene();
+  const cam=new T.PerspectiveCamera(32,1,0.1,100);
+  cam.position.set(4.4,2.4,5.4);cam.lookAt(0,0.6,0);
+  scene.add(new T.HemisphereLight(0xA8DBFF,0x07131F,1.25));
+  const d1=new T.DirectionalLight(0xEAF7FF,1.5);d1.position.set(5,7,4);scene.add(d1);
+  const d2=new T.DirectionalLight(0x3FB6FF,.9);d2.position.set(-6,3,-5);scene.add(d2);
+  const car=new T.Group();car.scale.set(1.22,1.22,1.22);scene.add(car);
+  const M=(c,extra)=>new T.MeshStandardMaterial(Object.assign({color:c,flatShading:true,metalness:.15,roughness:.72},extra||{}));
+  const bodyM=M(0x2E7BC4),darkM=M(0x123A5E),glassM=M(0x0A1D2E,{metalness:.3,roughness:.25}),
+        tyreM=M(0x0B0F14,{roughness:.95}),rimM=M(0xA9C2D6,{metalness:.55,roughness:.35}),
+        headM=M(0xDFF8FF,{emissive:0xEAFBFF,emissiveIntensity:2.4}),
+        tailM=M(0xFF4D4D,{emissive:0xFF3B3B,emissiveIntensity:1.2}),
+        amberM=M(0xFFC46B,{emissive:0xFFB347,emissiveIntensity:1.1}),
+        chrome=M(0x9FB6C9,{metalness:.6,roughness:.3});
+  const add=(geo,mat,x,y,z,g)=>{const m=new T.Mesh(geo,mat);m.position.set(x,y,z);(g||car).add(m);return m};
+  const box=(w,h,d,x,y,z,mat,g)=>add(new T.BoxGeometry(w,h,d),mat,x,y,z,g);
+  /* carroceria em blocos */
+  box(3.5,0.46,1.62,0,0.62,0,bodyM);          // base
+  box(3.2,0.30,1.70,0,0.92,0,bodyM);          // cintura
+  box(2.15,0.34,1.58,-0.15,1.22,0,bodyM);     // cabine
+  box(2.30,0.16,1.50,-0.15,1.42,0,darkM);     // teto
+  box(0.62,0.34,1.60,1.55,0.98,0,bodyM);      // capô
+  box(0.30,0.30,1.60,-1.75,0.96,0,bodyM);     // porta-malas
+  box(0.22,0.16,1.66,1.86,0.72,0,darkM);      // para-choque dianteiro
+  box(0.22,0.16,1.66,-1.90,0.72,0,darkM);     // traseiro
+  /* vidros */
+  box(1.95,0.30,1.62,-0.15,1.26,0,glassM);
+  box(0.30,0.26,1.48,0.96,1.20,0,glassM);     // para-brisa
+  box(0.26,0.24,1.48,-1.30,1.20,0,glassM);    // vidro traseiro
+  /* rodas em blocos */
+  const wheels=[];
+  [[1.12,0.86],[1.12,-0.86],[-1.18,0.86],[-1.18,-0.86]].forEach(([x,z])=>{
+    const g=new T.Group();g.position.set(x,0.36,z);car.add(g);
+    box(0.54,0.54,0.26,0,0,0,tyreM,g);
+    box(0.26,0.26,0.28,0,0,0,rimM,g);
+    wheels.push(g);
+  });
+  /* arcos de roda */
+  [[1.12,0.9],[1.12,-0.9],[-1.18,0.9],[-1.18,-0.9]].forEach(([x,z])=>{
+    box(0.66,0.16,0.10,x,0.62,z+(z>0?0.03:-0.03),darkM);
+  });
+  /* faróis, lanternas, setas */
+  const head=[box(0.12,0.18,0.32,2.00,0.90,0.54,headM),box(0.12,0.18,0.32,2.00,0.90,-0.54,headM)];
+  const tail=[box(0.10,0.17,0.30,-2.00,0.94,0.54,tailM),box(0.10,0.17,0.30,-2.00,0.94,-0.54,tailM)];
+  const inds=[box(0.09,0.10,0.16,1.82,0.78,0.72,amberM),box(0.09,0.10,0.16,1.82,0.78,-0.72,amberM),
+              box(0.09,0.10,0.16,-1.88,0.78,0.72,amberM),box(0.09,0.10,0.16,-1.88,0.78,-0.72,amberM)];
+  /* grade e retrovisores */
+  box(0.08,0.16,0.86,2.05,0.74,0,darkM);
+  box(0.10,0.10,0.26,0.85,1.10,0.92,chrome);box(0.10,0.10,0.26,0.85,1.10,-0.92,chrome);
+  /* limpadores */
+  const wiper=new T.Group();wiper.position.set(0.78,1.10,0);car.add(wiper);
+  box(0.05,0.34,0.05,0.16,-0.17,0.22,darkM,wiper);
+  box(0.05,0.34,0.05,0.16,-0.17,-0.22,darkM,wiper);
+  /* sombra */
+  const shCv=document.createElement('canvas');shCv.width=shCv.height=128;
+  const g2=shCv.getContext('2d');const rg=g2.createRadialGradient(64,64,8,64,64,62);
+  rg.addColorStop(0,'rgba(0,0,0,.55)');rg.addColorStop(1,'rgba(0,0,0,0)');
+  g2.fillStyle=rg;g2.fillRect(0,0,128,128);
+  const shTex=new T.CanvasTexture(shCv);
+  const shadow=new T.Mesh(new T.PlaneGeometry(4.6,2.6),new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.y=0.02;scene.add(shadow);
+
+  /* rotação por toque/arraste */
+  let rot=0.55,targetRot=0.55,drag=false,lastX=0,lastMove=0;
+  const down=e=>{drag=true;try{document.getElementById('car3d-hint').classList.add('off')}catch(_){};lastX=(e.touches?e.touches[0].clientX:e.clientX);lastMove=Date.now();try{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId)}catch(_){} };
+  const move=e=>{if(!drag)return;const x=(e.touches?e.touches[0].clientX:e.clientX);targetRot+=(x-lastX)*0.012;lastX=x;lastMove=Date.now();e.preventDefault&&e.preventDefault()};
+  const up=()=>{drag=false;lastMove=Date.now()};
+  cv.addEventListener('pointerdown',down);
+  cv.addEventListener('pointermove',move);
+  cv.addEventListener('pointerup',up);
+  cv.addEventListener('pointercancel',up);
+  cv.addEventListener('touchstart',down,{passive:true});
+  cv.addEventListener('touchmove',move,{passive:false});
+  cv.addEventListener('touchend',up);
+
+  let t0=performance.now(),run=true;
+  const resize=()=>{
+    const w=cv.clientWidth||600,h=cv.clientHeight||300;
+    if(w<10||h<10)return;
+    renderer.setSize(w,h,false);
+    cam.aspect=w/h;cam.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(cv);
+  resize();
+  const loop=()=>{
+    if(!run)return;
+    requestAnimationFrame(loop);
+    const t=(performance.now()-t0)/1000;
+    if(!drag){
+      if(Date.now()-lastMove>1800)targetRot+=0.0035;
+      rot+=(targetRot-rot)*0.12;
+      car.rotation.y=rot;
+    }else{
+      rot+=(targetRot-rot)*0.25;
+      car.rotation.y=rot;
+    }
+    /* luzes: faróis pulsando, setas piscando */
+    const pulse=2.1+Math.sin(t*1.7)*0.5;
+    head.forEach(m=>{m.material.emissiveIntensity=pulse});
+    const blink=(Math.sin(t*4.2)>0.2)?1.6:0.15;
+    inds.forEach((m,i)=>{m.material.emissiveIntensity=(i<2?blink:0.25)});
+    tail.forEach(m=>{m.material.emissiveIntensity=0.9+Math.sin(t*2.2)*0.25});
+    /* limpadores: varre a cada 5s */
+    const phase=(t%5.5);
+    wiper.rotation.y=phase<1.6?Math.sin(phase/1.6*Math.PI)*0.9:0;
+    renderer.render(scene,cam);
+  };
+  CAR3={run:true,stop(){run=false;CAR3=null}};
+  loop();
+}
+
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
   const sel=document.getElementById('s-voice');if(!sel)return;
@@ -5279,7 +5536,7 @@ function googleSignIn(){
   }catch(e){}
   toast('Abra o AURACAR instalado para entrar com Google');
 }
-$('#hacc').onclick=googleSignIn;
+{const _h=document.getElementById('hacc');if(_h)_h.onclick=googleSignIn;}
 $('#ob-google')&&($('#ob-google').onclick=googleSignIn);
 window.__google=payload=>{
   try{
@@ -5637,7 +5894,7 @@ $('#orb').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.prev
 
 const __demo=new URLSearchParams(location.search).get('demo');
 if(__demo){S.sim=__demo;saveS()}
-applyAccent();$('#carname').textContent=S.name;setStatus();renderContacts();hlSync();lsSync();renderTrips();renderPlaces();applyGoogle();renderDock();alertsEval();if(TRIP&&!__tripIv)__tripIv=setInterval(tripTick,1000);
+applyAccent();$('#carname').textContent=S.name;try{renderHomeModel()}catch(e){}setStatus();renderContacts();hlSync();lsSync();renderTrips();renderPlaces();applyGoogle();renderDock();alertsEval();if(TRIP&&!__tripIv)__tripIv=setInterval(tripTick,1000);
 const qv=new URLSearchParams(location.search).get('view');
 const prof=store.get('mm_profile');
 if(!prof && !qv){$('#onboard').classList.add('on');}
@@ -5649,6 +5906,7 @@ else{
   if(!qv&&store.get('mm_navopen',false)&&NAV)setTimeout(()=>{try{n3Resume()}catch(e){}},400);
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
+  setTimeout(()=>{try{ensureThree(()=>{})}catch(e){}},3000);
   try{
     if(store.get('mm_profile')&&!store.get(VEH_KEY)&&!store.get('mm_veh_skip'))setTimeout(()=>{try{vehOpen()}catch(e){}},2600);
   }catch(e){}
