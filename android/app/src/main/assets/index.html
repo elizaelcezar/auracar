@@ -1673,6 +1673,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   .n3-alt{padding:6px 10px;font-size:11px}
 }
 
+
+/* baixar APK */
+.hacc.hdl{background:rgba(63,182,255,.10);border-color:rgba(63,182,255,.4);color:#BFEFFF}
+.hacc.hdl svg{width:54%;height:54%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hacc.hdl:active{transform:scale(.94)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -1946,9 +1952,12 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
   <div class="air a1"></div><div class="air a2"></div><div class="air a3"></div>
 
   <div class="htop">
-    <div class="hbrand">A<em>U</em>RACAR</div>
+    <div class="hbrand">AURA<em>CAR</em></div>
     <div class="hmodel">PEUGEOT 208</div>
     <div class="hright">
+      <button id="h-dl" class="hacc hdl" aria-label="Baixar APK" title="Baixar o aplicativo Android">
+        <svg viewBox="0 0 24 24"><path d="M12 3.2v11.6"/><path d="M7.6 10.6L12 15l4.4-4.4"/><path d="M4.2 19.6h15.6"/></svg>
+      </button>
     <button id="hacc" class="hacc" aria-label="Conta Google">G</button>
       <span id="a-obd"><span class="hdot"></span>OBD2</span>
       <span class="hclock" id="a-clock">14:35</span>
@@ -3469,6 +3478,14 @@ async function n3ValhallaData(from,dest,stops,avoidTolls,avoidBad){
         costing_options:{auto:{use_tolls:avoidTolls?0:1,avoid_bad_surfaces:avoidBad?1.0:0.0}}})});
     const j=await r.json();
     if(!j.trip||!j.trip.legs||!j.trip.legs.length)return null;
+    try{
+      const sum=j.trip.summary||{};
+      const roads=[];
+      (j.trip.legs||[]).forEach(leg=>(leg.maneuvers||[]).forEach(m=>{
+        if(m.toll&&m.street_names&&m.street_names[0]&&!roads.includes(m.street_names[0]))roads.push(m.street_names[0]);
+      }));
+      N3.valhalla={hasToll:!!sum.has_toll,roads:roads.slice(0,6)};
+    }catch(e){}
     const coords=[];let dist=0,dur=0;const legs=[];
     j.trip.legs.forEach(leg=>{
       const c=poly6(leg.shape||'');if(!c.length)return;
@@ -3523,20 +3540,73 @@ function n3ScanRender(){
   const el=document.getElementById('n3-tolls');if(!el)return;
   if(!N3.route){el.classList.remove('on');el.innerHTML='';return}
   const sc=N3.scan||{tolls:[],works:[],unpaved:[],incidents:[],fuel:[]};
+  const viaToll=!!(N3.valhalla&&N3.valhalla.hasToll&&!(sc.tolls||[]).length);
   const p=[];
   if(sc.tolls.length)p.push(sc.tolls.length+(sc.tolls.length===1?' pedágio':' pedágios'));
+  else if(viaToll)p.push('com pedágio');
   if(sc.works.length)p.push(sc.works.length+(sc.works.length===1?' obra':' obras'));
   if(sc.unpaved.length)p.push(sc.unpaved.length+(sc.unpaved.length===1?' trecho de chão':' trechos de chão'));
   if(sc.incidents&&sc.incidents.length)p.push(sc.incidents.length+(sc.incidents.length===1?' acidente':' acidentes'));
   const txt=p.length?p.join(' · '):'Rota sem pedágios, obras ou chão';
   let btn='';
-  if(sc.tolls.length)btn='<button id="n3-avoid" class="'+(N3.avoid?'on':'')+'">'+(N3.avoid?'Com pedágio':'Evitar pedágio')+'</button>';
+  if(sc.tolls.length||viaToll)btn='<button id="n3-avoid" class="'+(N3.avoid?'on':'')+'">'+(N3.avoid?'Com pedágio':'Evitar pedágio')+'</button>';
   else if(sc.unpaved.length)btn='<button id="n3-avoid" class="'+(N3.avoidUnpaved?'on':'')+'">'+(N3.avoidUnpaved?'Com chão':'Evitar chão')+'</button>';
   el.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M7 20.5L9.5 4M17 20.5L14.5 4"/><path d="M12 7v2.5M12 13v2.5"/></svg>'+
     '<span class="tt">'+txt+'</span>'+btn;
   el.classList.add('on');
   const b=document.getElementById('n3-avoid');
-  if(b)b.onclick=()=>sc.tolls.length?n3ToggleAvoid():n3ToggleUnpaved();
+  if(b)b.onclick=()=>n3ToggleAvoid();
+  if(!b&&(sc.unpaved||[]).length){
+    const ubtn=document.createElement('button');ubtn.id='n3-avoid-unpaved';ubtn.textContent=N3.avoidUnpaved?'Com chão':'Evitar chão';
+    ubtn.onclick=()=>n3ToggleUnpaved();el.appendChild(ubtn);
+  }
+}
+const N3_OVERPASS=[
+  'https://overpass.openstreetmap.fr/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter'
+];
+let __ovIdx=0;const __ovCache={};
+async function n3Overpass(q){
+  const key=q.length+'|'+q.slice(0,90);
+  const now=Date.now();
+  if(__ovCache[key]&&now-__ovCache[key].t<20*60000)return __ovCache[key].v;
+  const order=[...N3_OVERPASS.slice(__ovIdx),...N3_OVERPASS.slice(0,__ovIdx)];
+  for(const ep of order){
+    try{
+      const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(6500)});
+      if(!r.ok)continue;
+      const txt=await r.text();
+      let j=null;try{j=JSON.parse(txt)}catch(e){}
+      if(j&&j.elements){
+        __ovIdx=N3_OVERPASS.indexOf(ep);
+        __ovCache[key]={t:now,v:j};
+        return j;
+      }
+    }catch(e){}
+  }
+  return null;
+}
+const SCAN_KEY='mm_scancache';
+function n3ScanKey(route){
+  try{
+    const g=route.geometry.coordinates;
+    return Math.round(route.distance)+'|'+g[0][0].toFixed(2)+','+g[0][1].toFixed(2)+'|'+
+      g[g.length-1][0].toFixed(2)+','+g[g.length-1][1].toFixed(2);
+  }catch(e){return null}
+}
+function n3ScanCacheGet(){try{return store.get(SCAN_KEY,{})}catch(e){return{}}}
+function n3ScanCachePut(key,v){
+  if(!key)return;
+  try{
+    const c=n3ScanCacheGet();
+    c[key]={t:Date.now(),v:v};
+    const keys=Object.keys(c).sort((a,b)=>c[b].t-c[a].t).slice(0,20);
+    const out={};keys.forEach(k=>out[k]=c[k]);
+    store.set(SCAN_KEY,out);
+  }catch(e){}
 }
 let __scanTok=0;
 async function n3RouteScan(){
@@ -3544,47 +3614,91 @@ async function n3RouteScan(){
   N3.scan={tolls:[],works:[],unpaved:[],incidents:[],fuel:[]};
   const el=document.getElementById('n3-tolls');
   if(!g||g.length<2){n3ScanRender();return}
+  const ckey=n3ScanKey(N3.route);
+  const cached=ckey?n3ScanCacheGet()[ckey]:null;
+  if(cached&&Date.now()-(cached.t||0)<6*3600e3){
+    N3.scan=Object.assign({tolls:[],works:[],unpaved:[],incidents:[],fuel:[]},cached.v||{});
+    try{n3FuelUi()}catch(e){}n3ScanRender();
+  }
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   g.forEach(pt=>{x0=Math.min(x0,pt[0]);x1=Math.max(x1,pt[0]);y0=Math.min(y0,pt[1]);y1=Math.max(y1,pt[1])});
   if(x1-x0>2.2||y1-y0>2.2){n3ScanRender();return}
-  const pad=0.015;
-  const bb=(y0-pad)+','+(x0-pad)+','+(y1+pad)+','+(x1+pad);
-  const q='[out:json][timeout:20];('+
-    'node["barrier"="toll_booth"]('+bb+');'+
-    'way["barrier"="toll_booth"]('+bb+');'+
-    'way["highway"="construction"]('+bb+');'+
-    'way["construction"]('+bb+');'+
-    'way["highway"]["surface"~"unpaved|gravel|dirt|ground|earth|compacted|fine_gravel|pebblestone"]('+bb+');'+
-    'node["amenity"="fuel"]('+bb+');'+
-    'way["amenity"="fuel"]('+bb+');'+
-    ');out center tags;';
+  /* amostra a rota e consulta POIs no entorno (funciona em rotas longas) */
+  const n3Sample=(coords,spacing,maxPts)=>{
+    const out=[coords[0]];let acc=0;
+    for(let i=1;i<coords.length;i++){
+      acc+=hav(coords[i-1],coords[i]);
+      if(acc>=spacing){out.push(coords[i]);acc=0;if(out.length>=maxPts)break}
+    }
+    const last=coords[coords.length-1];
+    if(out[out.length-1]!==last)out.push(last);
+    return out;
+  };
+  const spacing=Math.max(700,Math.min(2600,(N3.route.distance||3000)/45));
+  const samples=n3Sample(g,spacing,64);
+  const groups=[];
+  for(let k=0;k<samples.length;k+=12)groups.push(samples.slice(k,k+12));
+  const groupsUse=groups.slice(0,6);
+  const aroundQuery=pts=>{
+    const list=pts.map(p=>p[1].toFixed(5)+','+p[0].toFixed(5)).join(',');
+    return '[out:json][timeout:15];(' +
+      'node(around:1200,'+list+')["amenity"="fuel"];' +
+      'way(around:1200,'+list+')["amenity"="fuel"];' +
+      'node(around:400,'+list+')["barrier"="toll_booth"];' +
+      'way(around:400,'+list+')["barrier"="toll_booth"];' +
+      'way(around:350,'+list+')["highway"="construction"];' +
+      'way(around:350,'+list+')["construction"];' +
+      'way(around:350,'+list+')["highway"]["surface"~"unpaved|gravel|dirt|ground|earth|compacted|fine_gravel|pebblestone"];' +
+      ');out center tags 300;';
+  };
   const tok=++__scanTok;
   if(el){el.classList.add('on');el.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M7 20.5L9.5 4M17 20.5L14.5 4"/></svg><span class="tt">Verificando a rota…</span>'}
   try{
-    const ctl=new AbortController();const tmr=setTimeout(()=>ctl.abort(),11000);
-    const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',signal:ctl.signal,
-      headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});
-    clearTimeout(tmr);
-    const j=await r.json();
+    const runScan=()=>Promise.all(groupsUse.map(pts=>n3Overpass(aroundQuery(pts))));
+    let parts=null;
+    try{
+      parts=await Promise.race([
+        runScan(),
+        new Promise(res=>setTimeout(()=>res(null),15000))
+      ]);
+    }catch(e){parts=null}
     if(tok!==__scanTok)return;
-    const near=(lat,lon,rad)=>lat!=null&&n3DistToLine(g,lon,lat)<rad;
+    const els=[];
     const seen={};
-    (j.elements||[]).forEach(e=>{
+    parts.forEach(j=>{
+      if(!j||!j.elements)return;
+      j.elements.forEach(e=>{const k=e.type+e.id;if(seen[k])return;seen[k]=1;els.push(e)});
+    });
+    if(!parts||!parts.some(j=>j&&j.elements)){
+      const el2=document.getElementById('n3-tolls');
+      if(el2){
+        el2.classList.add('on');
+        const hasT=N3.valhalla&&N3.valhalla.hasToll;
+        el2.innerHTML='<svg viewBox="0 0 24 24"><path d="M3 20.5h18"/><path d="M7 20.5L9.5 4M17 20.5L14.5 4"/></svg>'+
+          '<span class="tt">'+(hasT?'Rota com pedágio':'Dados de rota indisponíveis')+'</span>'+
+          (hasT?'<button id="n3-avoid">Evitar pedágio</button>':'<button id="n3-retry">Tentar</button>');
+        const b=document.getElementById('n3-avoid');if(b)b.onclick=()=>n3ToggleAvoid();
+        const rb=document.getElementById('n3-retry');if(rb)rb.onclick=()=>{rb.textContent='…';n3RouteScan()};
+      }
+      return;
+    }
+    const near=(lat,lon,rad)=>lat!=null&&n3DistToLine(g,lon,lat)<rad;
+    els.forEach(e=>{
       const lat=e.lat!=null?e.lat:(e.center&&e.center.lat);
       const lon=e.lon!=null?e.lon:(e.center&&e.center.lon);
-      if(lat==null||seen[e.type+e.id])return;seen[e.type+e.id]=1;
+      if(lat==null)return;
       const t=e.tags||{};
-      if(t.barrier==='toll_booth'){if(near(lat,lon,300))N3.scan.tolls.push({lat,lon,name:t.name||t.operator||''});return}
-      if(t.highway==='construction'||t.construction){if(near(lat,lon,160))N3.scan.works.push({lat,lon,name:t.name||''});return}
+      if(t.barrier==='toll_booth'){if(near(lat,lon,320))N3.scan.tolls.push({lat,lon,name:t.name||t.operator||''});return}
+      if(t.highway==='construction'||t.construction){if(near(lat,lon,180))N3.scan.works.push({lat,lon,name:t.name||''});return}
       if(t.surface&&/unpaved|gravel|dirt|ground|earth|compacted|fine_gravel|pebblestone/.test(t.surface)){
-        if(near(lat,lon,160))N3.scan.unpaved.push({lat,lon,surface:t.surface,name:t.name||''});
+        if(near(lat,lon,180))N3.scan.unpaved.push({lat,lon,surface:t.surface,name:t.name||''});
         return;
       }
       if(t.amenity==='fuel'&&near(lat,lon,700)){
         N3.scan.fuel.push({lat,lon,name:t.name||t.brand||'Posto',brand:t.brand||t.operator||''});
       }
     });
-    /* postos ordenados pela distância atual */
+    /* postos: ordena pela distância atual */
     try{
       const ref=N3.last||N3.origin;
       N3.scan.fuel.forEach(f=>{f.dist=ref?hav([ref[0],ref[1]],[f.lon,f.lat]):0});
@@ -3592,6 +3706,7 @@ async function n3RouteScan(){
       N3.scan.fuel=N3.scan.fuel.slice(0,14);
     }catch(e){N3.scan.fuel=N3.scan.fuel||[]}
     n3FuelUi();
+    n3ScanCachePut(ckey,{tolls:N3.scan.tolls,works:N3.scan.works,unpaved:N3.scan.unpaved,fuel:N3.scan.fuel});
     /* acidentes: fonte opcional (chave em mm_traffic_key) */
     try{N3.scan.incidents=await n3Incidents(x0,y0,x1,y1)}catch(e){N3.scan.incidents=[]}
     n3ScanRender();
@@ -4228,7 +4343,7 @@ async function n3Start(dest,stops,destPos){
   N3.dest={name:dest,lat:null,lon:null};
   N3.stops=(stops||[]).map(x=>typeof x==='string'?{name:x,lat:null,lon:null}:x);
   N3.traveled=0;N3.last=null;N3.started=Date.now();
-  N3.base=0;N3.offSince=0;N3.lastReroute=0;N3.rerouting=false;N3.avoid=false;N3.tunnel=false;N3.badTunnel=0;N3.speed=0;
+  N3.base=0;N3.offSince=0;N3.lastReroute=0;N3.rerouting=false;N3.avoid=false;N3.tunnel=false;N3.badTunnel=0;N3.speed=0;N3.valhalla=null;N3.fuelWarned=null;
   /* mostra o mapa imediatamente, antes de qualquer espera */
   if(!N3.origin)N3.origin=(N3.last&&Date.now()-(N3.lastFixAt||0)<120000)?N3.last.slice():[-49.2733,-25.4284];
   n3Show(true);
@@ -4664,6 +4779,7 @@ $('#ps-list').onclick=e=>{
 $('#ls-switch').onclick=psOpen;
 
 
+$('#h-dl').onclick=()=>extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk');
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
   const sel=document.getElementById('s-voice');if(!sel)return;
