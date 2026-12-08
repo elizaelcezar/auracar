@@ -2058,6 +2058,14 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   color:#B9D7E8;background:rgba(255,190,110,.08);border:1px solid rgba(255,190,110,.28)}
 .lsn-perm b{color:#FFE3B8;font-weight:500}
 
+
+/* efeito de som na capa */
+#cover-vis{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.cover span{position:relative;z-index:2}
+.cover.playing{box-shadow:0 50px 100px -60px #000,0 0 60px rgba(63,182,255,.30),inset 0 0 60px rgba(63,182,255,.12)}
+.cover.playing::before{animation:coverPulse 2.6s ease-in-out infinite}
+@keyframes coverPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.08)}}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2412,7 +2420,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 <div class="airview" id="av-listen">
   <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
   <div class="lsn">
-    <div class="cover"><span id="ls-initials">NM</span></div>
+    <div class="cover"><canvas id="cover-vis" aria-hidden="true"></canvas><span id="ls-initials">NM</span></div>
     <div class="lsn-info">
       <div class="lsn-k">YouTube Music · Bluetooth / AUX</div>
       <div class="lsn-title" id="ls-title">Nenhuma música</div>
@@ -2792,7 +2800,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3081,7 +3089,8 @@ function meta(t){const m=t.name.split(/\s+-\s+/);return m.length>1?{artist:m[0],
 function renderPL(){$('#playlist').innerHTML=pl.length?pl.map((t,i)=>`<div class="item ${i===idx?'on':''}" data-i="${i}"><div>${meta(t).title}<small>${meta(t).artist}</small></div></div>`).join(''):'<div class="item" style="color:var(--dim)">Playlist vazia. Toque em “Adicionar músicas”.</div>'}
 $('#playlist').onclick=e=>{const it=e.target.closest('[data-i]');if(it)playIdx(+it.dataset.i)};
 function playIdx(i){idx=i;audio.src=pl[i].url;audio.play().catch(()=>{});updateNow();renderPL()}
-function togglePlay(){if(!pl.length){$('#files').click();return}audio.paused?audio.play():audio.pause()}
+function togglePlay(){
+  try{coverAudioInit();if(__ac2&&__ac2.state==='suspended')__ac2.resume();coverVisStart()}catch(e){}if(!pl.length){$('#files').click();return}audio.paused?audio.play():audio.pause()}
 function nextTrack(auto){if(!pl.length)return;if(repeat&&auto){audio.currentTime=0;audio.play();return}playIdx(shuffle?Math.floor(Math.random()*pl.length):(idx+1)%pl.length)}
 function prevTrack(){if(!pl.length)return;if(audio.currentTime>3){audio.currentTime=0;return}playIdx((idx-1+pl.length)%pl.length)}
 function updateNow(){const m=idx>=0?meta(pl[idx]):{title:'Sem música',artist:'Toque para adicionar'};
@@ -6287,6 +6296,114 @@ function applyCarPhoto(){
   }
 }
 setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}})},1200);
+
+
+/* ---------- visualizador da capa ---------- */
+let __ac2=null,__an=null,__visOn=false,__visRaf=null;
+function coverAudioInit(){
+  try{
+    if(__an||typeof audio==='undefined'||!audio)return;
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return;
+    __ac2=__ac2||new AC();
+    const src=__ac2.createMediaElementSource(audio);
+    __an=__ac2.createAnalyser();
+    __an.fftSize=256;
+    src.connect(__an);__an.connect(__ac2.destination);
+  }catch(e){}
+}
+function coverVis(){
+  const cv=document.getElementById('cover-vis');
+  const view=document.getElementById('av-listen');
+  if(!cv||!view||!view.classList.contains('on')){__visOn=false;__visRaf=null;return}
+  __visOn=true;__visRaf=requestAnimationFrame(coverVis);
+  const ctx=cv.getContext('2d');
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=cv.clientWidth||300,h=cv.clientHeight||300;
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+
+  const sysPlaying=!!(typeof SYS!=='undefined'&&SYS&&SYS.playing);
+  const localPlaying=!!(typeof audio!=='undefined'&&audio&&!audio.paused);
+  const playing=sysPlaying||localPlaying;
+  if(localPlaying&&__ac2&&__ac2.state==='suspended'){try{__ac2.resume()}catch(e){}}
+  const cover=document.querySelector('#av-listen .cover');
+  if(cover)cover.classList.toggle('playing',playing);
+  if(!playing){return}
+
+  const N=56;
+  const t=performance.now()/1000;
+  const bars=new Array(N).fill(0);
+  let amp=0;
+  if(localPlaying&&__an){
+    const bins=new Uint8Array(__an.frequencyBinCount);
+    __an.getByteFrequencyData(bins);
+    /* distribui as frequências em anel (graves embaixo, agudos no topo) */
+    for(let i=0;i<N;i++){
+      const f=Math.pow(i/N,1.55);
+      const idx=Math.min(bins.length-1,Math.floor(f*bins.length*0.72));
+      const v=bins[idx]/255;
+      bars[i]=Math.max(bars[i],v);
+      amp+=v;
+    }
+    amp/=N;
+    /* espelha suavizado para ficar orgânico */
+    for(let i=0;i<N;i++){
+      const a=bars[i],b=bars[(i+N/2)%N];
+      bars[i]=Math.max(a*0.85,b*0.35);
+    }
+  }else{
+    amp=0.36+0.10*Math.sin(t*2.1);
+    for(let i=0;i<N;i++){
+      const a=(i/N)*Math.PI*2;
+      const v=0.28+0.22*Math.sin(a*3+t*2.4)+0.16*Math.sin(a*7-t*1.7)+0.10*Math.sin(a*11+t*3.3);
+      bars[i]=Math.max(0.05,Math.min(1,v));
+    }
+  }
+  amp=Math.max(0.04,Math.min(1,amp));
+  const cx=w/2,cy=h/2;
+  const base=Math.min(w,h)*0.315;
+  const maxLen=Math.min(w,h)*0.20;
+
+  /* halo respirando */
+  const glow=ctx.createRadialGradient(cx,cy,base*0.35,cx,cy,base+maxLen*(0.55+amp));
+  glow.addColorStop(0,'rgba(63,182,255,'+(0.06+amp*0.14)+')');
+  glow.addColorStop(0.65,'rgba(63,182,255,'+(0.03+amp*0.08)+')');
+  glow.addColorStop(1,'rgba(63,182,255,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,base+maxLen*1.2,0,Math.PI*2);ctx.fill();
+
+  ctx.lineCap='round';
+  for(let i=0;i<N;i++){
+    const ang=(i/N)*Math.PI*2-Math.PI/2;
+    const v=bars[i];
+    const len=3+maxLen*v*(0.55+0.45*Math.abs(Math.sin(ang*1.5+t*1.2)));
+    const r1=base,r2=base+len;
+    const alpha=0.20+0.62*v;
+    ctx.strokeStyle='rgba('+(110+Math.floor(90*v))+','+(215+Math.floor(30*v))+',255,'+alpha+')';
+    ctx.lineWidth=1.8+v*2.4;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);
+    ctx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
+    ctx.stroke();
+  }
+  /* segundo anel interno, defasado */
+  ctx.globalAlpha=0.45;
+  for(let i=0;i<N;i+=2){
+    const ang=(i/N)*Math.PI*2-Math.PI/2+t*0.15;
+    const v=bars[(i+7)%N];
+    const r1=base*0.80,r2=r1+2+maxLen*0.42*v;
+    ctx.strokeStyle='rgba(150,235,255,'+(0.25+0.45*v)+')';
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);
+    ctx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function coverVisStart(){if(!__visOn){__visOn=true;__visRaf=requestAnimationFrame(coverVis)}}
+document.getElementById('cover-vis')&&coverVisStart();
 
 /* ---------- escolha da voz ---------- */
 function voiceOptions(){
