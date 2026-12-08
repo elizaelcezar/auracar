@@ -2039,78 +2039,88 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 @keyframes coverPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.08)}}
 
 
-/* ---------- NAVEGAR · hub de endereços, rotas e viagens ---------- */
+/* ---------- NAVEGAR · minimalista ---------- */
 #av-drive{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:calc(72px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
-#av-drive .nhub{width:min(820px,100%);margin:0 auto;display:flex;flex-direction:column;gap:clamp(12px,1.8vmin,18px)}
-#av-drive .nh-top{display:flex;align-items:center;gap:14px}
+#av-drive .nhub{width:min(820px,100%);margin:0 auto;display:flex;flex-direction:column;gap:clamp(10px,1.6vmin,16px)}
+#av-drive .nh-top{display:flex;align-items:center;gap:10px}
 #av-drive .nh-back{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   background:rgba(10,26,40,.72);border:1px solid rgba(96,186,255,.18);color:#BFE2F5}
 #av-drive .nh-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9}
-#av-drive .nh-title{font-size:clamp(20px,2.5vmin,28px);font-weight:400;letter-spacing:.05em;color:#EAF6FF}
-#av-drive .nh-search{position:relative;display:flex;align-items:center;gap:8px;
-  height:clamp(58px,7.4vmin,68px);padding:0 10px 0 16px;border-radius:18px;
+#av-drive .nh-search{position:relative;flex:1;min-width:0;display:flex;align-items:center;gap:6px;
+  height:clamp(56px,7vmin,64px);padding:0 8px 0 16px;border-radius:18px;
   background:linear-gradient(170deg,rgba(14,34,52,.96),rgba(6,14,22,.98));
   border:1px solid rgba(96,186,255,.22);box-shadow:0 26px 60px -34px #000}
-#av-drive .nh-si{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:#7FA6C0;stroke-width:1.7}
 #av-drive #drv-dest{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#EAF6FF;
-  font-family:inherit;font-size:clamp(15px,1.55vmin,18px)}
+  font-family:inherit;font-size:clamp(16px,1.7vmin,19px)}
 #av-drive #drv-dest::placeholder{color:#5E7F94}
 #av-drive .nh-ic{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
   background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.14);color:#9CC3D8}
 #av-drive .nh-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #av-drive .nh-ic.pri{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.4);color:#BFEAFF}
-#av-drive .nh-ic.on{background:rgba(63,182,255,.28);color:#EAF9FF}
-#av-drive #drv-mic.hide{display:none}
+#av-drive .nh-ic.on{background:rgba(63,182,255,.30);color:#EAF9FF;box-shadow:0 0 20px rgba(63,182,255,.35)}
 #av-drive .drv-sug{top:calc(100% + 10px);left:0;right:0}
-#av-drive .nh-card{display:flex;flex-direction:column;gap:10px;padding:clamp(14px,1.9vmin,20px);border-radius:20px;
-  background:linear-gradient(170deg,rgba(12,28,44,.72),rgba(5,12,20,.86));border:1px solid rgba(96,186,255,.14)}
-#av-drive .nh-h{font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;color:#5E7F94}
-#av-drive .nh-dest{font-size:clamp(15px,1.65vmin,19px);color:#EAF6FF;line-height:1.35;
+
+/* rota atual: só aparece quando há destino */
+#av-drive .nh-route{display:none;flex-direction:column;gap:10px;padding:clamp(12px,1.7vmin,18px);
+  border-radius:18px;background:linear-gradient(170deg,rgba(12,28,44,.72),rgba(5,12,20,.86));
+  border:1px solid rgba(96,186,255,.14)}
+#av-drive .nh-route.show{display:flex}
+#av-drive .nh-dest{font-size:clamp(15px,1.65vmin,18px);color:#EAF6FF;line-height:1.35;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #av-drive .drv-stops{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
 #av-drive .drv-stops:empty{display:none}
 #av-drive .stopchip{max-width:100%}
-#av-drive .nh-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
-#av-drive .nh-add{height:46px;padding:0 18px;border-radius:13px;font-family:inherit;font-size:13px;
+#av-drive .nh-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#av-drive .nh-add{height:46px;padding:0 16px;border-radius:13px;font-family:inherit;font-size:13px;
   color:#BEE7FA;background:rgba(63,182,255,.10);border:1px solid rgba(96,186,255,.26)}
-#av-drive .nh-add b{font-weight:400;font-size:17px;margin-right:5px;color:#9BE7FF}
-#av-drive .nh-go{display:none;flex:1;min-width:220px;height:52px;padding:0 20px;border-radius:14px;align-items:center;justify-content:center;gap:9px;
-  font-family:inherit;font-size:14.5px;color:#04121E;background:linear-gradient(180deg,#8FE6FF,#48B8F0);border:0;
+#av-drive .nh-add b{font-weight:400;font-size:17px;margin-right:4px;color:#9BE7FF}
+#av-drive .nh-saveroute{width:46px;height:46px;padding:0;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  color:#CFE6F5;background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.22)}
+#av-drive .nh-saveroute svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+#av-drive .nh-go{display:none;flex:1;min-width:150px;height:48px;padding:0 18px;border-radius:13px;align-items:center;justify-content:center;gap:8px;
+  font-family:inherit;font-size:14px;color:#04121E;background:linear-gradient(180deg,#8FE6FF,#48B8F0);border:0;
   box-shadow:0 18px 40px -20px rgba(63,182,255,.75)}
 #av-drive .nh-go.show{display:flex}
-#av-drive .nh-go svg{width:17px;height:17px;fill:currentColor}
-#av-drive .nh-tip{font-size:11.5px;color:#5E7F94;line-height:1.45}
+#av-drive .nh-go svg{width:16px;height:16px;fill:currentColor}
+
+/* atalhos minimalistas */
+#av-drive .nh-tabs{display:flex;gap:8px}
+#av-drive .nh-act{flex:1;height:clamp(44px,5.4vmin,52px);display:flex;align-items:center;justify-content:center;gap:7px;
+  border-radius:14px;font-family:inherit;font-size:12.5px;color:#8FB2C7;
+  background:rgba(255,255,255,.025);border:1px solid rgba(96,186,255,.14)}
+#av-drive .nh-act svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#av-drive .nh-act i{font-style:normal;font-size:10.5px;color:#5E7F94}
+#av-drive .nh-act.on{color:#EAF9FF;background:rgba(63,182,255,.14);border-color:rgba(63,182,255,.4)}
+#av-drive .nh-act.on i{color:#9BE7FF}
+#av-drive .nh-panel{display:none;padding:clamp(4px,.8vmin,8px) clamp(8px,1.2vmin,12px);
+  border-radius:16px;background:rgba(8,20,32,.55);border:1px solid rgba(96,186,255,.12)}
+#av-drive .nh-panel.on{display:block}
+
 #av-drive .drv-chips{display:flex!important;position:static!important;left:auto!important;top:auto!important;
   transform:none!important;width:auto!important;z-index:auto!important;margin:0!important;padding:0!important;
-  max-height:min(46vh,340px)!important;overflow-y:auto!important;border:0!important;border-radius:0!important;
+  max-height:min(44vh,320px)!important;overflow-y:auto!important;border:0!important;border-radius:0!important;
   background:none!important;box-shadow:none!important;backdrop-filter:none!important}
-#av-drive .nh-trips{display:flex;flex-direction:column;gap:6px;max-height:min(38vh,300px);overflow-y:auto}
-#av-drive .nh-trips:empty{display:none}
-#av-drive #trip-now{display:flex;flex-direction:column;gap:6px}
-#av-drive #trip-now:empty{display:none}
-@media (max-width:560px){
-  #av-drive{padding-left:12px;padding-right:12px}
-  #av-drive .nh-go{min-width:0;width:100%}
-}
-
-
-#av-drive .nh-saveroute{height:46px;padding:0 16px;border-radius:13px;display:flex;align-items:center;gap:8px;
-  font-family:inherit;font-size:13px;color:#CFE6F5;background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.22)}
-#av-drive .nh-saveroute svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 #av-drive .nh-routes{display:flex;flex-direction:column}
 #av-drive .routechip{display:flex;align-items:center;gap:8px;border-bottom:1px solid rgba(96,186,255,.08)}
 #av-drive .routechip:last-child{border-bottom:0}
-#av-drive .routego{flex:1;display:flex;align-items:center;gap:12px;min-height:clamp(50px,6.4vw,64px);
-  padding:0 8px;text-align:left;font-family:inherit;color:#EAF6FF;background:none;border:0}
-#av-drive .routego .ri{width:1.55em;height:1.55em;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+#av-drive .routego{flex:1;display:flex;align-items:center;gap:12px;min-height:clamp(48px,6vw,58px);
+  padding:0 6px;text-align:left;font-family:inherit;color:#EAF6FF;background:none;border:0}
+#av-drive .routego .ri{width:1.5em;height:1.5em;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
   background:rgba(63,182,255,.14);color:#9BE7FF}
 #av-drive .routego .ri svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 #av-drive .routego .rn{display:flex;flex-direction:column;min-width:0}
-#av-drive .routego b{font-weight:400;font-size:clamp(14px,1.6vmin,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#av-drive .routego small{color:#6E8CA0;font-size:12px}
-#av-drive .routedel{width:clamp(38px,4.6vw,48px);height:clamp(38px,4.6vw,48px);border-radius:50%;color:#6E8CA0;flex:0 0 auto}
-
+#av-drive .routego b{font-weight:400;font-size:clamp(14px,1.6vmin,16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#av-drive .routego small{color:#6E8CA0;font-size:11.5px}
+#av-drive .routedel{width:40px;height:40px;border-radius:50%;color:#6E8CA0;flex:0 0 auto}
+#av-drive .nh-empty{padding:14px 8px;color:#5E7F94;font-size:12.5px}
+#av-drive .nh-trips{display:flex;flex-direction:column;gap:6px;max-height:min(38vh,300px);overflow-y:auto}
+#av-drive #trip-now:empty,#av-drive #trip-list:empty{display:none}
+@media (max-width:560px){
+  #av-drive{padding-left:12px;padding-right:12px}
+  #av-drive .nh-act{font-size:11.5px;gap:5px}
+  #av-drive .nh-go{min-width:0;width:100%}
+}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2434,45 +2444,34 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   <div class="nhub">
     <div class="nh-top">
       <button class="nh-back" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
-      <div class="nh-title">Navegar</div>
+      <div class="nh-search">
+        <input id="drv-dest" placeholder="Para onde?" autocomplete="off">
+        <button class="nh-ic" id="drv-save" aria-label="Salvar endereço"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg></button>
+        <button class="nh-ic pri" id="drv-go" aria-label="Buscar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+        <div class="drv-sug" id="drv-sug"></div>
+      </div>
     </div>
 
-    <div class="nh-search">
-      <svg class="nh-si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16.2 16.2l4.3 4.3"/></svg>
-      <input id="drv-dest" placeholder="Para onde? Ex.: Rua XV de Novembro, 100" autocomplete="off">
-      <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-      <button class="nh-ic" id="drv-save" aria-label="Salvar endereço"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg></button>
-      <button class="nh-ic pri" id="drv-go" aria-label="Pesquisar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-      <div class="drv-sug" id="drv-sug"></div>
-    </div>
-
-    <div class="nh-card">
-      <div class="nh-h">Rota</div>
-      <div class="nh-dest" id="nh-dest">Digite o destino acima</div>
+    <div class="nh-route" id="nh-routebox">
+      <div class="nh-dest" id="nh-dest"></div>
       <div class="drv-stops" id="drv-stops"></div>
       <div class="nh-actions">
-        <button class="nh-add" id="nh-addstop"><b>+</b> Parada</button>
-        <button class="nh-saveroute" id="nh-saveroute"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg>Salvar rota</button>
-        <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Abrir no Google Maps</span></button>
+        <button class="nh-add" id="nh-addstop" aria-label="Adicionar parada"><b>+</b>Parada</button>
+        <button class="nh-saveroute" id="nh-saveroute" aria-label="Salvar rota"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg></button>
+        <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Google Maps</span></button>
       </div>
-      <div class="nh-tip">Abre o Google Maps com o destino e as paradas exatas.</div>
     </div>
 
-    <div class="nh-card" id="nh-routes-card" style="display:none">
-      <div class="nh-h">Rotas salvas <span id="nh-routecount"></span></div>
-      <div class="nh-routes" id="nh-routes"></div>
+    <div class="nh-tabs">
+      <button class="nh-act" data-panel="fav"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg><span>Favoritos</span><i id="nh-favn"></i></button>
+      <button class="nh-act" data-panel="routes"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 18l5-6 4 3 6-8"/><circle cx="4" cy="18" r="1.5"/><circle cx="20" cy="7" r="1.5"/></svg><span>Rotas</span><i id="nh-routen"></i></button>
+      <button class="nh-act" data-panel="trips"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span>Viagens</span><i id="nh-tripn"></i></button>
     </div>
 
-    <div class="nh-card">
-      <div class="nh-h">Endereços salvos</div>
-      <div class="drv-chips" id="drv-chips"></div>
-    </div>
-
-    <div class="nh-card">
-      <div class="nh-h">Viagens <span id="cv-tripcount"></span></div>
-      <div id="trip-now"></div>
-      <div id="trip-list" class="nh-trips"></div>
-    </div>
+    <section class="nh-panel" id="nh-panel-fav"><div class="drv-chips" id="drv-chips"></div></section>
+    <section class="nh-panel" id="nh-panel-routes"><div class="nh-routes" id="nh-routes"></div></section>
+    <section class="nh-panel" id="nh-panel-trips"><div id="trip-now"></div><div id="trip-list" class="nh-trips"></div></section>
   </div>
 </div>
 
@@ -2834,6 +2833,7 @@ const HIST=[];
 const AIRVIEWS=['drive','listen','health','car','connect','diag'];
 function show(n,opts){
   opts=opts||{};
+  if(cur==='drive'&&n!=='drive'){clearTimeout(__drvVoiceT);try{drvListenStop()}catch(e){}}
   try{if(n&&!opts.noSave)store.set('mm_view',n)}catch(e){}
   if(!opts.back&&cur&&cur!==n){if(HIST[HIST.length-1]!==cur)HIST.push(cur);if(HIST.length>40)HIST.shift()}
   const air=AIRVIEWS.includes(n), immersive=n==='home'||air;
@@ -2844,7 +2844,16 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;if(n!=='listen'){try{sysVisStop()}catch(e){}}
-    if(n==='drive'){try{draftLoad()}catch(e){};const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value)_f.value=NAV.dest;renderTrips();renderPlaces();renderSavedRoutes();drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){
+      try{draftLoad()}catch(e){}
+      const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value)_f.value=NAV.dest;
+      try{__nhPanel=null;nhSetPanel(null)}catch(e){}
+      renderTrips();renderPlaces();renderSavedRoutes();drvBottom();
+      if(!opts.noVoice){
+        clearTimeout(__drvVoiceT);
+        __drvVoiceT=setTimeout(()=>{try{drvVoiceAsk()}catch(e){}},700);
+      }
+    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3466,25 +3475,36 @@ $('#drv-go').onclick=()=>drvGo();
 let __drvT;
 addEventListener('resize',()=>{if(cur!=='drive')return;clearTimeout(__drvT);
  __drvT=setTimeout(()=>drvRender(drvState.lat,drvState.lon,drvState.z,!!drvDest),150)});
-let drvRec=null,drvListening=false;
-$('#drv-mic').onclick=()=>{
+let drvRec=null,drvListening=false,__drvVoiceT=null;
+function drvMicUI(on){const m=$('#drv-mic');if(m)m.classList.toggle('on',!!on)}
+function drvListenStop(){
+  drvListening=false;drvMicUI(false);
+  try{drvRec&&drvRec.stop()}catch(e){}
+  try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){}
+}
+function drvListenStart(){
+  if(cur!=='drive'||drvListening)return;
   if(NATSP&&NATSP.listen){
-    if(drvListening){try{NATSP.stop()}catch(e){}drvListening=false;$('#drv-mic').classList.remove('on');return}
-    drvListening=true;$('#drv-mic').classList.add('on');
-    window.__speech=t=>{drvListening=false;$('#drv-mic').classList.remove('on');if(t){$('#drv-dest').value=t;drvGo()}};
-    window.__speechState=st=>{if(st==='error'||st==='end'){drvListening=false;$('#drv-mic').classList.remove('on')}};
-    try{NATSP.listen()}catch(e){drvListening=false;$('#drv-mic').classList.remove('on')}
+    drvListening=true;drvMicUI(true);
+    window.__speech=t=>{drvListening=false;drvMicUI(false);if(t){const f=$('#drv-dest');if(f)f.value=t;drvGo()}};
+    window.__speechState=st=>{if(st==='error'||st==='end'){drvListening=false;drvMicUI(false)}};
+    try{NATSP.listen()}catch(e){drvListening=false;drvMicUI(false)}
     return;
   }
-  if(drvListening){try{drvRec&&drvRec.stop()}catch(e){}return}
-  if(!SR){toast('Voz indisponível — digite o destino');$('#drv-dest').focus();return}
+  if(!SR){toast('Voz indisponível');return}
   drvRec=new SR();drvRec.lang='pt-BR';drvRec.interimResults=false;drvRec.maxAlternatives=1;
-  drvRec.onstart=()=>{drvListening=true;$('#drv-mic').classList.add('on')};
-  drvRec.onend=()=>{drvListening=false;$('#drv-mic').classList.remove('on')};
-  drvRec.onerror=()=>{drvListening=false;$('#drv-mic').classList.remove('on')};
-  drvRec.onresult=e=>{const t=e.results[0][0].transcript||'';$('#drv-dest').value=t;drvGo()};
+  drvRec.onstart=()=>{drvListening=true;drvMicUI(true)};
+  drvRec.onend=()=>{drvListening=false;drvMicUI(false)};
+  drvRec.onerror=()=>{drvListening=false;drvMicUI(false)};
+  drvRec.onresult=e=>{const t=e.results[0][0].transcript||'';const f=$('#drv-dest');if(f)f.value=t;drvGo()};
   try{drvRec.start()}catch(e){toast('Não foi possível ouvir agora')}
-};
+}
+function drvVoiceAsk(){
+  if(cur!=='drive'||drvListening)return;
+  if((($('#drv-dest').value||'').trim())||STOPS.length)return;
+  aSpeak('Para onde vamos?',()=>setTimeout(()=>{if(cur==='drive'&&!drvListening)drvListenStart()},300));
+}
+$('#drv-mic').onclick=()=>{clearTimeout(__drvVoiceT);if(drvListening)drvListenStop();else drvListenStart()};
 
 
 
@@ -3564,7 +3584,7 @@ function renderTrips(){
     nowEl.innerHTML='';
   }
   const list=store.get(TRIPS_KEY,[]);
-  const cnt=$('#cv-tripcount');if(cnt)cnt.textContent=list.length?'· '+list.length:'';
+  const cnt=$('#nh-tripn');if(cnt)cnt.textContent=list.length?String(list.length):'';
   listEl.innerHTML=list.length?list.slice(0,12).map(t=>{
     const d=new Date(t.start);
     const date=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
@@ -3581,7 +3601,7 @@ setInterval(()=>{if(TRIP){
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-trip-end]');if(b){tripEnd();return}
   const r=e.target.closest('[data-dest]');
-  if(r){const d=decodeURIComponent(r.dataset.dest||'');if(d){show('drive');setTimeout(()=>{$('#drv-dest').value=d;drvGo()},260)}}
+  if(r){const d=decodeURIComponent(r.dataset.dest||'');if(d){show('drive',{noVoice:true});setTimeout(()=>{$('#drv-dest').value=d;drvGo()},260)}}
 });
 window.addEventListener('pagehide',()=>{try{n3SaveState(true)}catch(e){}});
 document.addEventListener('visibilitychange',()=>{
@@ -3785,14 +3805,15 @@ function renderPlaces(){
   if(!html)html='<div class="favempty">Nenhum favorito</div>';
   el.innerHTML=html;
   el.classList.toggle('on',FAV_OPEN);
-  $('#drv-save').classList.toggle('on',FAV_OPEN);
+  const nf=(store.get('mm_home',null)?1:0)+(store.get('mm_work',null)?1:0)+list.length;
+  const cnt=$('#nh-favn');if(cnt)cnt.textContent=nf?String(nf):'';
 }
 $('#drv-save').onclick=()=>{const v=($('#drv-dest').value||'').trim();if(!v)return toast('Digite um endereço para salvar');saveCurrentPlace();toast('Endereço salvo');};
 $('#drv-chips').onclick=e=>{
   const qk=e.target.closest('[data-quick]');
   if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
     FAV_OPEN=false;renderPlaces();
-    if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};hideSug();drvBottom();draftSave();
+    if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};hideSug();drvBottom();draftSave();nhClosePanels();
       try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}}
     else{aAskPlace(kind)}
     return}
@@ -3816,7 +3837,7 @@ $('#drv-chips').onclick=e=>{
   if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();
     $('#drv-dest').value=p.name;hideSug();
     DRV_POS=(p.lat!=null)?{lat:p.lat,lon:p.lon,name:p.name}:null;
-    drvBottom();draftSave();
+    drvBottom();draftSave();nhClosePanels();
     try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
   }}
 };
@@ -5460,16 +5481,23 @@ function draftLoad(){
 function drvBottom(){
   const q=($('#drv-dest').value||'').trim();
   const has=!!(q||STOPS.length);
-  const mic=$('#drv-mic');if(mic)mic.classList.toggle('hide',!!q||STOPS.length>0);
+  const box=$('#nh-routebox');if(box)box.classList.toggle('show',has);
   const btn=$('#drv-navbtn');if(btn)btn.classList.toggle('show',has);
   const d=$('#nh-dest');
-  if(d){
-    const label=q||(STOPS.length?STOPS[STOPS.length-1].name:'Digite o destino acima');
-    d.textContent=label+(STOPS.length&&!q?' — destino':(STOPS.length?' — com '+STOPS.length+' parada'+(STOPS.length>1?'s':''):''));
-    d.style.color=has?'#EAF6FF':'#5E7F94';
-  }
+  if(d){d.textContent=(!q&&STOPS.length)?STOPS[STOPS.length-1].name:'';d.style.display=(!q&&STOPS.length)?'':'none'}
   if(!q)hideSug();
 }
+let __nhPanel=null;
+function nhSetPanel(name){
+  __nhPanel=(name&&__nhPanel!==name)?name:null;
+  document.querySelectorAll('#av-drive .nh-act').forEach(b=>b.classList.toggle('on',b.dataset.panel===__nhPanel));
+  document.querySelectorAll('#av-drive .nh-panel').forEach(p=>p.classList.toggle('on',p.id==='nh-panel-'+__nhPanel));
+  if(__nhPanel==='fav')renderPlaces();
+  else if(__nhPanel==='routes')renderSavedRoutes();
+  else if(__nhPanel==='trips')renderTrips();
+}
+function nhClosePanels(){if(__nhPanel)nhSetPanel(null)}
+document.querySelectorAll('#av-drive .nh-act').forEach(b=>b.onclick=()=>nhSetPanel(b.dataset.panel));
 const ROUTES_KEY='mm_saved_routes';
 function savedRoutes(){try{const l=store.get(ROUTES_KEY,[]);return Array.isArray(l)?l:[]}catch(e){return[]}}
 function routeSignature(dest,stops){
@@ -5515,20 +5543,19 @@ function loadSavedRoute(i){
 function renderSavedRoutes(){
   const el=$('#nh-routes');if(!el)return;
   const list=savedRoutes();
-  const card=$('#nh-routes-card');if(card)card.style.display=list.length?'flex':'none';
-  const cnt=$('#nh-routecount');if(cnt)cnt.textContent=list.length?'· '+list.length:'';
-  el.innerHTML=list.map((r,i)=>{
+  const cnt=$('#nh-routen');if(cnt)cnt.textContent=list.length?String(list.length):'';
+  el.innerHTML=list.length?list.map((r,i)=>{
     const n=(r.stops||[]).length;
     return '<div class="routechip"><button class="routego" data-route="'+i+'">'+
       '<span class="ri"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 6-8"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="7" r="1.6"/></svg></span>'+
       '<span class="rn"><b>'+esc(r.dest||r.name||'Rota')+'</b><small>'+(n?(n+' parada'+(n>1?'s':'')):'direto')+'</small></span></button>'+
       '<button class="routedel" data-routedel="'+i+'" aria-label="Excluir rota">×</button></div>';
-  }).join('');
+  }).join(''):'<div class="nh-empty">Nenhuma rota salva</div>';
 }
 $('#nh-saveroute')&&($('#nh-saveroute').onclick=()=>saveCurrentRoute());
 $('#nh-routes')&&($('#nh-routes').onclick=e=>{
   const go=e.target.closest('[data-route]');
-  if(go){loadSavedRoute(+go.dataset.route);return}
+  if(go){loadSavedRoute(+go.dataset.route);nhClosePanels();return}
   const del=e.target.closest('[data-routedel]');
   if(del){
     const idx=+del.dataset.routedel;
@@ -5599,6 +5626,7 @@ $('#drv-sug').onclick=e=>{
   draftSave();
 };
 $('#drv-dest').addEventListener('input',e=>{
+  clearTimeout(__drvVoiceT);
   const q=e.target.value.trim();drvBottom();DRV_POS=null;
   if(FAV_OPEN){FAV_OPEN=false;renderPlaces()}
   clearTimeout(__sugT);
@@ -6699,6 +6727,7 @@ const VOICE_CLIPS={
  'Não entendi. Tente de novo.':'voice/not_understood.mp3',
  'Não entendi. Você pode dizer: navegar para casa, previsão do tempo, ou abrir o diagnóstico.':'voice/not_understood_full.mp3',
  'Para onde você quer ir?':'voice/where_to.mp3',
+ 'Para onde vamos?':'voice/where_going.mp3',
  'Recalculando a rota.':'voice/recalculating.mp3',
  'Rota recalculada':'voice/recalculating.mp3',
  'Rota recalculada.':'voice/recalculating.mp3',
@@ -6749,7 +6778,7 @@ function aAct(go){
   if(opt)opt.classList.add('hit');
   const reply={drive:'Abrindo a navegação',listen:'Abrindo a música',health:'Abrindo o diagnóstico',car:'Abrindo o computador de bordo'}[go]||'Abrindo';
   $('#askq').textContent=reply;
-  show(go);
+  show(go,{noVoice:go==='drive'});
   aSpeak(reply);
   setTimeout(()=>{if(opt)opt.classList.remove('hit')},1400);
 }
@@ -6874,7 +6903,7 @@ async function aSavePlace(kind,addr){
 async function aNavTo(name,pos){
   name=(name||'').trim();
   if(!name){aSay('Para onde você quer ir?');aStart();return}
-  try{show('drive')}catch(e){}
+  try{show('drive',{noVoice:true})}catch(e){}
   const f=document.getElementById('drv-dest');
   if(f){f.value=name;try{f.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}}
   aSay('Abrindo rota para '+name+' no Google Maps.');
