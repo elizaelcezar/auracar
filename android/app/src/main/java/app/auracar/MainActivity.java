@@ -13,6 +13,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
@@ -21,6 +22,8 @@ import android.speech.tts.Voice;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.Surface;
 import android.provider.Settings;
 import android.graphics.Color;
@@ -573,6 +576,35 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void seek(long ms) { MediaController c = chooseController(); bindController(c); if (c != null) c.getTransportControls().seekTo(ms); }
+
+        /** controle básico sem acesso a notificações (Android 13+/15) */
+        @JavascriptInterface
+        public void mediaKey(String act) {
+            runOnUiThread(() -> {
+                try {
+                    AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    int code;
+                    if ("next".equals(act)) code = KeyEvent.KEYCODE_MEDIA_NEXT;
+                    else if ("prev".equals(act)) code = KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+                    else if ("stop".equals(act)) code = KeyEvent.KEYCODE_MEDIA_STOP;
+                    else code = KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+                    long t = SystemClock.uptimeMillis();
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+                    am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
+                } catch (Exception ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public void appSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
+        }
 
         @JavascriptInterface
         public void requestAccess() {

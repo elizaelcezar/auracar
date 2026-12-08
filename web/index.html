@@ -2053,6 +2053,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #car-photo{max-height:100%;max-width:100%;object-fit:contain;display:none;
   filter:drop-shadow(0 26px 34px rgba(0,0,0,.55));border-radius:14px}
 
+
+.lsn-perm{display:none;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:12px;line-height:1.5;
+  color:#B9D7E8;background:rgba(255,190,110,.08);border:1px solid rgba(255,190,110,.28)}
+.lsn-perm b{color:#FFE3B8;font-weight:500}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2422,9 +2427,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
         <button class="chipbtn pri" id="ls-ytm"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Abrir YouTube Music</button>
         <button class="chipbtn" id="ls-files"><svg viewBox="0 0 24 24"><path d="M4 7h5l2 2h9v10H4z"/></svg>Meus arquivos</button>
         <button class="chipbtn" id="ls-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Bluetooth</button>
-        <button class="chipbtn" id="ls-access" style="display:none">Controle do YouTube Music</button>
+        <button class="chipbtn" id="ls-access" style="display:none">Ativar acesso a notificações</button>
+        <button class="chipbtn" id="ls-permset" style="display:none">Permitir configurações restritas</button>
         <button class="chipbtn" id="ls-switch" style="display:none">Trocar player</button>
       </div>
+      <div class="lsn-perm" id="ls-perm" style="display:none">Android 13+/15: em <b>Configurações do app → ⋮ → Permitir configurações restritas</b>, libere e depois ative o <b>acesso a notificações</b>. Sem isso, o controle fica no modo básico (play/pausa, próxima e anterior).</div>
       <div class="lsn-queue" id="ls-queue"></div>
     </div>
   </div>
@@ -5618,9 +5625,15 @@ const NATM=window.AuraCarMedia||null;
 let SYS=null;
 window.__mediaUpdate=j=>{try{SYS=typeof j==='string'?JSON.parse(j):j;mediaRender()}catch(e){}};
 function sysMedia(){return !!(SYS&&SYS.active&&SYS.title)}
+function mediaHasAccess(){try{return !!(NATM&&NATM.hasAccess&&NATM.hasAccess())}catch(e){return false}}
 function mediaRender(){
+  const hasAcc=mediaHasAccess();
   const acc=$('#ls-access');
-  if(acc){let has=true;try{has=NATM?!!NATM.hasAccess():true}catch(e){}acc.style.display=(NATM&&!has)?'flex':'none'}
+  if(acc)acc.style.display=(NATM&&!hasAcc)?'flex':'none';
+  const ps=$('#ls-permset');
+  if(ps)ps.style.display=(NATM&&!hasAcc)?'flex':'none';
+  const pm=$('#ls-perm');
+  if(pm)pm.style.display=(NATM&&!hasAcc)?'block':'none';
   const sw=$('#ls-switch');if(sw)sw.style.display=NATM?'flex':'none';
   if(sysMedia()){
     const t=$('#ls-title'),a=$('#ls-artist'),lp=$('#ls-play'),art=$('#ls-initials');
@@ -5632,11 +5645,16 @@ function mediaRender(){
   renderDock();
 }
 function mediaRefresh(){if(!NATM)return;try{SYS=JSON.parse(NATM.list()||'{}');mediaRender()}catch(e){}}
-function mediaToggle(){if(sysMedia()&&NATM){NATM.playPause();setTimeout(mediaRefresh,250);return}togglePlay()}
+function mediaToggle(){
+  if(NATM&&sysMedia()){try{NATM.playPause()}catch(e){};setTimeout(mediaRefresh,250);return}
+  if(NATM&&!mediaHasAccess()&&NATM.mediaKey){try{NATM.mediaKey('play')}catch(e){};toast('Play/pausa enviado ao player');return}
+  togglePlay();
+}
 $('#ls-play').onclick=()=>mediaToggle();
-$('#ls-prev').onclick=()=>{if(sysMedia()&&NATM){NATM.prev();setTimeout(mediaRefresh,250)}else prevTrack()};
-$('#ls-next').onclick=()=>{if(sysMedia()&&NATM){NATM.next();setTimeout(mediaRefresh,250)}else nextTrack(false)};
+$('#ls-prev').onclick=()=>{if(NATM&&(sysMedia()||!mediaHasAccess())){try{NATM.prev()}catch(e){};setTimeout(mediaRefresh,250)}else prevTrack()};
+$('#ls-next').onclick=()=>{if(NATM&&(sysMedia()||!mediaHasAccess())){try{NATM.next()}catch(e){};setTimeout(mediaRefresh,250)}else nextTrack(false)};
 $('#ls-access')&&($('#ls-access').onclick=()=>{try{NATM&&NATM.requestAccess()}catch(e){}});
+$('#ls-permset')&&($('#ls-permset').onclick=()=>{try{NATM&&NATM.appSettings()}catch(e){}});
 $('#ls-ytm').addEventListener('click',()=>{setTimeout(mediaRefresh,2500);setTimeout(mediaRefresh,6000)});
 if(NATM){mediaRefresh();setInterval(()=>{if(NATM)mediaRefresh()},5000)}
 
