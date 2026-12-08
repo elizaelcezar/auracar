@@ -2425,8 +2425,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
       </div>
       <div class="lsn-actions">
         <button class="chipbtn pri" id="ls-ytm"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Abrir YouTube Music</button>
-        <button class="chipbtn" id="ls-files"><svg viewBox="0 0 24 24"><path d="M4 7h5l2 2h9v10H4z"/></svg>Meus arquivos</button>
-        <button class="chipbtn" id="ls-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Bluetooth</button>
         <button class="chipbtn" id="ls-access" style="display:none">Ativar acesso a notificações</button>
         <button class="chipbtn" id="ls-permset" style="display:none">Permitir configurações restritas</button>
         <button class="chipbtn" id="ls-switch" style="display:none">Trocar player</button>
@@ -2794,7 +2792,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;
-    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm()}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3326,8 +3324,6 @@ $('#hl-scan').onclick=async()=>{
   }catch(e){$('#hl-dtc-a').textContent='Não foi possível ler';$('#hl-dtc-b').textContent=e.message}
 };
 $('#ls-ytm').onclick=()=>extOpen('https://music.youtube.com','_blank','noopener');
-$('#ls-files').onclick=()=>$('#files').click();
-$('#ls-ble').onclick=()=>toast('Conecte o áudio do celular no Bluetooth do carro');
 $('#ls-play').onclick=()=>togglePlay();
 $('#ls-prev').onclick=()=>prevTrack();
 $('#ls-next').onclick=()=>nextTrack(false);
@@ -5625,6 +5621,14 @@ const NATM=window.AuraCarMedia||null;
 let SYS=null;
 window.__mediaUpdate=j=>{try{SYS=typeof j==='string'?JSON.parse(j):j;mediaRender()}catch(e){}};
 function sysMedia(){return !!(SYS&&SYS.active&&SYS.title)}
+let __askedMediaPerm=false;
+function tryAutoMediaPerm(){
+  try{
+    if(!NATM||mediaHasAccess()||__askedMediaPerm)return;
+    __askedMediaPerm=true;
+    setTimeout(()=>{try{NATM.requestAccess()}catch(e){}},900);
+  }catch(e){}
+}
 function mediaHasAccess(){try{return !!(NATM&&NATM.hasAccess&&NATM.hasAccess())}catch(e){return false}}
 function mediaRender(){
   const hasAcc=mediaHasAccess();
