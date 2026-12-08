@@ -15,6 +15,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
+import android.media.audiofx.Visualizer;
 import android.media.session.MediaController;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
@@ -84,6 +85,12 @@ public class MainActivity extends Activity {
     private String preferPkg = null;
     private MediaController mc;
     private ComponentName listenerComp;
+    private Visualizer vis;
+    private final int[] visWave = new int[1024];
+    private final byte[] visFft = new byte[1024];
+    private volatile int visWaveLen = 0;
+    private volatile int visFftLen = 0;
+    private volatile long visAt = 0;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock wakeLock;
     private SensorManager sensorMgr;
@@ -580,6 +587,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void seek(long ms) { MediaController c = chooseController(); bindController(c); if (c != null) c.getTransportControls().seekTo(ms); }
 
+        @JavascriptInterface
+        public void visStart() { runOnUiThread(() -> MainActivity.this.startSpectrum()); }
+
+        @JavascriptInterface
+        public void visStop() { runOnUiThread(() -> MainActivity.this.stopSpectrum()); }
+
+        @JavascriptInterface
+        public String spectrum() { return spectrumJson(); }
+
         /** controle básico sem acesso a notificações (Android 13+/15) */
         @JavascriptInterface
         public void mediaKey(String act) {
@@ -615,6 +631,82 @@ public class MainActivity extends Activity {
                 try { startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); }
                 catch (Exception e) { emitGoogleError("Não foi possível abrir o acesso a notificações"); }
             });
+        }
+    }
+
+    /* captura do som que está tocando (mix de saída) para o efeito da capa */
+    private synchronized void startSpectrum() {
+        if (vis != null) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return;
+        try {
+            final Visualizer v = new Visualizer(0);
+            int[] range = Visualizer.getCaptureSizeRange();
+            int size = Math.min(1024, Math.max(256, range[1]));
+            v.setCaptureSize(size);
+            v.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                @Override public void onWaveFormDataCapture(Visualizer visualizer, byte[] waveform, int samplingRate) {
+                    int n = Math.min(waveform.length, visWave.length);
+                    for (int i = 0; i < n; i++) visWave[i] = waveform[i] & 0xFF;
+                    visWaveLen = n;
+                    visAt = System.currentTimeMillis();
+                }
+                @Override public void onFftDataCapture(Visualizer visualizer, byte[] fft, int samplingRate) {
+                    int n = Math.min(fft.length, visFft.length);
+                    System.arraycopy(fft, 0, visFft, 0, n);
+                    visFftLen = n;
+                    visAt = System.currentTimeMillis();
+                }
+            }, Visualizer.getMaxCaptureRate() / 3, true, true);
+            v.setEnabled(true);
+            vis = v;
+        } catch (Exception e) {
+            vis = null;
+        }
+    }
+
+    private synchronized void stopSpectrum() {
+        try { if (vis != null) { vis.setEnabled(false); vis.release(); } } catch (Exception ignored) {}
+        vis = null;
+        visAt = 0;
+    }
+
+    private String spectrumJson() {
+        try {
+            if (vis == null || System.currentTimeMillis() - visAt > 2500) return "{\"on\":false}";
+            int n = visWaveLen;
+            double sum = 0, peak = 0;
+            for (int i = 0; i < n; i++) {
+                double d = (visWave[i] - 128) / 128.0;
+                sum += d * d;
+                peak = Math.max(peak, Math.abs(d));
+            }
+            double rms = n > 0 ? Math.sqrt(sum / n) : 0;
+            JSONArray arr = new JSONArray();
+            int bands = 28;
+            int bins = Math.max(1, visFftLen / 2);
+            for (int b = 0; b < bands; b++) {
+                double f0 = Math.pow((double) b / bands, 1.5);
+                double f1 = Math.pow((double) (b + 1) / bands, 1.5);
+                int i0 = (int) (f0 * bins * 0.55);
+                int i1 = Math.max(i0 + 1, (int) (f1 * bins * 0.55));
+                double acc = 0; int cnt = 0;
+                for (int i = i0; i < i1 && i < bins; i++) {
+                    double re = visFft[i * 2] / 128.0, im = visFft[i * 2 + 1] / 128.0;
+                    acc += Math.sqrt(re * re + im * im);
+                    cnt++;
+                }
+                double mag = cnt > 0 ? acc / cnt : 0;
+                double v = Math.sqrt(mag);
+                arr.put((int) Math.max(0, Math.min(255, Math.round(v * 255))));
+            }
+            JSONObject o = new JSONObject();
+            o.put("on", true);
+            o.put("rms", Math.round(Math.min(1, rms * 1.6) * 255));
+            o.put("peak", Math.round(Math.min(1, peak) * 255));
+            o.put("b", arr);
+            return o.toString();
+        } catch (Exception e) {
+            return "{\"on\":false}";
         }
     }
 
@@ -658,6 +750,15 @@ public class MainActivity extends Activity {
             long dur = md == null ? 0 : md.getLong(MediaMetadata.METADATA_KEY_DURATION);
             boolean playing = st != null && st.getState() == PlaybackState.STATE_PLAYING;
             long pos = st == null ? 0 : st.getPosition();
+            float spd = st == null ? 0f : st.getPlaybackSpeed();
+            /* o estado guarda a posição do último evento: projeta até agora */
+            if (playing && spd > 0f && st != null) {
+                long upd = st.getLastPositionUpdateTime();
+                long now = SystemClock.elapsedRealtime();
+                if (upd > 0 && now > upd) pos += (long) ((now - upd) * spd);
+            }
+            if (dur > 0 && pos > dur) pos = dur;
+            if (pos < 0) pos = 0;
             JSONObject o = new JSONObject();
             o.put("active", !(title.isEmpty() && artist.isEmpty()));
             o.put("package", str(c.getPackageName()));
@@ -668,6 +769,8 @@ public class MainActivity extends Activity {
             o.put("playing", playing);
             o.put("position", pos);
             o.put("duration", dur);
+            o.put("speed", spd);
+            o.put("updated", st == null ? 0L : st.getLastPositionUpdateTime());
             return o.toString();
         } catch (Exception e) {
             return "{\"active\":false}";
