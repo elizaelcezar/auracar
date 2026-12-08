@@ -2016,22 +2016,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .drv-chips .favgo,.drv-chips .favadd{min-width:0}
 
 
-/* favoritos: abaixo da busca, centralizados, sem tocar na barra */
-#av-drive .drv-chips{
-  position:fixed!important;
-  left:50%!important;
-  top:calc(120px + env(safe-area-inset-top))!important;
-  transform:translateX(-50%)!important;
-  width:min(560px,calc(100% - 28px))!important;
-  margin:0!important;
-  max-height:min(62vh,430px)!important;
-  z-index:9!important;
-}
-@media (max-aspect-ratio:1/1){
-  #av-drive .drv-chips{top:calc(120px + env(safe-area-inset-top))!important;width:calc(100% - 24px)!important}
-}
-
-
 .vh-mic{width:100%;height:42px;margin:-2px 0 12px;border-radius:12px;border:1px solid rgba(63,182,255,.35);
   background:rgba(63,182,255,.10);color:#BFEFFF;font-family:inherit;font-size:13px}
 .vh-mic:active{transform:scale(.99)}
@@ -2053,6 +2037,62 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .cover.playing{box-shadow:0 50px 100px -60px #000,0 0 60px rgba(63,182,255,.30),inset 0 0 60px rgba(63,182,255,.12)}
 .cover.playing::before{animation:coverPulse 2.6s ease-in-out infinite}
 @keyframes coverPulse{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.08)}}
+
+
+/* ---------- NAVEGAR · hub de endereços, rotas e viagens ---------- */
+#av-drive{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:calc(72px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
+#av-drive .nhub{width:min(820px,100%);margin:0 auto;display:flex;flex-direction:column;gap:clamp(12px,1.8vmin,18px)}
+#av-drive .nh-top{display:flex;align-items:center;gap:14px}
+#av-drive .nh-back{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(10,26,40,.72);border:1px solid rgba(96,186,255,.18);color:#BFE2F5}
+#av-drive .nh-back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9}
+#av-drive .nh-title{font-size:clamp(20px,2.5vmin,28px);font-weight:400;letter-spacing:.05em;color:#EAF6FF}
+#av-drive .nh-search{position:relative;display:flex;align-items:center;gap:8px;
+  height:clamp(58px,7.4vmin,68px);padding:0 10px 0 16px;border-radius:18px;
+  background:linear-gradient(170deg,rgba(14,34,52,.96),rgba(6,14,22,.98));
+  border:1px solid rgba(96,186,255,.22);box-shadow:0 26px 60px -34px #000}
+#av-drive .nh-si{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:#7FA6C0;stroke-width:1.7}
+#av-drive #drv-dest{flex:1;min-width:0;height:100%;background:none;border:0;outline:0;color:#EAF6FF;
+  font-family:inherit;font-size:clamp(15px,1.55vmin,18px)}
+#av-drive #drv-dest::placeholder{color:#5E7F94}
+#av-drive .nh-ic{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.14);color:#9CC3D8}
+#av-drive .nh-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#av-drive .nh-ic.pri{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.4);color:#BFEAFF}
+#av-drive .nh-ic.on{background:rgba(63,182,255,.28);color:#EAF9FF}
+#av-drive #drv-mic.hide{display:none}
+#av-drive .drv-sug{top:calc(100% + 10px);left:0;right:0}
+#av-drive .nh-card{display:flex;flex-direction:column;gap:10px;padding:clamp(14px,1.9vmin,20px);border-radius:20px;
+  background:linear-gradient(170deg,rgba(12,28,44,.72),rgba(5,12,20,.86));border:1px solid rgba(96,186,255,.14)}
+#av-drive .nh-h{font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;color:#5E7F94}
+#av-drive .nh-dest{font-size:clamp(15px,1.65vmin,19px);color:#EAF6FF;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#av-drive .drv-stops{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+#av-drive .drv-stops:empty{display:none}
+#av-drive .stopchip{max-width:100%}
+#av-drive .nh-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
+#av-drive .nh-add{height:46px;padding:0 18px;border-radius:13px;font-family:inherit;font-size:13px;
+  color:#BEE7FA;background:rgba(63,182,255,.10);border:1px solid rgba(96,186,255,.26)}
+#av-drive .nh-add b{font-weight:400;font-size:17px;margin-right:5px;color:#9BE7FF}
+#av-drive .nh-go{display:none;flex:1;min-width:220px;height:52px;padding:0 20px;border-radius:14px;align-items:center;justify-content:center;gap:9px;
+  font-family:inherit;font-size:14.5px;color:#04121E;background:linear-gradient(180deg,#8FE6FF,#48B8F0);border:0;
+  box-shadow:0 18px 40px -20px rgba(63,182,255,.75)}
+#av-drive .nh-go.show{display:flex}
+#av-drive .nh-go svg{width:17px;height:17px;fill:currentColor}
+#av-drive .nh-tip{font-size:11.5px;color:#5E7F94;line-height:1.45}
+#av-drive .drv-chips{display:flex!important;position:static!important;left:auto!important;top:auto!important;
+  transform:none!important;width:auto!important;z-index:auto!important;margin:0!important;padding:0!important;
+  max-height:min(46vh,340px)!important;overflow-y:auto!important;border:0!important;border-radius:0!important;
+  background:none!important;box-shadow:none!important;backdrop-filter:none!important}
+#av-drive .nh-trips{display:flex;flex-direction:column;gap:6px;max-height:min(38vh,300px);overflow-y:auto}
+#av-drive .nh-trips:empty{display:none}
+#av-drive #trip-now{display:flex;flex-direction:column;gap:6px}
+#av-drive #trip-now:empty{display:none}
+@media (max-width:560px){
+  #av-drive{padding-left:12px;padding-right:12px}
+  #av-drive .nh-go{min-width:0;width:100%}
+}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -2374,34 +2414,43 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
 <!-- AV · NAVEGAR -->
 <div class="airview" id="av-drive">
-  <div id="drv-map" class="drv-map"></div>
-  <div class="drv-fade"></div>
-  <div class="drv-pin" id="drv-pin"><span></span></div>
-  <div class="drv-loc" id="drv-loc"><span></span></div>
-  <div class="drv-credit">© OpenStreetMap</div>
-  <div class="drv-gps"><span class="gd"></span>GPS <span id="drv-gpsn">—</span></div>
-  <div class="drv-top">
-    <button class="aback drv-back" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
-    <div class="drv-search">
-      <input id="drv-dest" placeholder="Para onde?" autocomplete="off">
-      <button class="drv-star" id="drv-save" aria-label="Salvar local">
-        <svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg>
-      </button>
-      <button class="drv-go" id="drv-go" aria-label="Pesquisar">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </button>
+  <div class="nhub">
+    <div class="nh-top">
+      <button class="nh-back" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
+      <div class="nh-title">Navegar</div>
     </div>
-    <div class="drv-sug" id="drv-sug"></div>
-    <div class="drv-stops" id="drv-stops"></div>
+
+    <div class="nh-search">
+      <svg class="nh-si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16.2 16.2l4.3 4.3"/></svg>
+      <input id="drv-dest" placeholder="Para onde? Ex.: Rua XV de Novembro, 100" autocomplete="off">
+      <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
+      <button class="nh-ic" id="drv-save" aria-label="Salvar endereço"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg></button>
+      <button class="nh-ic pri" id="drv-go" aria-label="Pesquisar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="drv-sug" id="drv-sug"></div>
+    </div>
+
+    <div class="nh-card">
+      <div class="nh-h">Rota</div>
+      <div class="nh-dest" id="nh-dest">Digite o destino acima</div>
+      <div class="drv-stops" id="drv-stops"></div>
+      <div class="nh-actions">
+        <button class="nh-add" id="nh-addstop"><b>+</b> Parada</button>
+        <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Abrir no Google Maps</span></button>
+      </div>
+      <div class="nh-tip">Abre o Google Maps com o destino e as paradas exatas.</div>
+    </div>
+
+    <div class="nh-card">
+      <div class="nh-h">Endereços salvos</div>
+      <div class="drv-chips" id="drv-chips"></div>
+    </div>
+
+    <div class="nh-card">
+      <div class="nh-h">Viagens <span id="cv-tripcount"></span></div>
+      <div id="trip-now"></div>
+      <div id="trip-list" class="nh-trips"></div>
+    </div>
   </div>
-  <div class="drv-chips" id="drv-chips"></div>
-  <button class="drv-mic-big" id="drv-mic" aria-label="Falar destino">
-    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
-  </button>
-  <button class="drv-nav-big" id="drv-navbtn" aria-label="Navegar">
-    <svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg>
-    <span>Navegar</span>
-  </button>
 </div>
 
 <!-- AV · OUVIR -->
@@ -2493,11 +2542,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
           <div class="cv-cell"><div class="k">Bateria</div><div class="v"><span id="cv-volt">—</span><small>V</small></div></div>
           <div class="cv-cell"><div class="k">Combustível</div><div class="v"><span id="cv-fuel">—</span><small>%</small></div></div>
           <div class="cv-cell"><div class="k">Autonomia</div><div class="v"><span id="cv-range">—</span><small>km</small></div></div>
-        </div>
-        <div class="cv-trips">
-          <div class="cv-ak">Viagens <span id="cv-tripcount"></span></div>
-          <div id="trip-now"></div>
-          <div id="trip-list"></div>
         </div>
       </div>
     </div>
@@ -2779,7 +2823,7 @@ function show(n,opts){
   $$('.airview').forEach(el=>el.classList.toggle('on',el.id==='av-'+n));
   if(n==='home'){cur='home';renderDock();try{syncHeader()}catch(e){};setTimeout(()=>{try{const k=Object.keys(__alertPending)[0];if(k){const w=__alertPending[k];delete __alertPending[k];openAlertModal(k,w)}}catch(e){}},200);return}
   if(air){cur=n;if(n!=='listen'){try{sysVisStop()}catch(e){}}
-    if(n==='drive'){drvInit();if(NAV){$('#drv-dest').value=NAV.dest}drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    if(n==='drive'){try{draftLoad()}catch(e){};const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value)_f.value=NAV.dest;renderTrips();renderPlaces();drvBottom()}if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();ensureThree(()=>setTimeout(initCar3D,60));try{loadCarBank().then(applyCarPhoto)}catch(e){}}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3341,24 +3385,7 @@ function drvRender(lat,lon,z,marker){
   const loc=$('#drv-loc');if(loc)loc.classList.toggle('on',!marker&&drvState.fix);
 }
 let __drvWatch=null,__drvLastFix=0;
-function drvInit(){
-  drvRender(drvState.lat,drvState.lon,drvState.z,false);
-  if(!navigator.geolocation){$('#drv-gpsn').textContent='off';return}
-  const ok=p=>{
-    drvState.fix=true;
-    $('#drv-gpsn').textContent='ok';
-    $('#drv-loc').classList.add('on');
-    if(!drvDest&&Date.now()-__drvLastFix>1500){
-      __drvLastFix=Date.now();
-      drvRender(p.coords.latitude,p.coords.longitude,16,false);
-    }
-  };
-  const no=()=>{drvState.fix=false;$('#drv-gpsn').textContent='off';$('#drv-loc').classList.remove('on')};
-  navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:9000,maximumAge:2000});
-  if(!__drvWatch){
-    try{__drvWatch=navigator.geolocation.watchPosition(ok,no,{enableHighAccuracy:true,maximumAge:3000})}catch(e){}
-  }
-}
+function drvInit(){/* mapa integrado desativado: a rota abre no Google Maps */}
 async function drvGeocode(q){
   try{
     const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
@@ -3375,18 +3402,47 @@ async function drvSearch(v){
   else{drvDest=v;drvRender(drvState.lat,drvState.lon,15,true)}
   $('#drv-dest').value=v;
 }
+function gmapsArg(p){
+  if(p==null)return '';
+  if(typeof p==='object'){
+    if(p.lat!=null&&p.lon!=null&&isFinite(p.lat)&&isFinite(p.lon))return (+p.lat)+','+(+p.lon);
+    return String(p.name||'').trim();
+  }
+  return String(p).trim();
+}
+function openRouteTo(destName,pos,via){
+  destName=(destName||'').trim();
+  if(!destName)return false;
+  const stops=(via||[]).filter(Boolean).slice(0,9);
+  const destArg=gmapsArg({name:destName,lat:(pos&&isFinite(pos.lat))?pos.lat:null,lon:(pos&&isFinite(pos.lon))?pos.lon:null})||destName;
+  const wp=stops.map(gmapsArg).filter(Boolean);
+  let url='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(destArg);
+  if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
+  try{
+    NAV={dest:destName,stops:stops.map(x=>(x&&x.name)||String(x)),
+      pos:(pos&&isFinite(pos.lat))?{lat:+pos.lat,lon:+pos.lon}:null,
+      at:Date.now(),external:true,externalAt:Date.now()};
+    store.set('mm_nav',NAV);
+  }catch(e){}
+  try{tripStart(destName)}catch(e){}
+  try{renderDock()}catch(e){}
+  try{extOpen(url)}catch(e){try{location.href=url}catch(_){} }
+  return true;
+}
 async function drvGo(){
   const typed=($('#drv-dest').value||'').trim();
   const dest=typed||(STOPS.length?STOPS[STOPS.length-1].name:'');
   if(!dest){$('#drv-dest').focus();return}
   const via=typed?STOPS.slice():STOPS.slice(0,-1);
-  drvSearch(dest);
-  NAV={dest:dest,stops:via.map(x=>x.name),pos:DRV_POS?{lat:DRV_POS.lat,lon:DRV_POS.lon}:null,at:Date.now()};
-  store.set('mm_nav',NAV);
-  tripStart(dest);
-  renderDock();
-  n3Start(dest,via,DRV_POS);
-  toast('Navegação iniciada');
+  let pos=null;
+  if(typed&&DRV_POS&&DRV_POS.name===dest)pos=DRV_POS;
+  if(!pos&&!typed&&STOPS.length){const last=STOPS[STOPS.length-1];if(last&&last.lat!=null)pos=last}
+  if(!pos){
+    try{const g=await n3Geocode(dest);if(g&&isFinite(g.lat))pos={lat:g.lat,lon:g.lon,name:dest}}catch(e){}
+  }
+  draftSave();
+  openRouteTo(dest,pos,via);
+  toast('Abrindo no Google Maps…');
 }
 $('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();drvGo()}});
 $('#drv-go').onclick=()=>drvGo();
@@ -3488,11 +3544,11 @@ function renderTrips(){
     const mins=(TRIP.moving||0)/60;
     nowEl.innerHTML='<div class="trow live"><span class="pulse"></span><span>Em andamento · <b id="tn-km">'+fmtKm(TRIP.km)+'</b> · <span id="tn-tm">'+fmtDur(mins)+'</span></span><button data-trip-end>Encerrar</button></div>';
   }else{
-    nowEl.innerHTML='<div class="trow"><span class="empty">Sem viagem</span></div>';
+    nowEl.innerHTML='';
   }
   const list=store.get(TRIPS_KEY,[]);
-  $('#cv-tripcount').textContent=list.length?'· '+list.length:'';
-  listEl.innerHTML=list.length?list.slice(0,4).map(t=>{
+  const cnt=$('#cv-tripcount');if(cnt)cnt.textContent=list.length?'· '+list.length:'';
+  listEl.innerHTML=list.length?list.slice(0,12).map(t=>{
     const d=new Date(t.start);
     const date=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
     const dest=t.dest?('<span class="tdest">'+esc(t.dest)+'</span>'):('<span>'+date+'</span>');
@@ -3714,12 +3770,13 @@ function renderPlaces(){
   el.classList.toggle('on',FAV_OPEN);
   $('#drv-save').classList.toggle('on',FAV_OPEN);
 }
-$('#drv-save').onclick=()=>{FAV_OPEN=!FAV_OPEN;hideSug();renderPlaces()};
+$('#drv-save').onclick=()=>{const v=($('#drv-dest').value||'').trim();if(!v)return toast('Digite um endereço para salvar');saveCurrentPlace();toast('Endereço salvo');};
 $('#drv-chips').onclick=e=>{
   const qk=e.target.closest('[data-quick]');
   if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
     FAV_OPEN=false;renderPlaces();
-    if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};drvBottom();aNavTo(p.name,{lat:p.lat,lon:p.lon})}
+    if(p){$('#drv-dest').value=p.name;DRV_POS={lat:p.lat,lon:p.lon,name:p.name};hideSug();drvBottom();draftSave();
+      try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}}
     else{aAskPlace(kind)}
     return}
   const set=e.target.closest('[data-set]');
@@ -3739,9 +3796,11 @@ $('#drv-chips').onclick=e=>{
     e.stopPropagation();return
   }
   const go=e.target.closest('[data-place]');
-  if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();DRV_POS=null;
-    $('#drv-dest').value=p.name;hideSug();drvBottom();
-    const g=placeList()[+go.dataset.place];if(g&&g.lat!=null){DRV_POS={lat:g.lat,lon:g.lon,name:g.name};drvRender(g.lat,g.lon,16,true)}
+  if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();
+    $('#drv-dest').value=p.name;hideSug();
+    DRV_POS=(p.lat!=null)?{lat:p.lat,lon:p.lon,name:p.name}:null;
+    drvBottom();draftSave();
+    try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
   }}
 };
 
@@ -5365,11 +5424,33 @@ n3ThemeBtn();
 
 /* ---------- autocomplete, paradas e botão navegar ---------- */
 let SUG=[],STOPS=[],__sugT=null,__sugCtl=null,DRV_POS=null;
+const DRAFT_KEY='mm_route_draft';
+function draftSave(){
+  try{store.set(DRAFT_KEY,{dest:($('#drv-dest').value||'').trim(),
+    destPos:(DRV_POS&&DRV_POS.lat!=null)?{lat:DRV_POS.lat,lon:DRV_POS.lon,name:DRV_POS.name}:null,
+    stops:STOPS,at:Date.now()})}catch(e){}
+}
+function draftLoad(){
+  try{
+    const d=store.get(DRAFT_KEY,null);if(!d)return;
+    if(Date.now()-(d.at||0)>7*864e5)return;
+    if(!STOPS.length&&Array.isArray(d.stops))STOPS=d.stops.filter(x=>x&&x.name);
+    const f=$('#drv-dest');if(f&&!f.value&&d.dest)f.value=d.dest;
+    if(!DRV_POS&&d.destPos&&d.destPos.lat!=null)DRV_POS=d.destPos;
+    renderStops();
+  }catch(e){}
+}
 function drvBottom(){
   const q=($('#drv-dest').value||'').trim();
-  const has=q.length>0||STOPS.length>0;
-  $('#drv-mic').classList.toggle('hide',has);
-  $('#drv-navbtn').classList.toggle('show',has);
+  const has=!!(q||STOPS.length);
+  const mic=$('#drv-mic');if(mic)mic.classList.toggle('hide',!!q||STOPS.length>0);
+  const btn=$('#drv-navbtn');if(btn)btn.classList.toggle('show',has);
+  const d=$('#nh-dest');
+  if(d){
+    const label=q||(STOPS.length?STOPS[STOPS.length-1].name:'Digite o destino acima');
+    d.textContent=label+(STOPS.length&&!q?' — destino':(STOPS.length?' — com '+STOPS.length+' parada'+(STOPS.length>1?'s':''):''));
+    d.style.color=has?'#EAF6FF':'#5E7F94';
+  }
   if(!q)hideSug();
 }
 function hideSug(){const el=$('#drv-sug');if(el){el.classList.remove('on');el.innerHTML=''}SUG=[]}
@@ -5400,7 +5481,11 @@ async function fetchSug(q){
 }
 function addStop(){
   const q=($('#drv-dest').value||'').trim();if(!q)return;
-  STOPS.push({name:q});$('#drv-dest').value='';hideSug();renderStops();drvBottom();
+  const st={name:q,lat:null,lon:null};
+  if(DRV_POS&&DRV_POS.name===q&&DRV_POS.lat!=null){st.lat=DRV_POS.lat;st.lon=DRV_POS.lon}
+  STOPS.push(st);
+  $('#drv-dest').value='';DRV_POS=null;hideSug();renderStops();drvBottom();draftSave();
+  if(st.lat==null)n3Geocode(q).then(g=>{if(g&&isFinite(g.lat)){st.lat=g.lat;st.lon=g.lon;draftSave()}}).catch(()=>{});
 }
 function renderStops(){
   const el=$('#drv-stops');if(!el)return;
@@ -5415,8 +5500,8 @@ function mergeHouseNumber(name,typed){
   const num=typedHouseNumber(typed);
   if(!num)return name;
   const n=String(name||'');
-  const re=new RegExp('(^|\D)'+num+'(\D|$)');
-  if(re.test(n))return n;
+  const parts=n.split(/[^0-9]+/);
+  if(parts.includes(String(num)))return n;
   return n.replace(/\s+$/,'')+' '+num;
 }
 $('#drv-sug').onclick=e=>{
@@ -5427,6 +5512,7 @@ $('#drv-sug').onclick=e=>{
   const nm=mergeHouseNumber(r.name,typed);
   $('#drv-dest').value=nm;hideSug();drvBottom();
   if(isFinite(r.lat)&&isFinite(r.lon)){DRV_POS={lat:r.lat,lon:r.lon,name:nm};drvRender(r.lat,r.lon,16,true)}
+  draftSave();
 };
 $('#drv-dest').addEventListener('input',e=>{
   const q=e.target.value.trim();drvBottom();DRV_POS=null;
@@ -5436,8 +5522,10 @@ $('#drv-dest').addEventListener('input',e=>{
   __sugT=setTimeout(()=>fetchSug(q),400);
 });
 $('#drv-dest').addEventListener('focus',()=>{if(($('#drv-dest').value||'').trim().length>=3)renderSug(SUG,$('#drv-dest').value.trim())});
-document.addEventListener('click',e=>{if(!e.target.closest('.drv-top'))hideSug()});
+$('#drv-dest').addEventListener('blur',()=>{setTimeout(draftSave,200)});
+document.addEventListener('click',e=>{if(!e.target.closest('.nh-search'))hideSug()});
 $('#drv-navbtn').onclick=()=>drvGo();
+const _addStopBtn=$('#nh-addstop');if(_addStopBtn)_addStopBtn.onclick=()=>{const q=($('#drv-dest').value||'').trim();if(!q){$('#drv-dest').focus();return}addStop();};
 
 
 /* ---------- rota e mídia em segundo plano ---------- */
@@ -5467,12 +5555,9 @@ function renderDock(){
 }
 $('#docknav').onclick=e=>{if(e.target.closest('#docknav-x'))return;n3Resume()};
 function n3Resume(){
-  if(!NAV){show('drive');return}
-  if(N3.route){show('drive');n3Show(true);renderDock();return}
-  /* rota salva: retoma sem consultar servidor */
-  try{if(n3Restore())return}catch(e){}
-  show('drive');
-  n3Start(NAV.dest||'',NAV.stops||[],NAV.pos||null);
+  /* navegação agora é externa: o dock leva ao hub de endereços e rotas */
+  try{show('drive')}catch(e){}
+  renderDock();
 }
 $('#docknav-x').onclick=e=>{e.stopPropagation();askConfirm('Encerrar viagem?','Encerrar',()=>n3End())};
 $('#dockmedia').onclick=e=>{if(e.target.closest('#dockmedia-p'))return;show('listen');renderDock()};
@@ -5629,7 +5714,8 @@ function mediaRender(){
   if(sysMedia()){
     const t=$('#ls-title'),a=$('#ls-artist'),lp=$('#ls-play'),art=$('#ls-initials');
     if(t)t.textContent=SYS.title;
-    if(a)a.textContent=[SYS.artist||SYS.album,SYS.app].filter(Boolean).join(' · ')||'Player do dispositivo';
+    const appTxt=(SYS.app&&SYS.app.indexOf('.')<0)?SYS.app:'';
+    if(a)a.textContent=[SYS.artist||SYS.album,appTxt].filter(Boolean).join(' · ')||'Player do dispositivo';
     if(art)art.textContent=(SYS.title||'♪').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'♪';
     if(lp)lp.innerHTML='<svg viewBox="0 0 24 24">'+(SYS.playing?P.pause:P.play)+'</svg>';
     __sysSync={pos:Math.max(0,(SYS.position||0)/1000),dur:Math.max(0,(SYS.duration||0)/1000),
@@ -6289,7 +6375,7 @@ setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}})},1200);
 
 
 /* ---------- visualizador da capa ---------- */
-let __ac2=null,__an=null,__visOn=false,__visRaf=null,__spec=null,__specAt=0,__visStartAt=0,__barS=null;
+let __ac2=null,__an=null,__visOn=false,__visRaf=null,__spec=null,__specAt=0,__visStartAt=0,__barS=null,__bmax=null;
 function coverAudioInit(){
   try{
     if(__an||typeof audio==='undefined'||!audio)return;
@@ -6373,11 +6459,15 @@ function coverVis(){
   }else{
     for(let i=0;i<N;i++)bars[i]=0;
   }
-  /* suaviza subida/descida para não piscar */
+  /* normaliza cada banda (graves e agudos) para o círculo todo reagir */
+  if(!__bmax||__bmax.length!==N)__bmax=new Float32Array(N);
   if(!__barS||__barS.length!==N)__barS=new Float32Array(N);
   for(let i=0;i<N;i++){
-    const v=bars[i];
-    __barS[i]+=(v-__barS[i])*(v>__barS[i]?0.65:0.2);
+    let v=bars[i];
+    if(v>__bmax[i])__bmax[i]=v;else __bmax[i]*=0.996;
+    const norm=v/Math.max(0.06,__bmax[i]*0.9);
+    v=Math.min(1,norm*0.92+v*0.10);
+    __barS[i]+=(v-__barS[i])*(v>__barS[i]?0.6:0.18);
     bars[i]=__barS[i];
   }
   amp=Math.max(0.04,Math.min(1,amp));
@@ -6701,19 +6791,18 @@ async function aSavePlace(kind,addr){
   try{renderPlaces()}catch(e){}
   aSay('Pronto. '+(kind==='home'?'Casa definida':'Trabalho definido')+' como '+addr+'.');
 }
-function aNavTo(name,pos){
+async function aNavTo(name,pos){
   name=(name||'').trim();
   if(!name){aSay('Para onde você quer ir?');aStart();return}
-  aSay('Iniciando a rota para '+name+'.');
-  try{
-    show('drive');
-    NAV={dest:name,stops:[],pos:pos&&isFinite(pos.lat)?{lat:+pos.lat,lon:+pos.lon}:null,at:Date.now()};
-    store.set('mm_nav',NAV);
-    try{tripStart(name)}catch(e){}
-    n3Start(name,[],NAV.pos);
-  }catch(e){
-    try{show('drive');const i=document.getElementById('drv-dest');if(i){i.value=name;i.dispatchEvent(new Event('input',{bubbles:true}));drvGo()}}catch(_){}
+  try{show('drive')}catch(e){}
+  const f=document.getElementById('drv-dest');
+  if(f){f.value=name;try{f.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}}
+  aSay('Abrindo rota para '+name+' no Google Maps.');
+  let p=pos;
+  if(!p||!isFinite(p.lat)){
+    try{const g=await n3Geocode(name);if(g&&isFinite(g.lat))p={lat:g.lat,lon:g.lon,name:name}}catch(e){}
   }
+  openRouteTo(name,p,[]);
 }
 async function aGoPlace(q){
   q=(q||'').trim();
@@ -6921,10 +7010,6 @@ else{
   const saved=store.get('mm_view','home');
   const target=qv?( (qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home' ):saved;
   show(target,{noSave:true});
-  /* volta exatamente para onde estava: se a navegação estava aberta, retoma já */
-  if(!qv&&store.get('mm_navopen',false)&&NAV){
-    try{n3Resume()}catch(e){}
-  }
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}}));
   setTimeout(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}},1600);

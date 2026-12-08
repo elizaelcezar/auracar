@@ -788,12 +788,22 @@ public class MainActivity extends Activity {
     }
 
     private String appName(String pkg) {
-        if (pkg == null) return "";
+        if (pkg == null || pkg.isEmpty()) return "";
+        /* nomes amigáveis: evita mostrar o pacote na tela */
+        if (pkg.contains("youtube.music")) return "YouTube Music";
+        if (pkg.equals("com.spotify.music") || pkg.contains("spotify")) return "Spotify";
+        if (pkg.contains("deezer")) return "Deezer";
+        if (pkg.contains("amazon")) return "Amazon Music";
+        if (pkg.contains("soundcloud")) return "SoundCloud";
+        if (pkg.contains("vlc")) return "VLC";
+        if (pkg.contains("podcast")) return "Podcasts";
         try {
             PackageManager pm = getPackageManager();
-            return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            String label = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+            if (label == null || label.isEmpty() || label.equals(pkg) || label.contains(".")) return "";
+            return label;
         } catch (Exception e) {
-            return pkg;
+            return "";
         }
     }
 
