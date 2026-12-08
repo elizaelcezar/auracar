@@ -2523,7 +2523,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
         <div class="cv-s" id="cv-sub">conecte o OBD2 para ler os sensores</div></div>
       <div style="display:flex;align-items:center;gap:10px">
         <button class="chipbtn" id="car-edit">Veículo</button>
-        <div class="cv-badge" id="cv-badge"><span class="gd"></span><span id="cv-badgetxt">desconectado</span></div>
       </div>
     </div>
 
@@ -2555,7 +2554,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="hl-head">
       <div><div class="hl-k">Diagnóstico OBD2</div><div class="hl-h" id="hl-title">Verificando o carro</div>
         <div class="hl-s" id="hl-sub" style="font-size:12px;color:#5E7F94;margin-top:8px">conecte para ler o carro</div></div>
-      <div class="hl-state"><span class="gd" id="hl-dot"></span><span id="hl-conn">desconectado</span></div>
     </div>
     <div class="hl-grid" id="hl-grid">
       <div class="hl-cell"><div class="k">Temperatura do motor</div><div class="v"><span id="hl-temp">—</span><small>°C</small></div><div class="bar"><i id="hl-tempbar" style="width:0"></i></div></div>
@@ -3332,10 +3330,6 @@ function hlSync(){
       else if(k==='volt')p=clamp(((D[k]||0)-11)/4,0,1);
       b.style.width=(live?p*100:0)+'%'}
   });
-  const dot=$('#hl-dot'), txt=$('#hl-conn');
-  if(dot)dot.style.background=live?(connected?'#4FE0B0':'#3FB6FF'):'#5E7F94';
-  if(dot)dot.style.boxShadow='0 0 10px '+dot.style.background;
-  if(txt)txt.textContent=connected?'conectado · '+(OBD.tr?OBD.tr.name:'ELM327'):(S.sim!=='off'?'modo demonstração':'desconectado');
   const sb=$('#hl-scan');if(sb)sb.textContent=(connected||S.sim!=='off')?'Ler códigos':'Conectar OBD2';
   const h=$('#hl-title');
   if(h)h.textContent=live?((D.temp&&D.temp>105)?'Atenção no motor':'Tudo normal'):'Conecte o OBD2';
@@ -5646,10 +5640,6 @@ function carSync(){
   const bad=warns.some(w=>w.k==='bad');
   $('#cv-title').textContent=bad?'Atenção':(warns[0].k==='warn'?'Atenção':'Tudo normal');
   
-  const badge=$('#cv-badge .gd'), bt=$('#cv-badgetxt');
-  if(badge)badge.style.background=connected?'#4FE0B0':(S.sim!=='off'?'#3FB6FF':'#5E7F94');
-  if(badge)badge.style.boxShadow='0 0 10px '+badge.style.background;
-  if(bt)bt.textContent=connected?'conectado':(S.sim!=='off'?'demonstração':'desconectado');
 }
 
 
