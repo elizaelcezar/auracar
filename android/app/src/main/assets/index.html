@@ -2624,20 +2624,109 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   #av-drive .nh-head,.cv-head,.hl-head{padding-left:54px!important}
 }
 /* conectar OBD2: título, largura e rolagem iguais às demais páginas */
-#av-connect .cv-h{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05}
-#av-connect .conn{overflow:hidden}
 /* ações do diagnóstico cabem em uma linha no celular */
 @media (max-aspect-ratio:1/1){
   .dg-actions{gap:6px}
   .dg-actions .hl-btn{font-size:12px;padding:0 8px;height:50px;white-space:nowrap;min-height:50px}
 }
 #av-diag .dg-actions.solo{justify-content:center}
+/* ações do diagnóstico com ícones */
+.dg-actions .hl-btn{display:flex;align-items:center;justify-content:center;gap:7px}
+.dg-ico{display:flex;align-items:center;justify-content:center;width:15px;height:15px;flex:0 0 15px}
+.dg-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-aspect-ratio:1/1){
+  .dg-actions .hl-btn{font-size:11.5px;padding:0 6px;gap:5px}
+}
+
+/* tela de inicialização */
+#splash{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  background-color:#050D16;background-image:radial-gradient(ellipse at 50% 38%,#0B2A44 0%,#061521 55%,#03090F 100%);
+  transition:opacity .55s ease,transform .55s ease}
+#splash.off{opacity:0;transform:scale(1.03);pointer-events:none}
+.sp-glow{position:absolute;width:min(72vmin,560px);height:min(72vmin,560px);border-radius:50%;
+  background:radial-gradient(circle,rgba(63,182,255,.18),rgba(63,182,255,.04) 55%,transparent 72%);animation:spGlow 3.2s ease-in-out infinite}
+.sp-inner{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.sp-logo{font-family:'Saira',sans-serif;font-weight:600;font-size:clamp(34px,6vw,60px);letter-spacing:.22em;color:#EAF6FF;
+  animation:spLogo 1.05s cubic-bezier(.2,.8,.2,1) both}
+.sp-logo em{font-style:normal;color:#4FB6FF}
+.sp-sub{font-size:clamp(8px,.9vw,10.5px);letter-spacing:.42em;color:#7FA6C0;text-transform:uppercase;animation:spSub .7s both}
+.sp-orb{position:relative;width:clamp(92px,13vmin,132px);height:clamp(92px,13vmin,132px);margin:12px 0 6px}
+.sp-core{position:absolute;left:50%;top:50%;width:34%;height:34%;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#BFEAFF,#2E9BE0 55%,#0B3C5E);box-shadow:0 0 44px rgba(63,182,255,.7);animation:spCore 2s ease-in-out infinite}
+.sp-orb i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(96,186,255,.34);animation:spRing 2.4s ease-out infinite}
+.sp-orb i:nth-child(2){animation-delay:.8s}
+.sp-orb i:nth-child(3){animation-delay:1.6s}
+.sp-bar{width:min(230px,54vw);height:3px;border-radius:2px;background:rgba(96,186,255,.16);overflow:hidden;margin-top:6px}
+.sp-bar i{display:block;height:100%;width:0;border-radius:2px;background:linear-gradient(90deg,#1E8FD0,#9BE7FF);box-shadow:0 0 12px rgba(63,182,255,.7);transition:width .18s linear}
+.sp-txt{font-size:10.5px;letter-spacing:.16em;color:#6F93A8;text-transform:uppercase}
+@keyframes spLogo{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes spSub{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes spGlow{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes spCore{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.09)}}
+@keyframes spRing{0%{transform:scale(.34);opacity:.9}100%{transform:scale(1.16);opacity:0}}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
+<div id="splash" aria-hidden="true">
+  <div class="sp-glow"></div>
+  <div class="sp-inner">
+    <div class="sp-logo">AURA<em>CAR</em></div>
+    <div class="sp-sub">Seu carro, conectado</div>
+    <div class="sp-orb"><span class="sp-core"></span><i></i><i></i><i></i></div>
+    <div class="sp-bar"><i id="sp-progress"></i></div>
+    <div class="sp-txt" id="sp-txt">Iniciando sistemas…</div>
+  </div>
+</div>
+<script>
+(function(){
+  var sp=document.getElementById('splash');if(!sp)return;
+  var qs=new URLSearchParams(location.search);
+  if(qs.get('nosplash')==='1'){sp.remove();return}
+  var start=performance.now(),shownAt=0,bar=document.getElementById('sp-progress'),pct=0;
+  requestAnimationFrame(function(){shownAt=performance.now();requestAnimationFrame(function(){shownAt=performance.now()})});
+  var timer=setInterval(function(){pct=Math.min(92,pct+7);if(bar)bar.style.width=pct+'%'},120);
+  function finish(){
+    clearInterval(timer);
+    if(bar)bar.style.width='100%';
+    sp.classList.add('off');
+    setTimeout(function(){try{sp.remove()}catch(e){}},620);
+  }
+  window.__splashDone=function(){};
+  setTimeout(finish,2200);
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){
+      var ctx=new AC();
+      var play=function(){
+        try{
+          var t0=ctx.currentTime,notes=[523.25,659.25,783.99,1046.5];
+          notes.forEach(function(f,i){
+            var o=ctx.createOscillator(),g=ctx.createGain();
+            o.type='sine';o.frequency.value=f;
+            g.gain.setValueAtTime(0,t0+i*0.12);
+            g.gain.linearRampToValueAtTime(0.09,t0+i*0.12+0.025);
+            g.gain.exponentialRampToValueAtTime(0.0008,t0+i*0.12+0.55);
+            o.connect(g).connect(ctx.destination);o.start(t0+i*0.12);o.stop(t0+i*0.12+0.6);
+          });
+          var o2=ctx.createOscillator(),g2=ctx.createGain();
+          o2.type='triangle';o2.frequency.value=130.81;
+          g2.gain.setValueAtTime(0,t0);g2.gain.linearRampToValueAtTime(0.05,t0+0.2);
+          g2.gain.exponentialRampToValueAtTime(0.0008,t0+1.4);
+          o2.connect(g2).connect(ctx.destination);o2.start(t0);o2.stop(t0+1.5);
+        }catch(e){}
+      };
+      if(ctx.state==='suspended'){
+        var resume=function(){ctx.resume().then(play).catch(function(){});removeEventListener('pointerdown',resume);removeEventListener('keydown',resume)};
+        addEventListener('pointerdown',resume,{once:true});addEventListener('keydown',resume,{once:true});
+      } else play();
+    }
+  }catch(e){}
+})();
+</script>
 <div id="stage">
 
 <!-- TOP BAR -->
@@ -3067,22 +3156,6 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 
 
 
-<!-- AV · CONECTAR OBD2 -->
-<div class="airview" id="av-connect">
-  <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
-  <div class="conn">
-    <div class="cv-head">
-      <div><div class="hl-k">OBD2</div><div class="cv-h" id="cn-title">Desconectado</div></div>
-      <div class="cv-badge"><span class="gd" id="cn-dot"></span><span id="cn-state">off</span></div>
-    </div>
-    <div class="conn-actions">
-      <button class="ob-btn pri" id="cn-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Conectar OBD2</button>
-      <button class="ob-btn" id="cn-off">Desconectar</button>
-    </div>
-    <div class="conn-meta" id="cn-meta">—</div>
-  </div>
-</div>
-
 <!-- AV · DIAGNÓSTICO DETALHADO -->
 <div class="airview" id="av-diag">
   <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
@@ -3100,7 +3173,11 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <div class="dg-head"><span class="dg-k">Falhas</span><span id="dg-count">0</span></div>
       <div id="dg-list" class="dg-list"></div>
       <div id="dg-freeze" class="dg-freeze" style="display:none"></div>
-      <div class="dg-actions"><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
+      <div class="dg-actions">
+        <button class="hl-btn pri" id="dg-read"><span class="dg-ico" id="dg-read-ico"></span><span id="dg-read-txt">Conectar</span></button>
+        <button class="hl-btn" id="dg-disconnect" style="display:none"><span class="dg-ico"><svg viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.5 7a8 8 0 1011 0"/></svg></span><span>Desconectar</span></button>
+        <button class="hl-btn" id="dg-clear" style="display:none"><span class="dg-ico"><svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V5h6v2"/><path d="M6.5 7l1 13h9l1-13"/></svg></span><span>Apagar</span></button>
+      </div>
     </div>
   </div>
 </div>
@@ -3444,10 +3521,10 @@ const VIEWS=['vehicle','nav','music','diag','more','trip','settings','alerts'];
 const TABOF={trip:'more',camera:'more',settings:'more',alerts:'vehicle'};
 let cur='home';
 const HIST=[];
-const AIRVIEWS=['drive','listen','health','car','connect','diag'];
+const AIRVIEWS=['drive','listen','car','diag'];
 function show(n,opts){
   opts=opts||{};
-  if(n==='health')n='diag';
+  if(n==='health'||n==='connect')n='diag';
   if(cur==='drive'&&n!=='drive'){clearTimeout(__drvVoiceT);try{drvListenStop()}catch(e){}}
   try{if(n&&!opts.noSave)store.set('mm_view',n)}catch(e){}
   if(!opts.back&&cur&&cur!==n){if(HIST[HIST.length-1]!==cur)HIST.push(cur);if(HIST.length>40)HIST.shift()}
@@ -3468,7 +3545,7 @@ function show(n,opts){
         clearTimeout(__drvVoiceT);
         __drvVoiceT=setTimeout(()=>{try{drvVoiceAsk()}catch(e){}},700);
       }
-    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync()}if(n==='connect')connSync();if(n==='diag'){diagBuild();diagSync();}
+    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync()}if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3675,7 +3752,7 @@ async function obdConnect(kind,opts){
   if(opts.onboard)obProg(1,'on');
   await OBD.init();
   Object.assign(D,{spd:0,rpm:0,temp:null,volt:null,fuel:null,load:null,thr:null,iat:null,maf:null,timing:null,oil:null,stft:null,ltft:null,runtime:null,mil:null});
-  connected=true;setStatus();if(!opts.silent)toast('OBD2 conectado');pollLoop();dtcWatch();connSync();diagBuild();
+  connected=true;setStatus();if(!opts.silent)toast('OBD2 conectado');pollLoop();dtcWatch();diagBuild();
   if(opts.onboard){
     obProg(1,'ok');obProg(2,'on');
     const vin=await readVIN();
@@ -3687,7 +3764,7 @@ async function obdConnect(kind,opts){
   }else if(!opts.stay) show('vehicle');
  }catch(e){
   OBD.log('Erro: '+e.message);if(!opts.silent)toast('Falha OBD2: '+e.message);
-  if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=e.message;obProg(-1);}connSync();
+  if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=e.message;obProg(-1);}
   try{OBD.tr&&OBD.tr.close()}catch(_){}OBD.tr=null;connected=false;setStatus();
  }
 }
@@ -3867,7 +3944,7 @@ const fmtT=s=>{s=Math.floor(s);return[Math.floor(s/3600),Math.floor(s%3600/60),s
 /* ---------- render ---------- */
 const f1=(v,d=0)=>v==null?'--':v.toFixed(d);
 let last=performance.now(),slowT=0;
-function frame(now){ if(cur==='health')hlSync(); if(cur==='car')carSync(); if(cur==='diag')diagSync(); if(cur==='connect')connSync();
+function frame(now){ if(cur==='health')hlSync(); if(cur==='car')carSync(); if(cur==='diag')diagSync(); 
  const dt=Math.min(.1,(now-last)/1000);last=now;
  simStep(dt);tripStep(dt);
  const k=Math.min(1,dt*6);disp.spd+=(D.spd-disp.spd)*k;disp.rpm+=(D.rpm-disp.rpm)*k;
@@ -4060,9 +4137,9 @@ document.getElementById('gh-obd').onclick=(e)=>{
   if(connected){
     hInfo(e.currentTarget,'OBD2 conectado',(OBD.tr&&OBD.tr.name?OBD.tr.name+' · ':'')+'Leituras ao vivo do carro.',{label:'Ver diagnóstico',fn:()=>show('diag')});
   }else if(S.sim!=='off'){
-    hInfo(e.currentTarget,'Modo demonstração','Dados simulados para conhecer o painel. Conecte o adaptador para usar os dados reais.',{label:'Conectar',fn:()=>show('connect')});
+    hInfo(e.currentTarget,'Modo demonstração','Dados simulados para conhecer o painel. Conecte o adaptador para usar os dados reais.',{label:'Conectar',fn:()=>obdConnect(NATBT?'bt':'ble',{stay:true})});
   }else{
-    hInfo(e.currentTarget,'OBD2 desconectado','Conecte o adaptador ELM327 para ver os dados reais do carro.',{label:'Conectar',fn:()=>show('connect')});
+    hInfo(e.currentTarget,'OBD2 desconectado','Conecte o adaptador ELM327 para ver os dados reais do carro.',{label:'Conectar',fn:()=>obdConnect(NATBT?'bt':'ble',{stay:true})});
   }
 };
 document.getElementById('gh-time').onclick=(e)=>{e.stopPropagation();clockViewOpen()};
@@ -4718,7 +4795,7 @@ const __amDiag=document.getElementById('am-diag');
 if(__amDiag)__amDiag.onclick=()=>closeAlertModal(true);
 const __amWrap=document.getElementById('alertmodal');
 if(__amWrap)__amWrap.onclick=e=>{if(e.target&&e.target.id==='alertmodal')closeAlertModal(false)};
-$('#warnbar')&&($('#warnbar').onclick=e=>{if(e.target.closest('#wb-close'))return;const bar=$('#warnbar');if(bar.dataset.key==='link'){try{show('connect')}catch(_){}}});
+$('#warnbar')&&($('#warnbar').onclick=e=>{if(e.target.closest('#wb-close'))return;const bar=$('#warnbar');if(bar.dataset.key==='link'){try{obdConnect(NATBT?'bt':'ble',{stay:true})}catch(_){}}});
 $('#wb-close')&&($('#wb-close').onclick=()=>{
   const bar=$('#warnbar');__warnMuted=bar.dataset.key||'';bar.classList.remove('on');
   setTimeout(()=>{__warnMuted='';warnRender()},60000);
@@ -7026,20 +7103,6 @@ $('#docknav-x').onclick=e=>{e.stopPropagation();askConfirm('Encerrar viagem?','E
 $('#dockmedia').onclick=e=>{if(e.target.closest('#dockmedia-p'))return;show('listen');renderDock()};
 $('#dockmedia-p').onclick=e=>{e.stopPropagation();mediaToggle()};
 
-/* ---------- conectar ---------- */
-function connSync(){
-  if(!$('#cn-title'))return;
-  const on=!!connected;
-  $('#cn-title').textContent=on?'Conectado':(S.sim!=='off'?'Demonstração':'Desconectado');
-  $('#cn-state').textContent=on?(OBD.tr&&OBD.tr.name?OBD.tr.name:'ativo'):(S.sim!=='off'?'demo':'off');
-  const dot=$('#cn-dot');if(dot){dot.style.background=on?'#4FE0B0':(S.sim!=='off'?'#3FB6FF':'#5E7F94');dot.style.boxShadow='0 0 10px '+dot.style.background}
-  const devs=window.AuraCarBt&&NATBT?(()=>{try{return JSON.parse(NATBT.pairedDevices()||'[]')}catch(e){return[]}})():[];
-  $('#cn-meta').innerHTML=on?('Adaptador <b>'+(OBD.tr?OBD.tr.name:'ELM327')+'</b> · '+(OBD.sup.size||0)+' PIDs'):
-    (devs.length?('Pareados: <b>'+devs.map(d=>d.name||d.address).slice(0,3).join(' · ')+'</b>'):'');
-}
-$('#cn-ble').onclick=()=>obdConnect(NATBT?'bt':'ble',{stay:true});
-$('#cn-off').onclick=()=>{disconnect();connSync();toast('Desconectado')};
-
 /* ---------- diagnóstico detalhado ---------- */
 let DGCODES=[];
 function diagBuild(){
@@ -7053,7 +7116,12 @@ function diagBuild(){
 }
 function dgActionsSync(){
   const on=connected;
-  const read=$('#dg-read');if(read)read.textContent=on?'Ler falhas':'Conectar';
+  const ico=$('#dg-read-ico'),txt=$('#dg-read-txt');
+  if(ico)ico.innerHTML=on
+    ?'<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>'
+    :'<svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>';
+  if(txt)txt.textContent=on?'Ler falhas':'Conectar';
+  const dc=$('#dg-disconnect');if(dc)dc.style.display=on?'':'none';
   const cl=$('#dg-clear');if(cl)cl.style.display=on?'':'none';
   const act=document.querySelector('#av-diag .dg-actions');if(act)act.classList.toggle('solo',!on);
 }
@@ -7089,8 +7157,9 @@ function dgRender(){
   }).join(''):'<div class="dg-code" style="color:#44637A">Sem falhas</div>';
   renderFreeze();
 }
+$('#dg-disconnect').onclick=()=>{disconnect();toast('Desconectado')};
 $('#dg-read').onclick=async()=>{
-  if(!connected){show('connect');return}
+  if(!connected){obdConnect(NATBT?'bt':'ble',{stay:true});return}
   try{
     const r=await readDtcAll();
     const n=r.confirmed.length+r.pending.length+r.permanent.length;
@@ -7100,7 +7169,7 @@ $('#dg-read').onclick=async()=>{
   }catch(e){toast('Erro: '+e.message)}
 };
 $('#dg-clear').onclick=()=>{
-  if(!connected){show('connect');return}
+  if(!connected){obdConnect(NATBT?'bt':'ble',{stay:true});return}
   askConfirm('Apagar códigos?','Apagar',async()=>{
     try{await OBD.send('04',8000);DGCODES=[];DTCS=[];DTC_PENDING=[];DTC_PERM=[];OBD.freeze=null;dgRender();diagSync();toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
   });
@@ -7579,7 +7648,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=64;
+const WEB_BUILD=66;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8758,13 +8827,14 @@ if(__demo){S.sim=__demo;saveS()}
 applyAccent();$('#carname').textContent=S.name;try{renderHomeModel()}catch(e){}setStatus();renderContacts();hlSync();lsSync();renderTrips();renderPlaces();applyGoogle();renderDock();alertsEval();if(TRIP&&!__tripIv)__tripIv=setInterval(tripTick,1000);
 const qv=new URLSearchParams(location.search).get('view');
 const prof=store.get('mm_profile');
-if(!prof && !qv){$('#onboard').classList.add('on');requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}});}
+if(!prof && !qv){$('#onboard').classList.add('on');requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}});setTimeout(()=>{try{window.__splashDone&&window.__splashDone()}catch(e){}},220);}
 else{
   const saved=store.get('mm_view','home');
-  const target=qv?( (qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home' ):saved;
+  const target=qv?( ((qv==='connect'||qv==='health')?'diag':(qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home') ):saved;
   show(target,{noSave:true});
   if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}}));
+  setTimeout(()=>{try{window.__splashDone&&window.__splashDone()}catch(e){}},220);
   setTimeout(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}},1600);
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
   setTimeout(()=>{try{startGPS()}catch(e){}},900);
