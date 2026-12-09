@@ -1058,7 +1058,8 @@ body{text-rendering:optimizeLegibility}
 .dg-head{display:flex;justify-content:space-between;align-items:baseline}
 .dg-k{font-size:clamp(10px,1.2vw,14px);letter-spacing:.18em;color:#5E7F94;text-transform:uppercase}
 #dg-count{font-family:'Manrope';font-size:clamp(20px,2.4vw,30px);color:#EAF6FF}
-.dg-list{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,420px);overflow-y:auto}
+.dg-list{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,420px);overflow-y:auto;scrollbar-gutter:auto}
+.dg-list.empty{overflow:visible}
 .dg-code{display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.03);
  border:1px solid rgba(96,186,255,.12);font-size:clamp(12px,1.4vw,16px);color:#CFE6F5}
 .dg-code b{color:#FFC9C9;font-weight:500}
@@ -2605,6 +2606,9 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   font-size:clamp(11px,1.2vw,13px);letter-spacing:.04em}
 .ck-place svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 
+/* lista de falhas: sem gutter/rolagem quando vazia */
+.dg-list{scrollbar-gutter:auto}
+.dg-list.empty{overflow:visible;max-height:none}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7077,6 +7081,7 @@ function dgRender(){
   (DTC_PENDING||[]).forEach(c=>rows.push({c:c,t:'pendente'}));
   (DTC_PERM||[]).forEach(c=>rows.push({c:c,t:'permanente'}));
   $('#dg-count').textContent=rows.length;
+  l.classList.toggle('empty',!rows.length);
   l.innerHTML=rows.length?rows.map(r=>{
     const sev=dtcSev(r.c),fix=DTCFIX[r.c]||'';
     return '<div class="dg-code sev-'+sev+'"><b>'+r.c+'</b><span class="dg-tag">'+r.t+'</span>'+
@@ -7580,7 +7585,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=54;
+const WEB_BUILD=55;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
