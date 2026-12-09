@@ -41,6 +41,7 @@ A versão web só suporta BLE ou USB/Serial.
 - O APK carrega a versão web publicada; ajustes visuais não exigem novo APK.
 - No Android, o ícone de recarregar no cabeçalho busca a versão mais recente e preserva os dados locais.
 - Um novo APK só é necessário quando há mudança nativa (Java/manifest/ponte).
+- Em cada deploy web, incrementar `WEB_BUILD` no `index.html` e `web` no `version.json`; o app aberto mostra o modal de atualização.
 
 ## OBD2
 - PIDs suportados são lidos do carro (`0100/0120/0140/0160`), VIN por `0902`.

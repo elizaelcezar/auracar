@@ -2208,7 +2208,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
 
 #gh-dl{display:none}
-#gh-reload{display:none}
 #gh-dl.on{display:flex}
 
 
@@ -2317,8 +2316,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #navresume.on{display:flex}
 #navresume .stop-actions{flex-direction:column}
 #navresume .ps-ok,#navresume .ps-x{width:100%}
-#gh-reload svg{width:56%;height:56%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
+#webupdate{position:fixed;inset:0;z-index:324;display:none;align-items:center;justify-content:center;
+ padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
+#webupdate.on{display:flex}
+#webupdate .ts-dest{white-space:normal;line-height:1.45;margin-bottom:16px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2600,9 +2602,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   <button class="hbrand gh-brand" id="gh-home" type="button">AURA<em>CAR</em></button>
   <button class="hmodel" id="gh-model" type="button">DEFINIR CARRO</button>
   <div class="hright gh-right">
-    <button id="gh-reload" class="hacc" aria-label="Atualizar app" title="Buscar versão mais recente">
-      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
-    </button>
     <button id="gh-dl" class="hacc hdl" aria-label="Baixar APK" title="Baixar o aplicativo Android">
       <svg viewBox="0 0 24 24"><path d="M12 3.2v11.6"/><path d="M7.6 10.6L12 15l4.4-4.4"/><path d="M4.2 19.6h15.6"/></svg>
     </button>
@@ -2950,6 +2949,17 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
       <div class="ts-cell"><small>Combustível</small><b id="ts-fuel">—</b></div>
     </div>
     <div class="stop-actions"><button class="ps-x" id="ts-close">Fechar</button><button class="ps-ok" id="ts-history">Histórico</button></div>
+  </div>
+</div>
+
+<div id="webupdate" role="dialog" aria-modal="true" aria-labelledby="wu-t">
+  <div class="ps-card">
+    <div class="ps-t" id="wu-t">Nova versão disponível</div>
+    <div class="ts-dest" id="wu-msg">Uma atualização está pronta.</div>
+    <div class="stop-actions">
+      <button class="ps-x" id="wu-later">Depois</button>
+      <button class="ps-ok" id="wu-go">Atualizar agora</button>
+    </div>
   </div>
 </div>
 
@@ -6472,6 +6482,8 @@ $('#cv-trips-btn')&&($('#cv-trips-btn').onclick=()=>{
 
 
 window.__auracarBack=function(){
+  const wu=document.getElementById('webupdate');
+  if(wu&&wu.classList.contains('on')){wu.classList.remove('on');return true}
   const nr=document.getElementById('navresume');
   if(nr&&nr.classList.contains('on')){nr.classList.remove('on');return true}
   const ts=document.getElementById('tripsum');
@@ -6867,17 +6879,6 @@ function renderHomeModel(){
 ['hmodel','gh-model'].forEach(id=>{const el=document.getElementById(id);if(el)el.onclick=()=>{try{vehOpen()}catch(e){}}});
 const ghHome=document.getElementById('gh-home');if(ghHome)ghHome.onclick=()=>{try{show('home')}catch(e){}};
 const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk');
-const ghReload=document.getElementById('gh-reload');
-if(ghReload){
-  if(NAT&&NAT.loadRemote){
-    ghReload.style.display='flex';
-    ghReload.onclick=()=>{
-      try{NAT.saveWebData(JSON.stringify(localStorage))}catch(e){}
-      toast('Buscando versão mais recente…');
-      try{NAT.loadRemote()}catch(e){}
-    };
-  }
-}
 /* primeira abertura do APK: migra os dados e passa para a web publicada automaticamente */
 (function autoRemoteWeb(){
   if(location.protocol!=='file:'||!NAT||!NAT.loadRemote)return;
@@ -6895,6 +6896,7 @@ if(ghReload){
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
+const WEB_BUILD=1;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -6914,6 +6916,49 @@ async function checkApkUpdate(){
 }
 setTimeout(()=>{try{checkApkUpdate()}catch(e){}},1600);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{try{checkApkUpdate()}catch(e){}},800)});
+
+/* aviso de nova versão enquanto o app está aberto */
+let __updAction=null;
+function closeUpdateModal(){const m=$('#webupdate');if(m)m.classList.remove('on');__updAction=null}
+function showUpdateModal(kind,data){
+  const m=$('#webupdate');if(!m)return;
+  const key=kind+':'+((kind==='web')?(data.web||0):(data.code||0));
+  try{if(sessionStorage.getItem('mm_upd_'+key))return;sessionStorage.setItem('mm_upd_'+key,'1')}catch(e){}
+  const t=$('#wu-t'),msg=$('#wu-msg'),go=$('#wu-go');
+  if(kind==='apk'){
+    if(t)t.textContent='Nova versão do aplicativo';
+    if(msg)msg.textContent='A versão '+(data.name||data.code)+' está disponível para instalar.';
+    if(go)go.textContent='Baixar APK';
+    __updAction=()=>{try{extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk')}catch(e){};closeUpdateModal()};
+  }else{
+    if(t)t.textContent='Nova versão disponível';
+    if(msg)msg.textContent='Toque para atualizar o aplicativo agora, sem reinstalar o APK.';
+    if(go)go.textContent='Atualizar agora';
+    __updAction=()=>{
+      try{if(NAT&&NAT.saveWebData)NAT.saveWebData(JSON.stringify(localStorage))}catch(e){}
+      try{if(NAT&&NAT.loadRemote)NAT.loadRemote();else location.reload()}catch(e){try{location.reload()}catch(_){}}
+    };
+  }
+  m.classList.add('on');
+}
+$('#wu-later')&&($('#wu-later').onclick=closeUpdateModal);
+$('#wu-go')&&($('#wu-go').onclick=()=>{if(__updAction)__updAction()});
+$('#webupdate')&&($('#webupdate').onclick=e=>{if(e.target&&e.target.id==='webupdate')closeUpdateModal()});
+async function checkUpdates(){
+  if(location.protocol!=='https:'||!NAT||!NAT.version)return;
+  let inst=null;
+  try{inst=JSON.parse(NAT.version()||'{}')}catch(e){return}
+  try{
+    const r=await fetch(APK_VER_URL+'?x='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return;
+    const j=await r.json();
+    if(j.code&&inst.code&&+j.code>+inst.code){showUpdateModal('apk',j);return}
+    if(j.web&&+j.web>WEB_BUILD){showUpdateModal('web',j)}
+  }catch(e){}
+}
+setTimeout(()=>{try{checkUpdates()}catch(e){}},3500);
+setInterval(()=>{try{checkUpdates()}catch(e){}},300000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(()=>{try{checkUpdates()}catch(e){}},1200)});
 
 /* ---------- carro 3D em blocos (pixel) ---------- */
 let __threeLoading=false,__threeQ=[];
