@@ -3799,6 +3799,7 @@ function openRouteTo(destName,pos,via,addrText){
   if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
   try{
     NAV={dest:destName,destFull:destArg,stops:stops.map(x=>(x&&x.name)||String(x)),
+      stopData:stops.map(x=>({name:(x&&x.name)||String(x),full:(x&&x.full)||'',lat:(x&&x.lat!=null)?+x.lat:null,lon:(x&&x.lon!=null)?+x.lon:null,exact:!(x&&x.exact===false)})),
       destPos:exact?{lat:+pos.lat,lon:+pos.lon}:null,
       at:Date.now(),external:true,externalAt:Date.now()};
     store.set('mm_nav',NAV);
@@ -6238,8 +6239,23 @@ function renderDock(){
   }
 }
 $('#docknav').onclick=e=>{if(e.target.closest('#docknav-x'))return;n3Resume()};
+function mapsUrlFromNav(nav){
+  if(!nav)return '';
+  const dest=(nav.destPos&&isFinite(nav.destPos.lat))?((+nav.destPos.lat)+','+(+nav.destPos.lon)):(nav.destFull||nav.dest||'');
+  if(!dest)return '';
+  const stops=(nav.stopData&&nav.stopData.length)?nav.stopData:(nav.stops||[]).map(n=>({name:n,exact:false}));
+  const wp=stops.map(gmapsArg).filter(Boolean).slice(0,9);
+  let url='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(dest);
+  if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
+  return url;
+}
 function n3Resume(){
-  /* navegação agora é externa: o dock leva ao hub de endereços e rotas */
+  /* retomar = abrir/focar o Google Maps na rota ativa, sem recalcular nem reiniciar */
+  if(NAV){
+    try{if(!TRIP)tripStart(NAV.dest||'Google Maps')}catch(e){}
+    const url=mapsUrlFromNav(NAV);
+    if(url){try{extOpen(url)}catch(e){};return}
+  }
   try{show('drive')}catch(e){}
   renderDock();
 }
