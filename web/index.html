@@ -2369,6 +2369,17 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-final-up{width:30px;height:30px;flex:0 0 30px;border-radius:8px;color:#FFC9C9;font-size:15px;
   background:rgba(255,90,90,.08);border:1px solid rgba(255,90,90,.3)}
 
+
+#av-drive .rt-stops{gap:6px}
+#av-drive .rt-stop{min-height:52px;padding:0 10px;border-radius:14px;
+  background:rgba(8,20,32,.55);border:1px solid rgba(96,186,255,.14)}
+#av-drive .rt-stop .rt-num{width:24px;height:24px;font-size:12px}
+#av-drive .rt-stop .rt-txt{font-size:clamp(14px,1.55vmin,17px)}
+#av-drive .rt-move button{width:32px;height:32px;border-radius:9px;font-size:15px}
+#av-drive .rt-x{width:32px;height:32px}
+#av-drive .rt-final{min-height:52px}
+#av-drive .rt-final-up{width:32px;height:32px;font-size:16px}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7060,7 +7071,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=27;
+const WEB_BUILD=28;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
