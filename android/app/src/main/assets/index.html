@@ -2356,6 +2356,14 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.12)}
 #av-drive .rt-move button:disabled{opacity:.25}
 
+
+#av-drive .rt-add{margin:2px 0 2px 32px}
+#av-drive .rt-final{display:none;align-items:center;gap:10px;min-height:48px;padding:0 10px;margin-top:4px;
+  border-radius:14px;background:rgba(255,90,90,.06);border:1px solid rgba(255,90,90,.3)}
+#av-drive .rt-final.on{display:flex}
+#av-drive .rt-final-txt{flex:1;min-width:0;font-size:clamp(14px,1.55vmin,17px);color:#EAF6FF;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2695,18 +2703,22 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
           <span class="rt-ico"><span class="rt-dot"></span></span>
           <span class="rt-txt">Seu local</span>
         </div>
+        <button class="rt-add" id="nh-addstop"><b>+</b> Adicionar parada</button>
         <div class="rt-mid">
           <span class="rt-line"></span>
           <div class="rt-stops" id="drv-stops"></div>
-          <button class="rt-swap" id="rt-swap" aria-label="Inverter destino e parada" title="Inverter" style="display:none"><svg viewBox="0 0 24 24"><path d="M7 4v13M4 14l3 3 3-3M17 20V7M14 10l3-3 3 3"/></svg></button>
         </div>
         <div class="rt-row rt-dest">
-          <span class="rt-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
+          <span class="rt-ico" id="rt-input-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
           <input id="drv-dest" placeholder="Para onde?" autocomplete="off">
           <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
           <div class="drv-sug" id="drv-sug"></div>
         </div>
-        <button class="rt-add" id="nh-addstop"><b>+</b> Adicionar parada</button>
+        <div class="rt-row rt-final" id="rt-final">
+          <span class="rt-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
+          <span class="rt-final-txt" id="rt-final-txt"></span>
+          <span class="rt-tag">Destino</span>
+        </div>
       </div>
     </div>
 
@@ -3899,7 +3911,7 @@ function gmapsArg(p){
 }
 function clearRouteFields(){
   const f=$('#drv-dest');if(f)f.value='';
-  STOPS=[];DRV_POS=null;DRV_ADDR='';__editRouteId=null;
+  STOPS=[];DRV_POS=null;DRV_ADDR='';DEST=null;__editRouteId=null;
   const sb=$('#nh-saveroute');if(sb)sb.classList.remove('on');
   try{renderStops();drvBottom();hideSug();draftSave()}catch(e){}
 }
@@ -3927,21 +3939,20 @@ function openRouteTo(destName,pos,via,addrText){
 }
 async function drvGo(){
   const typed=($('#drv-dest').value||'').trim();
-  const dest=typed||(STOPS.length?STOPS[STOPS.length-1].name:'');
-  if(!dest){$('#drv-dest').focus();return}
-  const via=typed?STOPS.slice():STOPS.slice(0,-1);
-  let pos=null,addrText=DRV_ADDR||'';
-  if(typed&&DRV_POS&&DRV_POS.name===dest&&DRV_POS.exact!==false)pos=DRV_POS;
-  if(!pos&&!typed&&STOPS.length){
-    const last=STOPS[STOPS.length-1];
-    if(last&&last.lat!=null&&last.exact!==false)pos=last;
-    if(last)addrText=last.full||addrText;
-  }
+  const typedObj=destFromInput();
+  let destObj=DEST;
+  if(!destObj&&typedObj)destObj=typedObj;
+  if(!destObj){$('#drv-dest').focus();return}
+  const dest=destObj.name||destObj.full;
+  let via=STOPS.slice();
+  if(DEST&&typedObj)via.push(typedObj);
+  let pos=(destObj.lat!=null&&destObj.exact!==false)?{lat:destObj.lat,lon:destObj.lon,name:dest,full:destObj.full,exact:true}:null;
+  let addrText=destObj.full||dest;
   if(!pos&&!typedHouseNumber(dest)){
     try{const g=await n3Geocode(dest);if(g&&isFinite(g.lat))pos={lat:g.lat,lon:g.lon,name:dest,exact:true}}catch(e){}
   }
   draftSave();
-  openRouteTo(dest,pos,via,addrText||dest);
+  openRouteTo(dest,pos,via,addrText);
   toast('Abrindo no Google Maps…');
 }
 $('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();drvGo()}});
@@ -6075,7 +6086,7 @@ function n3End(){
   try{
     N3.stops=[];N3.dest=null;N3.route=null;N3.alts=[];
     const f=document.getElementById('drv-dest');if(f)f.value='';
-    STOPS=[];renderStops();drvBottom();hideSug();FAV_OPEN=false;renderPlaces();
+    STOPS=[];DEST=null;renderStops();renderFinal();drvBottom();hideSug();FAV_OPEN=false;renderPlaces();
     DRV_POS=null;
     if(typeof drvDest!=='undefined')drvDest='';
   }catch(e){}
@@ -6116,31 +6127,47 @@ $('#n3-theme').onclick=()=>n3CycleTheme();
 n3ThemeBtn();
 
 /* ---------- autocomplete, paradas e botão navegar ---------- */
-let SUG=[],STOPS=[],__sugT=null,__sugCtl=null,DRV_POS=null,DRV_ADDR='';
+let SUG=[],STOPS=[],__sugT=null,__sugCtl=null,DRV_POS=null,DRV_ADDR='',DEST=null;
+function destFromInput(){
+  const f=$('#drv-dest');const name=(f&&f.value||'').trim();
+  if(!name)return null;
+  const use=(DRV_POS&&DRV_POS.name===name)?DRV_POS:null;
+  return {name,full:DRV_ADDR||name,
+    lat:(use&&use.lat!=null)?use.lat:null,
+    lon:(use&&use.lon!=null)?use.lon:null,
+    exact:!!(use&&use.exact!==false)};
+}
+function renderFinal(){
+  const row=$('#rt-final'),txt=$('#rt-final-txt');
+  if(row)row.classList.toggle('on',!!DEST);
+  if(txt)txt.textContent=DEST?(DEST.name||DEST.full||''):'';
+  const f=$('#drv-dest');if(f)f.placeholder=DEST?'Adicionar parada':'Para onde?';
+  const ico=$('#rt-input-ico');
+  if(ico){
+    if(DEST)ico.innerHTML='<span class="rt-dot"></span>';
+    else ico.innerHTML='<svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>';
+  }
+}
 const DRAFT_KEY='mm_route_draft';
 function draftSave(){
-  try{store.set(DRAFT_KEY,{dest:($('#drv-dest').value||'').trim(),
-    destPos:(DRV_POS&&DRV_POS.lat!=null&&DRV_POS.exact!==false)?{lat:DRV_POS.lat,lon:DRV_POS.lon,name:DRV_POS.name}:null,
-    destFull:DRV_ADDR||'',stops:STOPS,at:Date.now()})}catch(e){}
+  try{store.set(DRAFT_KEY,{destObj:DEST,stops:STOPS,at:Date.now()})}catch(e){}
 }
 function draftLoad(){
   try{
     const d=store.get(DRAFT_KEY,null);if(!d)return;
     if(Date.now()-(d.at||0)>7*864e5)return;
     if(!STOPS.length&&Array.isArray(d.stops))STOPS=d.stops.filter(x=>x&&x.name);
-    const f=$('#drv-dest');if(f&&!f.value&&d.dest)f.value=d.dest;
-    if(!DRV_POS&&d.destPos&&d.destPos.lat!=null)DRV_POS={...d.destPos,exact:true};
-    if(!DRV_ADDR&&d.destFull)DRV_ADDR=d.destFull;
-    renderStops();
+    if(!DEST&&d.destObj)DEST={...d.destObj};
+    renderStops();renderFinal();
   }catch(e){}
 }
 function drvBottom(){
   const q=($('#drv-dest').value||'').trim();
-  const has=!!(q||STOPS.length);
+  const has=!!(DEST||q||STOPS.length);
   const act=$('#nh-routeactions');if(act)act.classList.toggle('show',has);
   const btn=$('#drv-navbtn');if(btn)btn.classList.toggle('show',has);
-  const sw=$('#rt-swap');if(sw)sw.style.display=(STOPS.length&&q)?'flex':'none';
-  const f=$('#drv-dest');if(f)f.placeholder=STOPS.length?'Adicionar destino':'Para onde?';
+  const sw=$('#rt-swap');if(sw)sw.style.display=(DEST&&STOPS.length)?'flex':'none';
+  renderFinal();
   try{renderStops()}catch(e){}
   if(!q)hideSug();
 }
@@ -6163,18 +6190,16 @@ function routeSignature(dest,stops){
 }
 function saveCurrentRoute(){
   const typed=($('#drv-dest').value||'').trim();
-  const dest=typed||(STOPS.length?STOPS[STOPS.length-1].name:'');
+  const d=DEST||destFromInput();
+  const dest=d?(d.name||d.full):'';
   if(!dest)return toast('Digite o destino para salvar');
-  const via=typed?STOPS.slice():STOPS.slice(0,-1);
-  let pos=null;
-  if(typed&&DRV_POS&&DRV_POS.name===dest)pos=DRV_POS;
-  if(!pos&&!typed&&STOPS.length){const last=STOPS[STOPS.length-1];if(last&&last.lat!=null)pos=last}
-  if(!pos&&DRV_POS&&DRV_POS.name===dest)pos=DRV_POS;
+  const via=STOPS.slice();
+  const pos=d;
   const sig=routeSignature(dest,via);
   const editing=__editRouteId;
   const id=editing||Date.now();
   let list=savedRoutes().filter(r=>r.id!==editing&&routeSignature(r.dest||r.name,r.stops)!==sig);
-  list.unshift({id:id,name:dest,dest:dest,destFull:DRV_ADDR||dest,
+  list.unshift({id:id,name:dest,dest:dest,destFull:(d&&d.full)||dest,
     destPos:(pos&&pos.lat!=null&&pos.exact!==false)?{lat:+pos.lat,lon:+pos.lon,name:pos.name||dest}:null,
     stops:via.map(x=>({name:x.name,full:x.full||x.name,lat:(x.lat!=null?+x.lat:null),lon:(x.lon!=null?+x.lon:null),exact:x.exact!==false})),
     at:Date.now()});
@@ -6197,10 +6222,13 @@ function loadSavedRoute(i,edit){
   __editRouteId=edit?r.id:null;
   const sb=$('#nh-saveroute');if(sb)sb.classList.toggle('on',!!edit);
   STOPS=(r.stops||[]).map(s=>({name:s.name,full:s.full||s.name,lat:(s.lat!=null?+s.lat:null),lon:(s.lon!=null?+s.lon:null),exact:s.exact!==false}));
-  const f=$('#drv-dest');if(f)f.value=r.dest||r.name||'';
-  DRV_ADDR=r.destFull||r.dest||r.name||'';
-  DRV_POS=(r.destPos&&r.destPos.lat!=null)?{lat:+r.destPos.lat,lon:+r.destPos.lon,name:r.destPos.name||r.name,full:DRV_ADDR,exact:true}:null;
-  renderStops();hideSug();drvBottom();draftSave();
+  DEST={name:r.dest||r.name||'',full:r.destFull||r.dest||r.name||'',
+    lat:(r.destPos&&r.destPos.lat!=null)?+r.destPos.lat:null,
+    lon:(r.destPos&&r.destPos.lon!=null)?+r.destPos.lon:null,
+    exact:!!(r.destPos&&r.destPos.lat!=null)};
+  const f=$('#drv-dest');if(f)f.value='';
+  DRV_ADDR='';DRV_POS=null;
+  renderStops();renderFinal();hideSug();drvBottom();draftSave();
   try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
   toast(edit?'Rota carregada para editar':'Rota carregada');
 }
@@ -6265,22 +6293,30 @@ async function fetchSug(q){
   }catch(e){}
 }
 function addStop(){
-  const q=($('#drv-dest').value||'').trim();if(!q)return;
+  const q=($('#drv-dest').value||'').trim();
+  if(!q){$('#drv-dest').focus();return}
+  const f=$('#drv-dest');
+  if(!DEST){
+    const d=destFromInput();
+    if(!d)return;
+    DEST=d;f.value='';DRV_POS=null;DRV_ADDR='';
+    renderFinal();renderStops();drvBottom();draftSave();hideSug();
+    try{f.focus()}catch(e){}
+    toast('Destino definido');
+    return;
+  }
   const full=DRV_ADDR||q;
   const exact=!!(DRV_POS&&DRV_POS.name===q&&DRV_POS.lat!=null&&DRV_POS.exact!==false);
   const st={name:q,full,lat:exact?DRV_POS.lat:null,lon:exact?DRV_POS.lon:null,exact};
   STOPS.push(st);
-  $('#drv-dest').value='';DRV_POS=null;DRV_ADDR='';hideSug();renderStops();drvBottom();draftSave();
+  f.value='';DRV_POS=null;DRV_ADDR='';hideSug();renderStops();drvBottom();draftSave();
   if(st.lat==null&&!typedHouseNumber(q))n3Geocode(q).then(g=>{if(g&&isFinite(g.lat)){st.lat=g.lat;st.lon=g.lon;st.exact=true;draftSave()}}).catch(()=>{});
 }
 function renderStops(){
   const el=$('#drv-stops');if(!el)return;
-  const q=($('#drv-dest').value||'').trim();
-  const destIdx=(!q&&STOPS.length)?STOPS.length-1:-1;
-  el.innerHTML=STOPS.map((s,i)=>'<div class="rt-stop'+(i===destIdx?' dest':'')+'">'+
-    '<span class="rt-num">'+(i===destIdx?'●':(i+1))+'</span>'+
+  el.innerHTML=STOPS.map((s,i)=>'<div class="rt-stop">'+
+    '<span class="rt-num">'+(i+1)+'</span>'+
     '<span class="rt-txt">'+esc(s.name)+'</span>'+
-    (i===destIdx?'<span class="rt-tag">Destino</span>':'')+
     '<span class="rt-move">'+
       '<button data-stopup="'+i+'" aria-label="Mover para cima"'+(i===0?' disabled':'')+'>↑</button>'+
       '<button data-stopdown="'+i+'" aria-label="Mover para baixo"'+(i===STOPS.length-1?' disabled':'')+'>↓</button>'+
@@ -6300,18 +6336,12 @@ $('#drv-stops').onclick=e=>{
   renderStops();drvBottom();draftSave();
 };
 $('#rt-swap')&&($('#rt-swap').onclick=()=>{
-  const q=($('#drv-dest').value||'').trim();
-  if(!q||!STOPS.length)return;
+  if(!DEST||!STOPS.length)return;
   const last=STOPS[STOPS.length-1];
-  const old={name:q,full:DRV_ADDR||q,
-    lat:(DRV_POS&&DRV_POS.lat!=null)?DRV_POS.lat:null,
-    lon:(DRV_POS&&DRV_POS.lon!=null)?DRV_POS.lon:null,
-    exact:!!(DRV_POS&&DRV_POS.exact!==false)};
-  $('#drv-dest').value=last.name||'';
-  DRV_ADDR=last.full||last.name||'';
-  DRV_POS=(last.lat!=null&&last.exact!==false)?{lat:last.lat,lon:last.lon,name:last.name,full:DRV_ADDR,exact:true}:null;
-  STOPS[STOPS.length-1]=old;
-  renderStops();drvBottom();draftSave();
+  const old=DEST;
+  DEST={name:last.name,full:last.full||last.name,lat:last.lat,lon:last.lon,exact:last.exact!==false};
+  STOPS[STOPS.length-1]={name:old.name,full:old.full||old.name,lat:old.lat,lon:old.lon,exact:old.exact!==false};
+  renderFinal();renderStops();drvBottom();draftSave();
 });
 function typedHouseNumber(q){
   const s=String(q||'');
@@ -6411,12 +6441,15 @@ function renderActiveTrip(){
 }
 function editActiveTrip(){
   if(!NAV)return toast('Nenhuma viagem ativa');
-  const f=$('#drv-dest');if(f)f.value=NAV.dest||'';
-  DRV_ADDR=NAV.destFull||NAV.dest||'';
-  DRV_POS=(NAV.destPos&&NAV.destPos.lat!=null)?{lat:NAV.destPos.lat,lon:NAV.destPos.lon,name:NAV.dest,full:DRV_ADDR,exact:true}:null;
+  const f=$('#drv-dest');if(f)f.value='';
+  DEST={name:NAV.dest||'',full:NAV.destFull||NAV.dest||'',
+    lat:(NAV.destPos&&NAV.destPos.lat!=null)?+NAV.destPos.lat:null,
+    lon:(NAV.destPos&&NAV.destPos.lon!=null)?+NAV.destPos.lon:null,
+    exact:!!(NAV.destPos&&NAV.destPos.lat!=null)};
+  DRV_ADDR='';DRV_POS=null;
   STOPS=(NAV.stopData&&NAV.stopData.length?NAV.stopData:(NAV.stops||[]).map(n=>({name:n,full:n,lat:null,lon:null,exact:false})))
     .map(x=>({name:x.name,full:x.full||x.name,lat:x.lat!=null?+x.lat:null,lon:x.lon!=null?+x.lon:null,exact:x.exact!==false}));
-  renderStops();drvBottom();draftSave();
+  renderStops();renderFinal();drvBottom();draftSave();
   try{const i=$('#drv-dest');if(i){i.focus();i.select&&i.select()}}catch(e){}
   toast('Edite o destino ou as paradas');
 }
@@ -6995,7 +7028,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=21;
+const WEB_BUILD=24;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
