@@ -2552,9 +2552,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 @keyframes wxFlash{0%,86%,100%{opacity:.25}89%,95%{opacity:1}}
 @keyframes wxFlake{0%{opacity:.35;transform:translateY(-1px)}100%{opacity:0;transform:translateY(3px)}}
 @keyframes wxTwinkle{0%,100%{opacity:.2}50%{opacity:1}}
-#gh-time{display:flex;flex-direction:column;align-items:flex-end;gap:0;background:none;border:0;padding:0;cursor:pointer;color:inherit;line-height:1}
+#gh-time{display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;cursor:pointer;color:inherit;line-height:1}
 #gh-time .hclock{font-size:clamp(15px,1.6vw,20px);color:#EAF6FF;line-height:1}
-#gh-time .hdate{font-size:clamp(8px,.62vw,9.5px);letter-spacing:.12em;text-transform:uppercase;color:#5E7F94;margin-top:3px;line-height:1}
+#gh-time .hdate{display:flex;flex-direction:column;align-items:flex-start;gap:2px;line-height:1}
+#gh-time #gh-day{font-size:clamp(9px,.7vw,10.5px);color:#A9C4D6;letter-spacing:.04em}
+#gh-time #gh-month{font-size:clamp(7px,.54vw,8.5px);letter-spacing:.16em;text-transform:uppercase;color:#5E7F94}
 .clockview{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at 50% 28%,rgba(12,40,62,.97),rgba(3,9,15,.99));backdrop-filter:blur(8px);padding:24px}
 .clockview.on{display:flex;animation:ckIn .2s ease-out}
@@ -2893,7 +2895,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
     <span id="gh-gps" title="GPS sem sinal" aria-label="Sinal GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7 9 3 5 7l4 4"/><path d="m17 11 4 4-4 4-4-4"/><path d="m8 12 4 4 6-6-4-4Z"/><path d="m16 8 3-3"/><path d="M9 21a6 6 0 0 0-6-6"/></svg></span>
     <button id="gh-weather" type="button" aria-label="Clima" title="Clima" style="display:none"></button>
     <button id="gh-obd" type="button" aria-label="Status OBD2" title="Status OBD2"><i class="ico" data-i="engine"></i></button>
-    <button id="gh-time" type="button" aria-label="Relógio e clima" title="Relógio e clima"><span class="hclock" id="gh-clock">--:--</span><span class="hdate" id="gh-date">--</span></button>
+    <button id="gh-time" type="button" aria-label="Relógio e clima" title="Relógio e clima"><span class="hclock" id="gh-clock">--:--</span><span class="hdate" id="gh-date"><span id="gh-day">--</span><span id="gh-month">---</span></span></button>
   </div>
 </header>
 <div id="clockview" class="clockview" role="dialog" aria-modal="true" aria-label="Relógio e clima">
@@ -3505,8 +3507,10 @@ function tick(){const d=new Date();$('#clock').textContent=d.toLocaleTimeString(
  $('#date').textContent=cap(d.toLocaleDateString('pt-BR',{weekday:'short'}))+', '+String(d.getDate()).padStart(2,'0')+' '+cap(d.toLocaleDateString('pt-BR',{month:'short'}));
  const ac=$('#a-clock'); if(ac) ac.textContent=$('#clock').textContent;
  const gc=document.getElementById('gh-clock'); if(gc) gc.textContent=$('#clock').textContent;
- const gd=document.getElementById('gh-date');
- if(gd) gd.textContent=String(d.getDate()).padStart(2,'0')+' '+cap(d.toLocaleDateString('pt-BR',{month:'short'}));
+ const gd=document.getElementById('gh-day');
+ if(gd) gd.textContent=String(d.getDate()).padStart(2,'0');
+ const gm=document.getElementById('gh-month');
+ if(gm) gm.textContent=cap(d.toLocaleDateString('pt-BR',{month:'short'})).replace('.','');
  const ck=document.getElementById('ck-time');
  if(ck&&document.getElementById('clockview').classList.contains('on'))ck.textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
 setInterval(tick,1000);tick();
@@ -7573,7 +7577,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=50;
+const WEB_BUILD=51;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
