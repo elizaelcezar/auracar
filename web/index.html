@@ -2273,6 +2273,16 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   #av-car .ck-btn{flex:1}
 }
 
+
+/* esfera pulsando enquanto a IA fala */
+.orb.speaking{animation:speakPulse .95s ease-in-out infinite}
+@keyframes speakPulse{0%,100%{transform:scale(1);filter:brightness(1)}
+  50%{transform:scale(1.055);filter:brightness(1.09)}}
+.orbwrap.speaking .ring.r1{animation:speakRing 1.5s ease-out infinite;border-color:rgba(150,230,255,.38)}
+.orbwrap.speaking .ring.r2{animation:speakRing 1.5s .18s ease-out infinite;border-color:rgba(150,230,255,.26)}
+.orbwrap.speaking .ring.r3{animation:speakRing 1.5s .36s ease-out infinite;border-color:rgba(150,230,255,.18)}
+@keyframes speakRing{0%{transform:scale(.96);opacity:.8}100%{transform:scale(1.10);opacity:0}}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7365,17 +7375,33 @@ window.__google=payload=>{
 };
 
 /* ---------- AURACAR · voz e intenções ---------- */
+let __speakTimer=null;
+function orbSpeak(on){
+  const w=document.getElementById('orbwrap'),o=document.getElementById('orb');
+  if(w)w.classList.toggle('speaking',!!on);
+  if(o)o.classList.toggle('speaking',!!on);
+  clearTimeout(__speakTimer);
+  if(on)__speakTimer=setTimeout(()=>orbSpeak(false),14000);
+}
 const speakTTS=(txt,after)=>{
-  if(NATSP&&NATSP.speak){try{NATSP.speak(txt)}catch(e){} after&&setTimeout(after,Math.min(5200,900+txt.length*62)); return}
+  if(NATSP&&NATSP.speak){
+    try{NATSP.speak(txt)}catch(e){}
+    orbSpeak(true);
+    setTimeout(()=>orbSpeak(false),Math.min(14000,900+txt.length*70));
+    after&&setTimeout(after,Math.min(5200,900+txt.length*62));
+    return;
+  }
   try{
   if(!('speechSynthesis' in window)){after&&after();return}
   speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(txt);u.lang='pt-BR';
   const vv=__aVoice||aPickVoice();if(vv)u.voice=vv;
   u.rate=0.9;u.pitch=0.95;u.volume=1;
-  u.onend=()=>{after&&after()};u.onerror=()=>{after&&after()};
+  orbSpeak(true);
+  u.onend=()=>{orbSpeak(false);after&&after()};
+  u.onerror=()=>{orbSpeak(false);after&&after()};
   speechSynthesis.speak(u);
-}catch(e){after&&after()}};
+}catch(e){orbSpeak(false);after&&after()}};
 const VOICE_CLIPS={
  'Bom dia! O que você quer fazer?':'voice/greet_morning.mp3',
  'Boa tarde! O que você quer fazer?':'voice/greet_afternoon.mp3',
@@ -7407,11 +7433,12 @@ function playClip(src,txt,after){
     if(!__vclip)__vclip=new Audio();
     if(__vclipSrc!==src){__vclip.pause();__vclip.src=src;__vclip.load();__vclipSrc=src}
     __vclip.currentTime=0;__vclip.volume=1;
-    __vclip.onended=()=>{after&&after()};
-    __vclip.onerror=()=>{speakTTS(txt,after)};
+    orbSpeak(true);
+    __vclip.onended=()=>{orbSpeak(false);after&&after()};
+    __vclip.onerror=()=>{orbSpeak(false);speakTTS(txt,after)};
     const p=__vclip.play();
-    if(p&&p.catch)p.catch(()=>speakTTS(txt,after));
-  }catch(e){speakTTS(txt,after)}
+    if(p&&p.catch)p.catch(()=>{orbSpeak(false);speakTTS(txt,after)});
+  }catch(e){orbSpeak(false);speakTTS(txt,after)}
 }
 const aSpeak=(txt,after)=>{
   const t=(txt||'').trim();
@@ -7679,7 +7706,7 @@ async function aHandle(t){
     try{if(sysMedia()){try{NATM.prev()}catch(e){}}else prevTrack()}catch(e){}
     aSay('Música anterior.');return;
   }
-  if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('O que você quer fazer?');return}
+  if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){orbSpeak(false);try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('O que você quer fazer?');return}
   if(/que horas|horas sao|hora agora|me diga a hora/.test(n)){aTime();return}
   if(/que dia|dia e hoje|data de hoje|qual a data/.test(n)){aDate();return}
   if(/previsao|como (esta|ta) o tempo|clima|vai chover|temperatura la fora|temperatura agora/.test(n)){aWeather();return}
@@ -7770,7 +7797,7 @@ let listening=false,recog=null,firstTap=true;
 function aStart(){
   if(listening&&(recog||(NATSP&&NATSP.listen))){try{recog&&recog.stop()}catch(e){} try{NATSP&&NATSP.stop()}catch(e){} return}
   if(NATSP&&NATSP.listen){
-    listening=true;$('#orbwrap').classList.add('listening');$('#orb').classList.add('listening');
+    orbSpeak(false);listening=true;$('#orbwrap').classList.add('listening');$('#orb').classList.add('listening');
     $('#askq').textContent='Estou ouvindo';
     window.__speech=t=>{listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
       if(t){$('#askq').textContent='\u201c'+t+'\u201d';aIntent(t)}};
