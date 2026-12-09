@@ -7657,7 +7657,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=72;
+const WEB_BUILD=73;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8372,9 +8372,9 @@ const speakTTS=(txt,after)=>{
   speechSynthesis.speak(u);
 }catch(e){orbSpeak(false);after&&after()}};
 const VOICE_CLIPS={
- 'Olá, bom dia! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_morning2.mp3',
- 'Olá, boa tarde! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_afternoon2.mp3',
- 'Olá, boa noite! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_evening2.mp3',
+ 'Olá, bom dia! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_morning3.mp3',
+ 'Olá, boa tarde! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_afternoon3.mp3',
+ 'Olá, boa noite! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_evening3.mp3',
  'Bom dia! O que você quer fazer?':'voice/greet_morning.mp3',
  'Boa tarde! O que você quer fazer?':'voice/greet_afternoon.mp3',
  'Boa noite! O que você quer fazer?':'voice/greet_evening.mp3',
