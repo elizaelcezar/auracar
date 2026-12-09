@@ -2433,6 +2433,18 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-pin{display:block}
 #av-drive .rt-stop .rt-num{font-variant-numeric:tabular-nums}
 
+
+#av-drive .rt-final-edit{width:32px;height:32px;flex:0 0 32px;border-radius:8px;color:#9BE7FF;
+  display:flex;align-items:center;justify-content:center;background:rgba(63,182,255,.08);border:1px solid rgba(63,182,255,.28)}
+#av-drive .rt-final-edit svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+
+
+/* linha do destino: mais espaço para o endereço com os dois botões */
+#av-drive .rt-final{gap:7px}
+#av-drive .rt-final .rt-tag{font-size:8.5px;letter-spacing:.06em;padding:1px 6px}
+#av-drive .rt-final-edit,#av-drive .rt-final-up{width:30px;height:30px;flex:0 0 30px}
+#av-drive .rt-final-edit svg{width:14px;height:14px}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2785,6 +2797,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
         <div class="rt-row rt-final" id="rt-final">
           <span class="rt-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
           <span class="rt-final-txt" id="rt-final-txt"></span>
+          <button class="rt-final-edit" id="rt-final-edit" aria-label="Editar destino"><svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
           <button class="rt-final-up" id="rt-final-up" aria-label="Mudar destino">↑</button>
           <span class="rt-tag">Destino</span>
         </div>
@@ -6231,6 +6244,7 @@ function renderFinal(){
   const f=$('#drv-dest');if(f)f.placeholder=DEST?'Adicionar parada':'Para onde?';
   updateFieldAction();
   const up=$('#rt-final-up');if(up)up.style.display=(DEST&&STOPS.length)?'flex':'none';
+  const ed=$('#rt-final-edit');if(ed)ed.style.display=DEST?'flex':'none';
   const ico=$('#rt-input-ico');
   if(ico){
     if(DEST)ico.innerHTML='<span class="rt-dot"></span>';
@@ -6426,6 +6440,16 @@ $('#drv-stops').onclick=e=>{
   const tmp=STOPS[i];STOPS[i]=STOPS[j];STOPS[j]=tmp;
   renderStops();drvBottom();draftSave();
 };
+$('#rt-final-edit')&&($('#rt-final-edit').onclick=()=>{
+  if(!DEST)return;
+  const f=$('#drv-dest');
+  if(f)f.value=DEST.name||DEST.full||'';
+  DRV_ADDR=DEST.full||DEST.name||'';
+  DRV_POS=(DEST.lat!=null)?{lat:DEST.lat,lon:DEST.lon,name:DEST.name,full:DEST.full,exact:DEST.exact!==false}:null;
+  DEST=null;
+  renderFinal();renderStops();drvBottom();draftSave();
+  try{if(f){f.focus();f.select&&f.select()}}catch(e){}
+});
 $('#rt-final-up')&&($('#rt-final-up').onclick=()=>{
   if(!DEST||!STOPS.length)return;
   const last=STOPS[STOPS.length-1];
@@ -7127,7 +7151,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=37;
+const WEB_BUILD=39;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
