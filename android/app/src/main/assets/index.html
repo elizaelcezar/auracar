@@ -2679,7 +2679,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
           <span class="rt-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
           <input id="drv-dest" placeholder="Para onde?" autocomplete="off">
           <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
-          <button class="nh-ic pri" id="drv-go" aria-label="Buscar"><svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
           <div class="drv-sug" id="drv-sug"></div>
         </div>
         <button class="rt-add" id="nh-addstop"><b>+</b> Adicionar parada</button>
@@ -3921,7 +3920,7 @@ async function drvGo(){
   toast('Abrindo no Google Maps…');
 }
 $('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();drvGo()}});
-$('#drv-go').onclick=()=>drvGo();
+$('#drv-go')&&($('#drv-go').onclick=()=>drvGo());
 let __drvT;
 addEventListener('resize',()=>{if(cur!=='drive')return;clearTimeout(__drvT);
  __drvT=setTimeout(()=>drvRender(drvState.lat,drvState.lon,drvState.z,!!drvDest),150)});
@@ -6932,7 +6931,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=11;
+const WEB_BUILD=12;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
