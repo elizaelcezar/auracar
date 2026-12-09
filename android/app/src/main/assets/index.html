@@ -2335,6 +2335,15 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
  color:#CFE6F5;background:rgba(255,255,255,.04);border:1px solid rgba(96,186,255,.25)}
 #av-drive .nh-active-btn.danger{color:#FFC9C9;border-color:rgba(255,90,90,.35);background:rgba(255,90,90,.08)}
 
+
+/* aviso OBD no padrão visual do app */
+#warnbar{background:rgba(8,20,32,.97);border-color:rgba(96,186,255,.42);color:#EAF6FF}
+#warnbar .wb-dot{background:#9BE7FF;box-shadow:0 0 14px #9BE7FF}
+#warnbar span{color:#8FB2C7}
+#warnbar button{width:44px;height:44px;flex:0 0 44px;border-radius:50%;font-size:21px;opacity:.85;
+  background:rgba(255,255,255,.04);border:1px solid rgba(96,186,255,.18);color:#CFE6F5}
+#warnbar button:active{opacity:1;background:rgba(63,182,255,.14)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -4425,8 +4434,18 @@ $('#drv-chips').onclick=e=>{
   const qk=e.target.closest('[data-quick]');
   if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
     FAV_OPEN=false;renderPlaces();
-    if(p){$('#drv-dest').value=p.name;DRV_ADDR=p.full||p.name;const _num=typedHouseNumber(p.name);DRV_POS=(p.lat!=null&&p.exact!==false&&(!_num||p.exact===true))?{lat:p.lat,lon:p.lon,name:p.name,full:DRV_ADDR,exact:true}:null;hideSug();drvBottom();draftSave();nhClosePanels();
-      try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}}
+    if(p){
+      const apply=()=>{
+        $('#drv-dest').value=p.name;DRV_ADDR=p.full||p.name;
+        const _num=typedHouseNumber(p.name);
+        DRV_POS=(p.lat!=null&&p.exact!==false&&(!_num||p.exact===true))?{lat:p.lat,lon:p.lon,name:p.name,full:DRV_ADDR,exact:true}:null;
+        hideSug();drvBottom();draftSave();nhClosePanels();
+        try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
+      };
+      const cur=($('#drv-dest').value||'').trim();
+      if(cur&&cur!==p.name)askConfirm('Substituir endereço?','Substituir',apply,{danger:false,cancel:'Cancelar'});
+      else apply();
+    }
     else{aAskPlace(kind)}
     return}
   const set=e.target.closest('[data-set]');
@@ -4446,13 +4465,19 @@ $('#drv-chips').onclick=e=>{
     e.stopPropagation();return
   }
   const go=e.target.closest('[data-place]');
-  if(go){const p=placeList()[+go.dataset.place];if(p){FAV_OPEN=false;renderPlaces();
-    $('#drv-dest').value=p.name;hideSug();
-    DRV_ADDR=p.full||p.name;
-    const _num=typedHouseNumber(p.name);
-    DRV_POS=(p.lat!=null&&p.exact!==false&&(!_num||p.exact===true))?{lat:p.lat,lon:p.lon,name:p.name,full:DRV_ADDR,exact:true}:null;
-    drvBottom();draftSave();nhClosePanels();
-    try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
+  if(go){const p=placeList()[+go.dataset.place];if(p){
+    const apply=()=>{
+      FAV_OPEN=false;renderPlaces();
+      $('#drv-dest').value=p.name;hideSug();
+      DRV_ADDR=p.full||p.name;
+      const _num=typedHouseNumber(p.name);
+      DRV_POS=(p.lat!=null&&p.exact!==false&&(!_num||p.exact===true))?{lat:p.lat,lon:p.lon,name:p.name,full:DRV_ADDR,exact:true}:null;
+      drvBottom();draftSave();nhClosePanels();
+      try{$('#av-drive').scrollTo({top:0,behavior:'smooth'})}catch(e){}
+    };
+    const cur=($('#drv-dest').value||'').trim();
+    if(cur&&cur!==p.name)askConfirm('Substituir endereço?','Substituir',apply,{danger:false,cancel:'Cancelar'});
+    else apply();
   }}
 };
 
@@ -6931,7 +6956,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=12;
+const WEB_BUILD=14;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
