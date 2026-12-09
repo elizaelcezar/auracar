@@ -2144,7 +2144,10 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #dg-score{font-family:'Manrope';font-size:clamp(22px,2.6vw,32px);color:#9BE7FF}
 .dg-line{font-size:clamp(11.5px,1.3vw,14px);color:#7FA6C0;line-height:1.4}
 .dg-freeze{padding:10px 14px;border-radius:10px;background:rgba(63,182,255,.06);border:1px solid rgba(63,182,255,.18)}
-.dg-freeze-h{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7FA6C0;margin-bottom:4px}
+.dg-freeze-h{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7FA6C0;margin-bottom:4px}
+.dg-freeze-up{height:30px;padding:0 10px;border-radius:8px;font-family:inherit;font-size:11px;letter-spacing:.04em;text-transform:none;
+  color:#9BE7FF;background:rgba(63,182,255,.1);border:1px solid rgba(63,182,255,.25)}
+.dg-freeze-s{font-size:11px;color:#5E7F94;margin-top:6px}
 .dg-freeze-b{font-size:clamp(12px,1.4vw,15px);color:#CFE6F5;line-height:1.5}
 .dg-code{flex-wrap:wrap}
 .dg-code .dg-tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7FA6C0;border:1px solid rgba(96,186,255,.2);
@@ -2628,6 +2631,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   .dg-actions{gap:6px}
   .dg-actions .hl-btn{font-size:12px;padding:0 8px;height:50px;white-space:nowrap;min-height:50px}
 }
+#av-diag .dg-actions.solo{justify-content:center}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3096,7 +3100,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <div class="dg-head"><span class="dg-k">Falhas</span><span id="dg-count">0</span></div>
       <div id="dg-list" class="dg-list"></div>
       <div id="dg-freeze" class="dg-freeze" style="display:none"></div>
-      <div class="dg-actions"><button class="hl-btn pri" id="dg-connect" style="display:none">Conectar</button><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-freeze-btn">Na falha</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
+      <div class="dg-actions"><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
     </div>
   </div>
 </div>
@@ -3696,7 +3700,7 @@ function setStatus(txt){
  const ao=$('#a-obd');
  if(ao){const c=on?'#4FE0B0':(S.sim!=='off'?'#E9B27C':'#5E7F94');
    ao.innerHTML='<span class="hdot" style="background:'+c+';box-shadow:0 0 10px '+c+'"></span>'+(on?'OBD2 conectado':(S.sim!=='off'?'Demo':'OBD2 desconectado'))}
-  const dc=$('#dg-connect');if(dc)dc.style.display=on?'none':'';
+  try{dgActionsSync()}catch(e){}
   const go=document.getElementById('gh-obd');
   if(go){go.classList.toggle('ok',on);go.classList.toggle('demo',!on&&S.sim!=='off');go.classList.toggle('off',!on&&S.sim==='off');
     const tt=on?'OBD2 conectado':(S.sim!=='off'?'Modo demonstração':'OBD2 desconectado');
@@ -4860,7 +4864,11 @@ function renderFreeze(){
   if(f.ltft!=null)p.push('LTFT '+Math.round(f.ltft)+'%');
   if(f.fuel!=null)p.push('combustível '+Math.round(f.fuel)+'%');
   el.style.display='block';
-  el.innerHTML='<div class="dg-freeze-h">No momento da falha'+(f.dtc?' · '+esc(f.dtc):'')+'</div><div class="dg-freeze-b">'+(p.join(' · ')||'sem dados de freeze frame')+'</div>';
+  el.innerHTML='<div class="dg-freeze-h"><span>Registro no momento da falha'+(f.dtc?' · '+esc(f.dtc):'')+'</span><button type="button" class="dg-freeze-up" id="dg-freeze-up">Atualizar</button></div>'+
+    '<div class="dg-freeze-b">'+(p.join(' · ')||'sem dados de freeze frame')+'</div>'+
+    '<div class="dg-freeze-s">sensores no instante em que o código foi gravado</div>';
+  const up=el.querySelector('#dg-freeze-up');
+  if(up)up.onclick=()=>{if(connected)readFreezeFrame()};
 }
 async function dtcWatch(){
   if(!connected)return;
@@ -7043,9 +7051,15 @@ function diagBuild(){
     return '<div class="dg-cell"><div class="k">'+L[0]+'</div><div class="v"><span id="dg-'+k+'">—</span><small>'+L[1]+'</small></div></div>'}).join('');
   dgRender();
 }
+function dgActionsSync(){
+  const on=connected;
+  const read=$('#dg-read');if(read)read.textContent=on?'Ler falhas':'Conectar';
+  const cl=$('#dg-clear');if(cl)cl.style.display=on?'':'none';
+  const act=document.querySelector('#av-diag .dg-actions');if(act)act.classList.toggle('solo',!on);
+}
 function diagSync(){
   if(!$('#dg-grid'))return;
-  const dc=$('#dg-connect');if(dc)dc.style.display=connected?'none':'';
+  dgActionsSync();
   if(!$('#dg-temp'))diagBuild();
   const live=connected||S.sim!=='off';
   ['rpm','spd','temp','volt','fuel','load','thr','iat','map','timing','maf','oil','stft','ltft','runtime'].forEach(k=>{
@@ -7075,7 +7089,6 @@ function dgRender(){
   }).join(''):'<div class="dg-code" style="color:#44637A">Sem falhas</div>';
   renderFreeze();
 }
-$('#dg-connect').onclick=()=>show('connect');
 $('#dg-read').onclick=async()=>{
   if(!connected){show('connect');return}
   try{
@@ -7086,11 +7099,6 @@ $('#dg-read').onclick=async()=>{
     toast(n?n+' falha(s)':'Nenhuma falha');
   }catch(e){toast('Erro: '+e.message)}
 };
-$('#dg-freeze-btn')&&($('#dg-freeze-btn').onclick=async()=>{
-  if(!connected)return toast('Conecte o OBD2');
-  toast('Lendo freeze frame…');
-  try{await readFreezeFrame();toast(OBD.freeze&&OBD.freeze.dtc?'Freeze frame lido':'Freeze frame indisponível')}catch(e){toast('Erro: '+e.message)}
-});
 $('#dg-clear').onclick=()=>{
   if(!connected){show('connect');return}
   askConfirm('Apagar códigos?','Apagar',async()=>{
@@ -7571,7 +7579,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=61;
+const WEB_BUILD=64;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
