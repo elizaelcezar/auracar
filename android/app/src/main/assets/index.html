@@ -2445,6 +2445,12 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-final-edit,#av-drive .rt-final-up{width:30px;height:30px;flex:0 0 30px}
 #av-drive .rt-final-edit svg{width:14px;height:14px}
 
+
+#av-drive #drv-fav{width:40px;flex:0 0 40px;background:none;border:0;color:#7FA6C0}
+#av-drive #drv-fav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linejoin:round}
+#av-drive #drv-fav.on{color:#FFD479}
+#av-drive #drv-fav.on svg{fill:rgba(255,212,121,.28);stroke:#FFD479}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2791,6 +2797,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
         <div class="rt-row rt-dest">
           <span class="rt-ico" id="rt-input-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
           <input id="drv-dest" placeholder="Para onde?" autocomplete="off">
+          <button class="nh-ic drv-fav" id="drv-fav" aria-label="Favoritar endereço"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><path d="M12 3.6l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17.5l-5.4 2.9 1-6.1L3.2 10l6.1-.9z"/></svg></button>
           <button class="nh-ic" id="drv-mic" aria-label="Falar destino"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
           <div class="drv-sug" id="drv-sug"></div>
         </div>
@@ -2806,7 +2813,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
     <div class="nh-actions nh-route-actions" id="nh-routeactions">
       <button class="nh-saveroute" id="nh-saveroute" aria-label="Salvar rota"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg></button>
-      <button class="nh-saveroute" id="drv-save" aria-label="Salvar endereço"><svg viewBox="0 0 24 24"><path d="M12 3l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.9 6.1 21l1.2-6.5L2.5 9.9 9.1 9z"/></svg></button>
       <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Google Maps</span></button>
     </div>
 
@@ -4071,6 +4077,7 @@ function drvVoiceAsk(){
   if(DEST||(($('#drv-dest').value||'').trim())||STOPS.length)return;
   aSpeak('Para onde vamos?',()=>setTimeout(()=>{if(cur==='drive'&&!drvListening)drvListenStart()},300));
 }
+$('#drv-fav')&&($('#drv-fav').onclick=()=>{clearTimeout(__drvVoiceT);favCurrent()});
 $('#drv-mic').onclick=()=>{
   clearTimeout(__drvVoiceT);
   const q=($('#drv-dest').value||'').trim();
@@ -4520,6 +4527,29 @@ function saveCurrentPlace(){
     n3Geocode(v).then(g=>{if(g&&g.lat!=null){item.lat=g.lat;item.lon=g.lon;item.exact=true;store.set(PL_KEY,list)}})
   }
 }
+function favCurrent(){
+  const f=$('#drv-dest');
+  let v=(f&&f.value||'').trim();
+  let full=DRV_ADDR||v;
+  let pos=(DRV_POS&&DRV_POS.name===v)?DRV_POS:null;
+  if(!v&&DEST){v=DEST.name||DEST.full||'';full=DEST.full||v;pos=DEST}
+  if(!v)return toast('Digite um endereço para favoritar');
+  const list=placeList();
+  if(!list.some(x=>(x.name||'').toLowerCase()===v.toLowerCase())){
+    const ok=!!(pos&&pos.exact!==false&&pos.lat!=null);
+    list.push({name:v,full,at:Date.now(),lat:ok?pos.lat:null,lon:ok?pos.lon:null,exact:ok});
+    store.set(PL_KEY,list.slice(-30));
+    if(!ok&&!typedHouseNumber(v))n3Geocode(v).then(g=>{if(g&&g.lat!=null){const it=list[list.length-1];if(it&&it.name===v){it.lat=g.lat;it.lon=g.lon;it.exact=true;store.set(PL_KEY,list)}}}).catch(()=>{});
+  }
+  updateFavState();renderPlaces();
+  toast('Favorito salvo');
+}
+function updateFavState(){
+  const b=$('#drv-fav');if(!b)return;
+  const v=((($('#drv-dest')&&$('#drv-dest').value)||'').trim()||(DEST&&(DEST.name||DEST.full))||'').toLowerCase();
+  const on=!!v&&placeList().some(x=>(x.name||'').toLowerCase()===v);
+  b.classList.toggle('on',on);
+}
 function quickRow(kind,label,p){
   const ico=kind==='home'
     ?'<svg class="stroke" viewBox="0 0 24 24"><path d="M4 11.2L12 4l8 7.2"/><path d="M6.6 10.4V20h10.8v-9.6"/><path d="M10.4 20v-5.2h3.2V20"/></svg>'
@@ -4543,7 +4573,6 @@ function renderPlaces(){
   const nf=(store.get('mm_home',null)?1:0)+(store.get('mm_work',null)?1:0)+list.length;
   const cnt=$('#nh-favn');if(cnt)cnt.textContent=nf?String(nf):'';
 }
-$('#drv-save').onclick=()=>{const v=($('#drv-dest').value||'').trim();if(!v)return toast('Digite um endereço para salvar');saveCurrentPlace();toast('Endereço salvo');};
 $('#drv-chips').onclick=e=>{
   const qk=e.target.closest('[data-quick]');
   if(qk){const kind=qk.dataset.quick;const p=store.get(kind==='home'?'mm_home':'mm_work',null);
@@ -6510,6 +6539,7 @@ $('#drv-sug').onclick=e=>{
 $('#drv-dest').addEventListener('input',e=>{
   clearTimeout(__drvVoiceT);
   clearTimeout(window.__draftT);window.__draftT=setTimeout(()=>{try{draftSave()}catch(_){}},350);
+  updateFavState();
   const q=e.target.value.trim();drvBottom();DRV_POS=null;DRV_ADDR='';
   if(FAV_OPEN){FAV_OPEN=false;renderPlaces()}
   clearTimeout(__sugT);
@@ -7151,7 +7181,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=39;
+const WEB_BUILD=40;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
