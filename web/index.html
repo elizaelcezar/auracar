@@ -2346,6 +2346,16 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   background:rgba(255,255,255,.04);border:1px solid rgba(96,186,255,.18);color:#CFE6F5}
 #warnbar button:active{opacity:1;background:rgba(63,182,255,.14)}
 
+
+#av-drive .rt-stop.dest .rt-num{background:rgba(255,90,90,.2);color:#FFC9C9;border:1px solid rgba(255,90,90,.4)}
+#av-drive .rt-stop.dest .rt-txt{color:#EAF6FF}
+#av-drive .rt-tag{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:#FFC9C9;
+  border:1px solid rgba(255,90,90,.35);border-radius:999px;padding:1px 7px;flex:0 0 auto}
+#av-drive .rt-move{display:flex;gap:2px;flex:0 0 auto}
+#av-drive .rt-move button{width:28px;height:28px;border-radius:8px;color:#7FA6C0;font-size:14px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.12)}
+#av-drive .rt-move button:disabled{opacity:.25}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -6130,6 +6140,8 @@ function drvBottom(){
   const act=$('#nh-routeactions');if(act)act.classList.toggle('show',has);
   const btn=$('#drv-navbtn');if(btn)btn.classList.toggle('show',has);
   const sw=$('#rt-swap');if(sw)sw.style.display=(STOPS.length&&q)?'flex':'none';
+  const f=$('#drv-dest');if(f)f.placeholder=STOPS.length?'Adicionar destino':'Para onde?';
+  try{renderStops()}catch(e){}
   if(!q)hideSug();
 }
 let __nhPanel=null;
@@ -6263,9 +6275,30 @@ function addStop(){
 }
 function renderStops(){
   const el=$('#drv-stops');if(!el)return;
-  el.innerHTML=STOPS.map((s,i)=>'<div class="rt-stop"><span class="rt-num">'+(i+1)+'</span><span class="rt-txt">'+esc(s.name)+'</span><button class="rt-x" data-stopdel="'+i+'" aria-label="Remover parada">×</button></div>').join('');
+  const q=($('#drv-dest').value||'').trim();
+  const destIdx=(!q&&STOPS.length)?STOPS.length-1:-1;
+  el.innerHTML=STOPS.map((s,i)=>'<div class="rt-stop'+(i===destIdx?' dest':'')+'">'+
+    '<span class="rt-num">'+(i===destIdx?'●':(i+1))+'</span>'+
+    '<span class="rt-txt">'+esc(s.name)+'</span>'+
+    (i===destIdx?'<span class="rt-tag">Destino</span>':'')+
+    '<span class="rt-move">'+
+      '<button data-stopup="'+i+'" aria-label="Mover para cima"'+(i===0?' disabled':'')+'>↑</button>'+
+      '<button data-stopdown="'+i+'" aria-label="Mover para baixo"'+(i===STOPS.length-1?' disabled':'')+'>↓</button>'+
+    '</span>'+
+    '<button class="rt-x" data-stopdel="'+i+'" aria-label="Remover parada">×</button></div>').join('');
 }
-$('#drv-stops').onclick=e=>{const d=e.target.closest('[data-stopdel]');if(d){STOPS.splice(+d.dataset.stopdel,1);renderStops();drvBottom();draftSave()}};
+$('#drv-stops').onclick=e=>{
+  const d=e.target.closest('[data-stopdel]');
+  if(d){STOPS.splice(+d.dataset.stopdel,1);renderStops();drvBottom();draftSave();return}
+  const up=e.target.closest('[data-stopup]');
+  const dn=e.target.closest('[data-stopdown]');
+  const b=up||dn;if(!b)return;
+  const i=+(up?up.dataset.stopup:dn.dataset.stopdown);
+  const j=i+(up?-1:1);
+  if(j<0||j>=STOPS.length)return;
+  const tmp=STOPS[i];STOPS[i]=STOPS[j];STOPS[j]=tmp;
+  renderStops();drvBottom();draftSave();
+};
 $('#rt-swap')&&($('#rt-swap').onclick=()=>{
   const q=($('#drv-dest').value||'').trim();
   if(!q||!STOPS.length)return;
@@ -6962,7 +6995,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=18;
+const WEB_BUILD=20;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
