@@ -3082,7 +3082,7 @@ thermo:'<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v8
 battery:'<rect x="5" y="6" width="14" height="16" rx="2.5"/><path d="M9 2.5h6V6H9z"/><path d="M12 11v6M9 14h6"/>',
 fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M6 8h6"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V8l-3-3"/>',
 road:'<path d="M6 21L10 3M18 21L14 3"/><path d="M12 5v3M12 11v3M12 17v3"/>',
-carfront:'<path fill-rule="evenodd" style="fill:currentColor;stroke:none" d="M4 11.2 6.2 6.1C6.8 4.8 8 4 9.4 4h5.2c1.4 0 2.6.8 3.2 2.1L20 11.2c1.2.4 2 1.6 2 2.9V19c0 .8-.7 1.5-1.5 1.5h-1.7c-.8 0-1.5-.7-1.5-1.5v-1H6.7v1c0 .8-.7 1.5-1.5 1.5H4.5C3.7 20.5 3 19.8 3 19v-4.9c0-1.3.8-2.5 2-2.9zM8.3 7.1 7.4 10h9.2l-.9-2.9c-.2-.7-.8-1.1-1.5-1.1H9.8c-.7 0-1.3.4-1.5 1.1zM7.3 12.7a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4zM16.7 12.7a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4zM9.3 16.7h5.4v1.9H9.3z"/><path style="fill:currentColor;stroke:none" d="M2.2 19h3.6v2.1c0 .3-.2.5-.5.5H3.1c-.5 0-.9-.4-.9-.9zM22 19h-3.6v2.1c0 .3.2.5.5.5h2.2c.5 0 .9-.4.9-.9z"/>',
+carfront:'<svg viewBox="32 78 86 74" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;fill:currentColor;stroke:none"><path fill-rule="evenodd" clip-rule="evenodd" d="M36.76 133.22C36.76 133.22 34.86 116.88 34.9 114.93C35.04 108.54 37.06 104.8 41.32 103.5C42.32 100.5 44.12 95.3599 45.44 92.2599C47.89 86.5099 52.29 80.6299 66.44 80.6299H83.09C94.75 80.6299 100.51 84.1299 104.32 93.5399C105.59 96.6899 107.14 101.08 108.16 104.04C112.49 105.83 114.53 109.8 114.53 115.31C114.53 117.31 113.53 132.65 113.53 132.65L36.76 133.22ZM50.17 126.71C60.6 126.71 60.67 110.4 49.99 110.4C39.31 110.4 38.75 126.71 50.17 126.71ZM97.94 96.7099C95.02 89.5199 92.45 87.4399 83.09 87.4399H66.4C55.19 87.4399 53.52 91.4399 51.78 95.5299C50.95 97.5299 49.89 100.4 48.98 102.99C60.28 102.99 90.34 102.88 100.29 102.99C99.51 100.79 98.67 98.5099 97.94 96.6999V96.7099ZM100.31 112.45C92.31 112.45 91.88 124.68 100.45 124.68C108.27 124.67 108.32 112.44 100.31 112.44V112.45ZM55.57 142.71C55.57 149.58 36.79 149.58 36.79 142.71V137.54L55.57 136.9V142.71ZM113.57 142.71C113.57 149.58 95.57 149.58 95.57 142.71V137.11L113.57 137.5V142.71Z" style="fill:currentColor;stroke:none"/></svg>',
 gauge:'<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 14l4-5"/><circle cx="12" cy="14" r="1.2"/><path d="M12 6v1.5M6 9l1 1M18 9l-1 1"/>',
 nav:'<path d="M3 11l18-8-8 18-2-8z"/>',
 music:'<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
@@ -6995,7 +6995,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=20;
+const WEB_BUILD=21;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
