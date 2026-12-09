@@ -63,6 +63,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .zone.crit{fill:rgba(255,59,59,.55);stroke:#ff3b3b;stroke-dasharray:none;animation:pulse 1.1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 #alertbtn.pulse{animation:pulse 1.1s ease-in-out infinite}
+#alertbtn{display:flex;align-items:center;justify-content:center}
+#alertbtn .ico{display:block;margin:0}
 #alertcnt{position:absolute;top:-4px;right:-10px;min-width:24px;height:24px;border-radius:12px;font-size:16px;font-weight:700;color:#000;display:none;align-items:center;justify-content:center;padding:0 6px}
 .bl{top:38px;width:200px}.bl .k{font-size:22px;color:#9fb0cd}.bl .v{font-size:54px;font-weight:600;margin-top:4px}.bl small{font-size:26px;color:#c3d0e8;font-weight:400;margin-left:4px}
 .vdiv{width:2px;height:120px;top:26px;background:linear-gradient(180deg,transparent,rgba(60,140,255,.7),transparent)}
@@ -2453,6 +2455,28 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive #drv-fav.on{color:#FFD479}
 #av-drive #drv-fav.on svg{fill:rgba(255,212,121,.28);stroke:#FFD479}
 
+
+/* diagnóstico cabe na tela (sem rolar a página) */
+@media (max-aspect-ratio:1/1){
+  .diagv{gap:10px;overflow:hidden;padding-bottom:10px}
+  .diagv .cv-head{padding-bottom:8px}
+  .diagv .dg-health{padding:2px 2px 0;gap:1px}
+  .diagv .dg-grid{grid-template-columns:repeat(4,1fr);margin-top:4px}
+  .diagv .dg-cell{padding:8px 6px}
+  .diagv .dg-cell .k{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .diagv .dg-cell .v{font-size:clamp(16px,4.4vw,23px);margin-top:2px;letter-spacing:-.02em}
+  .diagv .dg-cell .v small{font-size:8.5px;margin-left:2px}
+  .diagv .dg-dtc{flex:1;min-height:0;gap:6px}
+  .diagv .dg-list{flex:1;min-height:0;max-height:none}
+  .diagv .dg-actions{margin-top:0}
+  .diagv .dg-code{padding:7px 10px;font-size:12px}
+}
+
+
+#gh-gps{display:flex;align-items:center;justify-content:center;color:#42647a;opacity:.8;transition:color .2s,opacity .2s}
+#gh-gps svg{width:clamp(14px,1.35vw,17px);height:clamp(14px,1.35vw,17px);display:block}
+#gh-gps.on{color:#4FE0B0;opacity:1;filter:drop-shadow(0 0 6px rgba(79,224,176,.7))}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2737,6 +2761,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <button id="gh-dl" class="hacc hdl" aria-label="Baixar APK" title="Baixar o aplicativo Android">
       <svg viewBox="0 0 24 24"><path d="M12 3.2v11.6"/><path d="M7.6 10.6L12 15l4.4-4.4"/><path d="M4.2 19.6h15.6"/></svg>
     </button>
+    <span id="gh-gps" title="GPS sem sinal" aria-label="Sinal GPS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 7 9 3 5 7l4 4"/><path d="m17 11 4 4-4 4-4-4"/><path d="m8 12 4 4 6-6-4-4Z"/><path d="m16 8 3-3"/><path d="M9 21a6 6 0 0 0-6-6"/></svg></span>
     <span id="gh-obd"><span class="hdot"></span><span id="gh-obdtxt">OBD2</span></span>
     <span class="hclock" id="gh-clock">--:--</span>
   </div>
@@ -3743,17 +3768,26 @@ $('#c-import').onclick=async()=>{
 };
 
 /* ---------- GPS / navegação ---------- */
-let gpsId=null,lastMap=null;
+let gpsId=null,lastMap=null,__gpsSeen=0;
+function gpsSignal(on){
+  const el=document.getElementById('gh-gps');if(!el)return;
+  el.classList.toggle('on',!!on);
+  el.title=on?'GPS com sinal':'GPS sem sinal';
+  el.setAttribute('aria-label',on?'GPS com sinal':'GPS sem sinal');
+  if(on)__gpsSeen=Date.now();
+}
+setInterval(()=>{if(__gpsSeen&&Date.now()-__gpsSeen>15000)gpsSignal(false)},5000);
 function startGPS(){
  if(gpsId!==null||!navigator.geolocation)return;
  gpsId=navigator.geolocation.watchPosition(p=>{
+  gpsSignal(true);
   const{latitude:la,longitude:lo,speed,heading}=p.coords;
   $('#g-spd').textContent=speed!=null?Math.round(speed*3.6):'--';
   $('#g-hdg').textContent=heading!=null&&!isNaN(heading)?['N','NE','L','SE','S','SO','O','NO'][Math.round(heading/45)%8]+' '+Math.round(heading)+'°':'--';
   $('#g-pos').textContent=la.toFixed(5)+', '+lo.toFixed(5);
-  if(!lastMap||Math.abs(lastMap[0]-la)+Math.abs(lastMap[1]-lo)>0.002){lastMap=[la,lo];
+  if(cur==='nav'&&(!lastMap||Math.abs(lastMap[0]-la)+Math.abs(lastMap[1]-lo)>0.002)){lastMap=[la,lo];
    $('#mapframe').src=`https://www.google.com/maps?q=${la},${lo}&z=15&output=embed`}
- },e=>toast('GPS: '+e.message),{enableHighAccuracy:true,maximumAge:2000});
+ },e=>{gpsSignal(false);toast('GPS: '+e.message)},{enableHighAccuracy:true,maximumAge:2000});
 }
 $('#gps-on').onclick=()=>{startGPS();toast('Solicitando localização…')};
 $('#go-gmaps').onclick=()=>{const q=$('#dest').value.trim();if(!q)return toast('Digite o destino');const mapUrl='https://www.google.com/maps?q='+encodeURIComponent(q)+'&output=embed';if(cur==='nav')$('#mapframe').src=mapUrl;extOpen('https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(q),'_blank')};
@@ -7183,7 +7217,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=41;
+const WEB_BUILD=42;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8371,6 +8405,7 @@ else{
   requestAnimationFrame(()=>requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}}));
   setTimeout(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}},1600);
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
+  setTimeout(()=>{try{startGPS()}catch(e){}},900);
   try{
     if(store.get('mm_profile')&&!store.get(VEH_KEY)&&!store.get('mm_veh_skip'))setTimeout(()=>{try{vehOpen()}catch(e){}},2600);
   }catch(e){}
