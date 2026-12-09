@@ -2202,7 +2202,9 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 }
 
 
-.trow .tdel{width:30px;height:30px;flex:0 0 30px;margin-left:2px;border-radius:50%;color:#6E8CA0;font-size:17px;line-height:1}
+.trow .tdel{width:30px;height:30px;flex:0 0 30px;margin-left:2px;padding:0;border-radius:50%;color:#6E8CA0;
+  display:flex;align-items:center;justify-content:center;line-height:0}
+.trow .tdel svg{width:13px;height:13px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .trow .tdel:active{color:#FFB4B4;background:rgba(255,90,90,.12)}
 
 
@@ -4213,7 +4215,7 @@ function renderTrips(){
     const dest=t.dest?('<span class="tdest">'+esc(t.dest)+'</span>'):('<span>'+date+'</span>');
     return '<div class="trow'+(t.dest?' clickable':'')+'"'+(t.dest?' data-dest="'+encodeURIComponent(t.dest)+'"':'')+'>'+dest+
       '<b>'+fmtKm(t.km)+'</b><span>'+fmtDur(t.moving)+'</span><span class="tm">'+(t.l100!=null?t.l100.toString().replace('.',',')+' L/100':(t.fuelL?t.fuelL.toString().replace('.',',')+' L':'—'))+'</span>'+
-      '<button class="tdel" data-tripdel="'+list.indexOf(t)+'" aria-label="Excluir viagem">×</button></div>'
+      '<button class="tdel" data-tripdel="'+list.indexOf(t)+'" aria-label="Excluir viagem"><svg viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>'
   }).join(''):'<div class="trow"><span class="empty">Sem histórico</span></div>';
 }
 setInterval(()=>{if(TRIP){
@@ -7181,7 +7183,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=40;
+const WEB_BUILD=41;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
