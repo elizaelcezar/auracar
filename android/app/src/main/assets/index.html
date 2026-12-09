@@ -4287,6 +4287,8 @@ const AURA_VOICES=[
   {id:'francisca',name:'Francisca · Brasil'},
   {id:'thalita',name:'Thalita · Brasil'},
   {id:'raquel',name:'Raquel · Portugal'},
+  {id:'google',name:'Google · Brasil'},
+  {id:'googlept',name:'Google · Portugal'},
   {id:'system',name:'Voz do sistema'}
 ];
 function auraVoiceText(){
@@ -7697,7 +7699,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=74;
+const WEB_BUILD=75;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
