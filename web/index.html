@@ -2426,6 +2426,13 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-final .rt-ico{background:#2A1218;border:1px solid rgba(255,90,90,.5)}
 #av-drive .rt-final .rt-pin{width:15px;height:15px}
 
+
+#av-drive .rt-mid.empty{min-height:0;height:0;padding:0;margin:0;overflow:hidden}
+#av-drive .rt-mid.empty + .rt-dest{margin-top:4px}
+#av-drive .rt-origin .rt-ico,#av-drive .rt-dest .rt-ico,#av-drive .rt-final .rt-ico,#av-drive .rt-stop .rt-num{display:grid;place-items:center;line-height:1;padding:0}
+#av-drive .rt-pin{display:block}
+#av-drive .rt-stop .rt-num{font-variant-numeric:tabular-nums}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -6397,6 +6404,7 @@ function addStop(){
 }
 function renderStops(){
   const el=$('#drv-stops');if(!el)return;
+  const mid=document.querySelector('#av-drive .rt-mid');if(mid)mid.classList.toggle('empty',!STOPS.length);
   el.innerHTML=STOPS.map((s,i)=>'<div class="rt-stop">'+
     '<span class="rt-num">'+(i+1)+'</span>'+
     '<span class="rt-txt">'+esc(s.name)+'</span>'+
@@ -7119,7 +7127,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=36;
+const WEB_BUILD=37;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
