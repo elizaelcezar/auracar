@@ -2762,7 +2762,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   <h2>Mais funções</h2>
   <div class="grid3">
     <button class="tile" data-go="trip"><i class="ico" data-i="road"></i>Computador de bordo</button>
-    <button class="tile" data-go="health"><i class="ico" data-i="engine"></i>Dados e falhas OBD2</button>
+    <button class="tile" data-go="diag"><i class="ico" data-i="engine"></i>Dados e falhas OBD2</button>
     <button class="tile" data-go="settings"><i class="ico" data-i="gear"></i>Configurações OBD2</button>
     <button class="tile" id="t-full"><i class="ico" data-i="full"></i>Tela cheia</button>
     <button class="tile" id="t-wake"><i class="ico" data-i="bulb"></i>Manter tela ligada: <span id="wk">não</span></button>
@@ -2876,7 +2876,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 <!-- TABS -->
 <div id="tabs">
   <button class="tab on" data-go="vehicle"><i class="ico" data-i="gauge"></i>Painel</button>
-  <button class="tab" data-go="health"><i class="ico" data-i="engine"></i>Diagnóstico</button>
+  <button class="tab" data-go="diag"><i class="ico" data-i="engine"></i>Diagnóstico</button>
   <button class="tab" data-go="trip"><i class="ico" data-i="road"></i>Viagem</button>
   <button class="tab" data-go="drive"><i class="ico" data-i="nav"></i>Maps</button>
   <button class="tab" data-go="listen"><i class="ico" data-i="music"></i>YouTube Music</button>
@@ -2960,7 +2960,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
     <button class="opt" data-go="drive"><i class="ico" data-i="nav"></i><span class="opt-t"><span class="lbl">Navegar</span><small class="opt-sub" id="opt-nav-sub"></small></span></button>
     <button class="opt" data-go="listen"><i class="ico" data-i="music"></i><span class="opt-t"><span class="lbl">Mídia</span><small class="opt-sub" id="opt-media-sub"></small></span></button>
     <button class="opt" data-go="car"><i class="ico" data-i="carfront"></i><span class="opt-t"><span class="lbl">Veículo</span></span></button>
-    <button class="opt" data-go="health"><i class="ico" data-i="engine"></i><span class="opt-t"><span class="lbl">Diagnóstico</span></span></button>
+    <button class="opt" data-go="diag"><i class="ico" data-i="engine"></i><span class="opt-t"><span class="lbl">Diagnóstico</span></span></button>
   </div>
 
   </div>
@@ -3133,7 +3133,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       </div>
       <div class="ck-actions">
         <button class="ck-btn" id="cv-trips-btn">Viagens</button>
-        <button class="ck-btn" data-go="health">Diagnóstico</button>
+        <button class="ck-btn" data-go="diag">Diagnóstico</button>
       </div>
     </div>
 
@@ -3143,34 +3143,6 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
     </div>
   </div>
 </div>
-
-<!-- AV · DIAGNOSTICAR -->
-<div class="airview" id="av-health">
-  <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
-  <div class="hl">
-    <div class="hl-head">
-      <div><div class="hl-k">Diagnóstico OBD2</div><div class="hl-h" id="hl-title">Verificando o carro</div>
-        <div class="hl-s" id="hl-sub" style="font-size:12px;color:#5E7F94;margin-top:8px">conecte para ler o carro</div></div>
-    </div>
-    <div class="hl-score" id="hl-scorebox">
-      <div class="hs-n" id="hl-score">—</div>
-      <div class="hs-i"><b id="hl-verdict">Conecte para avaliar</b><span id="hl-issues">—</span><span id="hl-ready"></span></div>
-    </div>
-    <div class="hl-grid" id="hl-grid">
-      <div class="hl-cell"><div class="k">Temperatura do motor</div><div class="v"><span id="hl-temp">—</span><small>°C</small></div><div class="bar"><i id="hl-tempbar" style="width:0"></i></div></div>
-      <div class="hl-cell"><div class="k">Bateria</div><div class="v"><span id="hl-volt">—</span><small>V</small></div><div class="bar"><i id="hl-voltbar" style="width:0"></i></div></div>
-      <div class="hl-cell"><div class="k">Combustível</div><div class="v"><span id="hl-fuel">—</span><small>%</small></div><div class="bar"><i id="hl-fuelbar" style="width:0"></i></div></div>
-      <div class="hl-cell"><div class="k">Carga do motor</div><div class="v"><span id="hl-load">—</span><small>%</small></div><div class="bar"><i id="hl-loadbar" style="width:0"></i></div></div>
-    </div>
-    <div class="hl-foot">
-      <div class="hl-dtc"><div class="a" id="hl-dtc-a">Sem falhas</div></div>
-      <button class="hl-btn pri" id="hl-scan">Ler códigos</button>
-      <button class="hl-btn" data-go="diag">Detalhes</button>
-    </div>
-  </div>
-</div>
-
-
 
 <div id="warnbar">
   <span class="wb-dot"></span>
@@ -3466,6 +3438,7 @@ const HIST=[];
 const AIRVIEWS=['drive','listen','health','car','connect','diag'];
 function show(n,opts){
   opts=opts||{};
+  if(n==='health')n='diag';
   if(cur==='drive'&&n!=='drive'){clearTimeout(__drvVoiceT);try{drvListenStop()}catch(e){}}
   try{if(n&&!opts.noSave)store.set('mm_view',n)}catch(e){}
   if(!opts.back&&cur&&cur!==n){if(HIST[HIST.length-1]!==cur)HIST.push(cur);if(HIST.length>40)HIST.shift()}
@@ -4336,15 +4309,6 @@ function hlSync(){
   }
   healthUi();
 }
-$('#hl-scan').onclick=async()=>{
-  if(!connected){show('connect');return}
-  try{
-    const codes=parseDTC(await OBD.send('03',10000));
-    if(codes.length){$('#hl-dtc-a').textContent=codes.length+' código'+(codes.length>1?'s':'')+' de falha';
-      $('#hl-dtc-b').textContent=codes.map(c=>c.code||c).join(' · ');}
-    else{$('#hl-dtc-a').textContent='Nenhuma falha ativa';$('#hl-dtc-b').textContent='leitura concluída agora';}
-  }catch(e){$('#hl-dtc-a').textContent='Não foi possível ler';$('#hl-dtc-b').textContent=e.message}
-};
 $('#ls-ytm').onclick=()=>extOpen('https://music.youtube.com','_blank','noopener');
 $('#ls-play').onclick=()=>togglePlay();
 $('#ls-prev').onclick=()=>prevTrack();
@@ -7599,7 +7563,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=58;
+const WEB_BUILD=59;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
