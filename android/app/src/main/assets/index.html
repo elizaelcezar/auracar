@@ -2454,6 +2454,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive #drv-fav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linejoin:round}
 #av-drive #drv-fav.on{color:#FFD479}
 #av-drive #drv-fav.on svg{fill:rgba(255,212,121,.28);stroke:#FFD479}
+#av-drive #drv-fav:disabled,#av-drive #drv-fav.disabled{color:#3E5A6C;opacity:.5;cursor:default}
 
 
 /* diagnóstico cabe na tela (sem rolar a página) */
@@ -2554,10 +2555,8 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 @keyframes wxTwinkle{0%,100%{opacity:.2}50%{opacity:1}}
 #gh-time{display:flex;align-items:stretch;gap:8px;background:none;border:0;padding:0;cursor:pointer;color:inherit;line-height:1}
 #gh-time .hclock{font-size:clamp(15px,1.6vw,20px);color:#EAF6FF;line-height:1}
-#gh-time .hdate{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;line-height:1}
-#gh-time #gh-day,#gh-time #gh-month{font-size:clamp(7.5px,.62vw,9.5px);line-height:1;letter-spacing:.08em;text-transform:uppercase}
-#gh-time #gh-day{color:#A9C4D6}
-#gh-time #gh-month{color:#5E7F94}
+#gh-time .hdate{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;line-height:1}
+#gh-time #gh-day,#gh-time #gh-month{font-size:clamp(8px,.64vw,9.5px);line-height:1;letter-spacing:.06em;text-transform:uppercase;color:#8FAFC2}
 .clockview{position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at 50% 28%,rgba(12,40,62,.97),rgba(3,9,15,.99));backdrop-filter:blur(8px);padding:24px}
 .clockview.on{display:flex;animation:ckIn .2s ease-out}
@@ -4928,7 +4927,6 @@ function favCurrent(){
   let v=(f&&f.value||'').trim();
   let full=DRV_ADDR||v;
   let pos=(DRV_POS&&DRV_POS.name===v)?DRV_POS:null;
-  if(!v&&DEST){v=DEST.name||DEST.full||'';full=DEST.full||v;pos=DEST}
   if(!v)return toast('Digite um endereço para favoritar');
   const list=placeList();
   if(!list.some(x=>(x.name||'').toLowerCase()===v.toLowerCase())){
@@ -4942,8 +4940,11 @@ function favCurrent(){
 }
 function updateFavState(){
   const b=$('#drv-fav');if(!b)return;
-  const v=((($('#drv-dest')&&$('#drv-dest').value)||'').trim()||(DEST&&(DEST.name||DEST.full))||'').toLowerCase();
-  const on=!!v&&placeList().some(x=>(x.name||'').toLowerCase()===v);
+  const v=((($('#drv-dest')&&$('#drv-dest').value)||'').trim());
+  const has=!!v;
+  b.disabled=!has;
+  b.classList.toggle('disabled',!has);
+  const on=has&&placeList().some(x=>(x.name||'').toLowerCase()===v.toLowerCase());
   b.classList.toggle('on',on);
 }
 function quickRow(kind,label,p){
@@ -6668,6 +6669,7 @@ function renderFinal(){
   if(txt)txt.textContent=DEST?(DEST.name||DEST.full||''):'';
   const f=$('#drv-dest');if(f)f.placeholder=DEST?'Adicionar parada':'Para onde?';
   updateFieldAction();
+  updateFavState();
   const up=$('#rt-final-up');if(up)up.style.display=(DEST&&STOPS.length)?'flex':'none';
   const ed=$('#rt-final-edit');if(ed)ed.style.display=DEST?'flex':'none';
   const ico=$('#rt-input-ico');
@@ -7578,7 +7580,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=52;
+const WEB_BUILD=54;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
