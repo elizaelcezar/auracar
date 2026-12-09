@@ -1056,7 +1056,7 @@ body{text-rendering:optimizeLegibility}
 .dg-head{display:flex;justify-content:space-between;align-items:baseline}
 .dg-k{font-size:clamp(10px,1.2vw,14px);letter-spacing:.18em;color:#5E7F94;text-transform:uppercase}
 #dg-count{font-family:'Manrope';font-size:clamp(20px,2.4vw,30px);color:#EAF6FF}
-.dg-list{display:flex;flex-direction:column;gap:6px;max-height:160px;overflow-y:auto}
+.dg-list{display:flex;flex-direction:column;gap:6px;max-height:min(46vh,420px);overflow-y:auto}
 .dg-code{display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.03);
  border:1px solid rgba(96,186,255,.12);font-size:clamp(12px,1.4vw,16px);color:#CFE6F5}
 .dg-code b{color:#FFC9C9;font-weight:500}
@@ -2121,6 +2121,28 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   #av-drive .nh-act{font-size:11.5px;gap:5px}
   #av-drive .nh-go{min-width:0;width:100%}
 }
+
+.hl-score{display:flex;align-items:center;gap:14px;padding:clamp(10px,1.6vmin,16px) clamp(14px,2vmin,20px);
+  border-radius:16px;background:rgba(8,20,32,.55);border:1px solid rgba(96,186,255,.14)}
+.hl-score .hs-n{font-size:clamp(30px,4.4vmin,44px);font-weight:200;line-height:1;color:#9BE7FF;min-width:1.8em;text-align:center}
+.hl-score .hs-i{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hl-score .hs-i b{font-weight:500;font-size:clamp(13px,1.5vmin,16px);color:#EAF6FF}
+.hl-score .hs-i span{font-size:clamp(10.5px,1.2vmin,12.5px);color:#7FA6C0;line-height:1.35}
+.hl-score.bad .hs-n{color:#FFC9C9}.hl-score.warn .hs-n{color:#FFE0A6}
+.dg-health{display:flex;flex-direction:column;gap:2px;padding:10px 2px 6px}
+.dg-health .dg-head{align-items:center}
+#dg-score{font-family:'Manrope';font-size:clamp(22px,2.6vw,32px);color:#9BE7FF}
+.dg-line{font-size:clamp(11.5px,1.3vw,14px);color:#7FA6C0;line-height:1.4}
+.dg-freeze{padding:10px 14px;border-radius:10px;background:rgba(63,182,255,.06);border:1px solid rgba(63,182,255,.18)}
+.dg-freeze-h{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#7FA6C0;margin-bottom:4px}
+.dg-freeze-b{font-size:clamp(12px,1.4vw,15px);color:#CFE6F5;line-height:1.5}
+.dg-code{flex-wrap:wrap}
+.dg-code .dg-tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#7FA6C0;border:1px solid rgba(96,186,255,.2);
+  border-radius:999px;padding:1px 7px;align-self:center}
+.dg-code.sev-crit b{color:#FF9B9B}.dg-code.sev-crit .dg-tag{color:#FFC9C9;border-color:rgba(255,90,90,.4)}
+.dg-code.sev-warn b{color:#FFD08A}
+.dg-code .dg-desc{flex-basis:100%;color:#8FB2C7;font-size:.92em;line-height:1.4}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2525,13 +2547,18 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   <div class="diagv">
     <div class="cv-head">
       <div><div class="hl-k">Diagnóstico</div><div class="cv-h" id="dg-title">Tudo normal</div></div>
-      <div class="cv-badge"><span class="gd" id="dg-dot"></span><span id="dg-state">off</span></div>
+    </div>
+    <div class="dg-health">
+      <div class="dg-head"><span class="dg-k">Saúde</span><span id="dg-score">—</span></div>
+      <div class="dg-line" id="dg-verdict">—</div>
+      <div class="dg-line" id="dg-ready">—</div>
     </div>
     <div class="dg-grid" id="dg-grid"></div>
     <div class="dg-dtc">
       <div class="dg-head"><span class="dg-k">Falhas</span><span id="dg-count">0</span></div>
       <div id="dg-list" class="dg-list"></div>
-      <div class="dg-actions"><button class="hl-btn pri" id="dg-read">Ler códigos</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
+      <div id="dg-freeze" class="dg-freeze" style="display:none"></div>
+      <div class="dg-actions"><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-freeze-btn">Na falha</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
     </div>
   </div>
 </div>
@@ -2576,6 +2603,10 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="hl-head">
       <div><div class="hl-k">Diagnóstico OBD2</div><div class="hl-h" id="hl-title">Verificando o carro</div>
         <div class="hl-s" id="hl-sub" style="font-size:12px;color:#5E7F94;margin-top:8px">conecte para ler o carro</div></div>
+    </div>
+    <div class="hl-score" id="hl-scorebox">
+      <div class="hs-n" id="hl-score">—</div>
+      <div class="hs-i"><b id="hl-verdict">Conecte para avaliar</b><span id="hl-issues">—</span><span id="hl-ready"></span></div>
     </div>
     <div class="hl-grid" id="hl-grid">
       <div class="hl-cell"><div class="k">Temperatura do motor</div><div class="v"><span id="hl-temp">—</span><small>°C</small></div><div class="bar"><i id="hl-tempbar" style="width:0"></i></div></div>
@@ -2808,7 +2839,8 @@ if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();
 /* ---------- estado e configurações ---------- */
 const S=Object.assign({name:'208',tank:50,kml:14.45,maxRpm:8,maxSpd:240,accent:'#3FB6FF',sim:'off',baud:'38400',ac:true,temp:22,auto:false},store.get('mm_s',{}));
 const saveS=()=>store.set('mm_s',S);
-const D={spd:0,rpm:0,temp:78,volt:14.2,fuel:72,load:0,thr:0,iat:31,maf:0,timing:0,oil:80,stft:0.8,ltft:1.6,runtime:0,mil:0,doors:null,belts:null};
+const D={spd:0,rpm:0,temp:78,volt:14.2,fuel:72,load:0,thr:0,iat:31,maf:0,timing:0,oil:80,stft:0.8,ltft:1.6,runtime:0,mil:0,doors:null,belts:null,
+ loop:null,fuelp:null,rail:null,railg:null,baro:null,amb:null,lambda:null,fuelRate:null,ethanol:null,fuelType:null,warmups:null,distClear:null,distMil:null,o2b1s1:null,o2b1s2:null,o2b2s1:null,o2b2s2:null,cat1:null,cat2:null,dtcCount:null,relThr:null,pedalD:null};
 const disp={spd:0,rpm:0};
 let connected=false;
 function applyAccent(){const a=(S.accent||'#3FB6FF');document.documentElement.style.setProperty('--accent',a)}
@@ -2926,22 +2958,61 @@ const OBD={tr:null,buf:'',res:null,q:Promise.resolve(),sup:new Set(),fails:{},
   }
   this.log('PIDs suportados: '+[...this.sup].map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' '));
  }};
-const PIDS={'0C':['rpm',b=>(b[0]*256+b[1])/4],'0D':['spd',b=>b[0]],'05':['temp',b=>b[0]-40],'04':['load',b=>b[0]*100/255],'11':['thr',b=>b[0]*100/255],'0F':['iat',b=>b[0]-40],'10':['maf',b=>(b[0]*256+b[1])/100],'0B':['map',b=>b[0]],'0E':['timing',b=>b[0]/2-64],'2F':['fuel',b=>b[0]*100/255],'5C':['oil',b=>b[0]-40],'06':['stft',b=>(b[0]-128)*100/128],'07':['ltft',b=>(b[0]-128)*100/128],'1F':['runtime',b=>b[0]*256+b[1]],'01':['mil',b=>b[0]]};
+const PIDS={
+ '01':['mil',b=>b[0]],'03':['loop',b=>b[0]],'04':['load',b=>b[0]*100/255],'05':['temp',b=>b[0]-40],
+ '06':['stft',b=>(b[0]-128)*100/128],'07':['ltft',b=>(b[0]-128)*100/128],
+ '08':['stft2',b=>(b[0]-128)*100/128],'09':['ltft2',b=>(b[0]-128)*100/128],
+ '0A':['fuelp',b=>b[0]*3],'0B':['map',b=>b[0]],'0C':['rpm',b=>(b[0]*256+b[1])/4],'0D':['spd',b=>b[0]],
+ '0E':['timing',b=>b[0]/2-64],'0F':['iat',b=>b[0]-40],'10':['maf',b=>(b[0]*256+b[1])/100],
+ '11':['thr',b=>b[0]*100/255],'14':['o2b1s1',b=>b[0]/200],'15':['o2b1s2',b=>b[0]/200],
+ '18':['o2b2s1',b=>b[0]/200],'19':['o2b2s2',b=>b[0]/200],'1F':['runtime',b=>b[0]*256+b[1]],
+ '21':['distMil',b=>b[0]*256+b[1]],'22':['rail',b=>(b[0]*256+b[1])*0.079],
+ '23':['railg',b=>(b[0]*256+b[1])*10],'2F':['fuel',b=>b[0]*100/255],'30':['warmups',b=>b[0]],
+ '31':['distClear',b=>b[0]*256+b[1]],'33':['baro',b=>b[0]],
+ '3C':['cat1',b=>((b[0]*256+b[1])/10)-40],'3E':['cat2',b=>((b[0]*256+b[1])/10)-40],
+ '42':['volt',b=>(b[0]*256+b[1])/1000],'44':['lambda',b=>(b[0]*256+b[1])/32768],
+ '45':['relThr',b=>b[0]*100/255],'46':['amb',b=>b[0]-40],'47':['thrB',b=>b[0]*100/255],
+ '49':['pedalD',b=>b[0]*100/255],'4A':['pedalE',b=>b[0]*100/255],'51':['fuelType',b=>b[0]],
+ '52':['ethanol',b=>b[0]*100/255],'5C':['oil',b=>b[0]-40],'5E':['fuelRate',b=>(b[0]*256+b[1])/20]
+};
 async function readPid(p){
- const resp=await OBD.send('01'+p,2500);
+ const resp=await OBD.send('01'+p,p==='01'?3500:2500);
  const b=pidBytes(resp,p);
- if(b&&b.length){D[PIDS[p][0]]=PIDS[p][1](b);OBD.fails[p]=0}
- else{OBD.fails[p]=(OBD.fails[p]||0)+1;if(OBD.fails[p]>=3){OBD.sup.delete(parseInt(p,16));D[PIDS[p][0]]=null}}
+ if(b&&b.length){
+   D[PIDS[p][0]]=PIDS[p][1](b);OBD.fails[p]=0;
+   if(p==='01'){
+     OBD.ready=parseReadiness(b);
+     D.mil=b[0];D.dtcCount=b[0]&0x7F;
+   }
+ }else{
+   OBD.fails[p]=(OBD.fails[p]||0)+1;
+   if(OBD.fails[p]>=3){OBD.sup.delete(parseInt(p,16));D[PIDS[p][0]]=null}
+ }
 }
+const PID_FAST=['0C','0D'];
+const PID_MED=['05','04','0B','0F','10','11','06','07','44','5E','2F','01','03','45','47','49'];
+const PID_SLOW=['42','5C','46','33','52','31','21','30','1F','14','15','18','19','3C','3E','22','23','0A','08','09','51','4A'];
 async function pollLoop(){
- const slow=Object.keys(PIDS).filter(p=>!['0C','0D'].includes(p)&&OBD.sup.has(parseInt(p,16)));
- let si=0,cyc=0,errs=0;
+ const med=PID_MED.filter(p=>OBD.sup.has(parseInt(p,16)));
+ const slow=PID_SLOW.filter(p=>OBD.sup.has(parseInt(p,16)));
+ let mi=0,si=0,cyc=0,errs=0;
  while(connected){
   try{
-   for(const p of['0C','0D'])if(OBD.sup.has(parseInt(p,16)))await readPid(p);
-   if(slow.length){const p=slow[si++%slow.length];if(OBD.sup.has(parseInt(p,16)))await readPid(p)}
-   if(cyc++%4===0){const v=await OBD.send('ATRV',2000);const m=v.match(/(\d+(\.\d+)?)\s*V/i);if(m)D.volt=+m[1]}
-   errs=0;
+   for(const p of PID_FAST)if(OBD.sup.has(parseInt(p,16)))await readPid(p);
+   for(let k=0;k<2&&med.length;k++){
+     const p=med[mi++%med.length];
+     if(OBD.sup.has(parseInt(p,16)))await readPid(p);
+   }
+   if(cyc%3===0&&slow.length){
+     const p=slow[si++%slow.length];
+     if(OBD.sup.has(parseInt(p,16)))await readPid(p);
+   }
+   if(cyc%8===0&&!OBD.sup.has(0x42)){
+     const v=await OBD.send('ATRV',2000);
+     const m=v.match(/(\d+(\.\d+)?)\s*V/i);
+     if(m)D.volt=+m[1];
+   }
+   cyc++;errs=0;
   }catch(e){if(!connected)break;if(++errs>8){OBD.lost();break}}
  }
 }
@@ -3047,14 +3118,112 @@ $('#c-ser').onclick=()=>obdConnect('serial');
 $('#c-off').onclick=()=>{disconnect();toast('Desconectado')};
 
 /* ---------- DTC ---------- */
-const DTCD={P0420:'Eficiência do catalisador abaixo do limite',P0171:'Mistura pobre (banco 1)',P0172:'Mistura rica (banco 1)',P0300:'Falhas de ignição aleatórias',P0301:'Falha de ignição no cilindro 1',P0302:'Falha de ignição no cilindro 2',P0303:'Falha de ignição no cilindro 3',P0304:'Falha de ignição no cilindro 4',P0133:'Sonda lambda lenta (B1S1)',P0135:'Aquecimento da sonda lambda (B1S1)',P0113:'Temp. do ar de admissão alta',P0117:'Temp. do líquido de arrefecimento baixa',P0335:'Sensor de rotação (virabrequim)',P0340:'Sensor de fase (comando)',P0442:'Vazamento pequeno no sistema EVAP',P0455:'Vazamento grande no sistema EVAP',P0562:'Tensão do sistema baixa',P0606:'Falha no módulo de controle',P0087:'Pressão do trilho de combustível baixa',P0299:'Subpressão do turbo'};
+const DTCD={
+P0011:'Sincronização do comando variável',P0016:'Correlação virabrequim/comando',P0030:'Aquecimento da sonda lambda (B1S1)',
+P0036:'Aquecimento da sonda lambda (B1S2)',P0101:'Fluxo de ar (MAF) fora do esperado',P0102:'Sinal baixo do MAF',
+P0103:'Sinal alto do MAF',P0106:'Pressão MAP fora do esperado',P0113:'Temp. do ar de admissão alta',
+P0117:'Temp. do líquido de arrefecimento baixa',P0118:'Temp. do líquido de arrefecimento alta',
+P0121:'Sensor de posição da borboleta',P0122:'Sinal baixo da borboleta',P0128:'Termostato / aquecimento lento',
+P0131:'Sonda lambda (B1S1) tensão baixa',P0132:'Sonda lambda (B1S1) tensão alta',P0133:'Sonda lambda lenta (B1S1)',
+P0134:'Sem sinal da sonda lambda (B1S1)',P0135:'Aquecimento da sonda lambda (B1S1)',P0137:'Sonda lambda (B1S2) tensão baixa',
+P0141:'Aquecimento da sonda lambda (B1S2)',P0171:'Mistura pobre (banco 1)',P0172:'Mistura rica (banco 1)',
+P0174:'Mistura pobre (banco 2)',P0175:'Mistura rica (banco 2)',P0201:'Injetor do cilindro 1',P0202:'Injetor do cilindro 2',
+P0203:'Injetor do cilindro 3',P0204:'Injetor do cilindro 4',P0217:'Motor superaquecido',P0219:'Excesso de rotação',
+P0230:'Circuito da bomba de combustível',P0234:'Pressão do turbo acima do limite',P0261:'Injetor do cilindro 1 - sinal baixo',
+P0300:'Falhas de ignição aleatórias',P0301:'Falha de ignição no cilindro 1',P0302:'Falha de ignição no cilindro 2',
+P0303:'Falha de ignição no cilindro 3',P0304:'Falha de ignição no cilindro 4',P0325:'Sensor de detonação',
+P0335:'Sensor de rotação (virabrequim)',P0340:'Sensor de fase (comando)',P0350:'Bobina de ignição',
+P0401:'Fluxo insuficiente no EGR',P0402:'Fluxo excessivo no EGR',P0420:'Eficiência do catalisador abaixo do limite',
+P0430:'Eficiência do catalisador (banco 2)',P0440:'Sistema EVAP',P0442:'Vazamento pequeno no EVAP',
+P0443:'Válvula de purga do EVAP',P0455:'Vazamento grande no EVAP',P0456:'Vazamento muito pequeno no EVAP',
+P0500:'Sensor de velocidade',P0505:'Controle de marcha lenta',P0506:'Marcha lenta baixa',P0507:'Marcha lenta alta',
+P0562:'Tensão do sistema baixa',P0563:'Tensão do sistema alta',P0600:'Falha de comunicação no módulo',
+P0601:'Memória do módulo de controle',P0606:'Falha no módulo de controle',P0620:'Circuito do alternador',
+P0700:'Falha na transmissão',P0715:'Sensor de entrada da transmissão',P0720:'Sensor de saída da transmissão',
+P0740:'Embreagem do conversor de torque',P0750:'Solenoide de troca A',P2187:'Mistura pobre em marcha lenta',
+P2188:'Mistura rica em marcha lenta',P2195:'Sonda lambda presa em pobre',P2196:'Sonda lambda presa em rica',
+P2279:'Entrada de ar não medida',P2A00:'Faixa da sonda lambda (B1S1)',
+U0001:'Barramento CAN',U0100:'Sem comunicação com o módulo do motor',U0101:'Sem comunicação com a transmissão',
+U0121:'Sem comunicação com o ABS',U0140:'Sem comunicação com o módulo da carroceria',U0155:'Sem comunicação com o painel'
+};
 const dtcName=h=>{const a=parseInt(h[0],16);return'PCBU'[a>>2]+(a&3)+h.slice(1)};
-function parseDTC(resp){
+function parseDTC(resp,prefix){
+ prefix=prefix||'43';
  const msgs=[];
- resp.split('\n').forEach(l=>{l=l.trim().replace(/^\d:/,'').replace(/\s/g,'').toUpperCase();if(!l||/^(SEARCHING|NODATA|OK)/.test(l)||!/^[0-9A-F]+$/.test(l))return;if(/^[0-9A-F]{3}$/.test(l))return;if(l.startsWith('43'))msgs.push(l.slice(2));else if(msgs.length)msgs[msgs.length-1]+=l});
+ resp.split('\n').forEach(l=>{l=l.trim().replace(/^\d:/,'').replace(/\s/g,'').toUpperCase();if(!l||/^(SEARCHING|NODATA|OK)/.test(l)||!/^[0-9A-F]+$/.test(l))return;if(/^[0-9A-F]{3}$/.test(l))return;if(l.startsWith(prefix))msgs.push(l.slice(2));else if(msgs.length)msgs[msgs.length-1]+=l});
  const out=new Set();
  msgs.forEach(m=>{if(m.length%4===2)m=m.slice(2);for(let i=0;i+4<=m.length;i+=4){const c=m.substr(i,4);if(c!=='0000')out.add(dtcName(c))}});
  return[...out];
+}
+function dtcSev(c){
+ const u=String(c||'').toUpperCase();
+ if(/^P0?3\d\d$/.test(u)||/^(P0217|P0219|P0524|P0087|P0234|P0600|P0601|P0606|P2100|P2101|P2119|U0100|U0101)$/.test(u))return 'crit';
+ if(/^(P0171|P0172|P0174|P0175|P0420|P0430|P0128|P0117|P0118|P0562|P0563|P0335|P0340|P0700|P0740|U0121|U0140)$/.test(u))return 'warn';
+ if(/^P0?4\d\d$/.test(u)||/^P0?1[345]\d\d$/.test(u))return 'warn';
+ return 'info';
+}
+const DTCFIX={
+ P0171:'Verifique entrada de ar falsa, filtro e MAF. Evite viagens longas até corrigir.',
+ P0172:'Verifique injetores, pressão de combustível e sensor de temperatura.',
+ P0300:'Evite dirigir: pode danificar o catalisador. Verifique velas, bobinas e injeção.',
+ P0420:'Pode seguir, mas a emissão está fora do padrão. Verifique catalisador e sonda.',
+ P0128:'Termostato possivelmente preso aberto; o motor demora a aquecer.',
+ P0442:'Verifique a tampa de combustível e as mangueiras do EVAP.',
+ P0455:'Vazamento grande no EVAP: tampa, mangueiras ou válvula de purga.',
+ P0562:'Verifique bateria e alternador antes de viagens longas.',
+ P0087:'Pressão de combustível baixa; pode falhar em aceleração. Procure oficina.',
+ P0217:'Pare com segurança e deixe o motor esfriar. Não continue a viagem.',
+ P0335:'Risco de não pegar ou falhar; procure oficina.',
+ U0100:'Falha de comunicação com o motor; procure oficina.',
+ U0121:'Falha de comunicação com o ABS; frenagem pode ser afetada.'
+};
+function parseReadiness(b){
+ if(!b||b.length<4)return null;
+ const B=b[1],C=b[2],Dd=b[3];
+ const monB=['Misfire','Sistema de combustível','Componentes gerais'];
+ const monC=['Catalisador','Catalisador aquecido','EVAP','Ar secundário','Ar-condicionado','Sonda lambda','Aquecimento da sonda','EGR'];
+ const supported=[],incomplete=[];
+ for(let i=0;i<3;i++)if(B&(1<<i))supported.push(monB[i]);
+ for(let i=0;i<8;i++)if(C&(1<<i))supported.push(monC[i]);
+ for(let i=0;i<3;i++)if(B&(1<<(4+i)))incomplete.push(monB[i]);
+ for(let i=0;i<8;i++)if(Dd&(1<<i))incomplete.push(monC[i]);
+ return {mil:!!(b[0]&0x80),count:b[0]&0x7F,supported,incomplete};
+}
+function ffBytes(resp,pid){
+ const h=hexLines(resp);
+ for(let i=0;i+6<=h.length;i+=2){
+   if(h.substr(i,4)==='42'+pid&&h.substr(i+4,2)==='00'){
+     const b=[];for(let j=i+6;j+2<=h.length;j+=2)b.push(parseInt(h.substr(j,2),16));
+     return b;
+   }
+ }
+ return null;
+}
+async function readFreezeFrame(){
+ if(!connected)return null;
+ const ff={at:Date.now(),dtc:null};
+ try{const b=ffBytes(await OBD.send('020200',5000),'02');if(b&&b.length>=2)ff.dtc=dtcName(((b[0]<<8)|b[1]).toString(16).padStart(4,'0'))}catch(e){}
+ const map=[['0C','rpm',b=>(b[0]*256+b[1])/4],['0D','spd',b=>b[0]],['05','temp',b=>b[0]-40],['04','load',b=>b[0]*100/255],
+  ['0B','map',b=>b[0]],['0F','iat',b=>b[0]-40],['10','maf',b=>(b[0]*256+b[1])/100],['11','thr',b=>b[0]*100/255],
+  ['06','stft',b=>(b[0]-128)*100/128],['07','ltft',b=>(b[0]-128)*100/128],['2F','fuel',b=>b[0]*100/255],['5E','fuelRate',b=>(b[0]*256+b[1])/20]];
+ for(const [pid,key,fmt] of map){
+   if(!OBD.sup.has(parseInt(pid,16)))continue;
+   try{const b=ffBytes(await OBD.send('02'+pid+'00',1200),pid);if(b&&b.length)ff[key]=fmt(b)}catch(e){}
+ }
+ OBD.freeze=ff;renderFreeze();
+ return ff;
+}
+async function readDtcAll(){
+ const out={confirmed:[],pending:[],permanent:[],at:Date.now()};
+ let okC=false,okP=false,okM=false;
+ try{out.confirmed=parseDTC(await OBD.send('03',8000));okC=true}catch(e){}
+ try{out.pending=parseDTC(await OBD.send('07',6000),'47');okP=true}catch(e){}
+ try{out.permanent=parseDTC(await OBD.send('0A',6000),'4A');okM=true}catch(e){}
+ if(okC)DTCS=out.confirmed;else out.confirmed=DTCS||[];
+ if(okP)DTC_PENDING=out.pending;else out.pending=DTC_PENDING||[];
+ if(okM)DTC_PERM=out.permanent;else out.permanent=DTC_PERM||[];
+ OBD.dtc=out;
+ return out;
 }
 function renderDTC(codes,demo){
  $('#dtc').innerHTML=codes.length?codes.map(c=>`<div class="item"><div><b>${c}</b><small>${DTCD[c]||'Consulte o manual do fabricante'}</small></div></div>`).join('')+(demo?'<div class="item" style="color:var(--dim)">(exemplo de demonstração)</div>':''):'<div class="item" style="color:#2be26b">Nenhum código de falha armazenado</div>';
@@ -3328,12 +3497,12 @@ function lsSync(){
 const HLL={rpm:['Rotação','rpm'],spd:['Velocidade','km/h'],temp:['Temperatura','°C'],volt:['Bateria','V'],
  fuel:['Combustível','%'],load:['Carga do motor','%'],thr:['Acelerador','%'],iat:['Ar de admissão','°C'],
  map:['Pressão MAP','kPa'],timing:['Avanço','°'],maf:['Fluxo de ar','g/s'],oil:['Óleo','°C'],
- stft:['STFT','%'],ltft:['LTFT','%'],runtime:['Motor ligado','s']};
+ stft:['STFT','%'],ltft:['LTFT','%'],runtime:['Motor ligado','s'],lambda:['Lambda','λ'],fuelRate:['Consumo','L/h'],ethanol:['Etanol','%'],amb:['Ambiente','°C']};
 const HLBAR=['fuel','load','thr','temp','volt'];
 function hlBuild(){
   const g=$('#hl-grid');if(!g)return;
   const avail=connected?[...new Set([...OBD.sup].map(p=>PIDS[p.toString(16).toUpperCase().padStart(2,'0')]).filter(Boolean).map(x=>x[0]))]:[];
-  const order=['temp','rpm','spd','fuel','load','thr','iat','volt','map','timing','maf','oil','stft','ltft','runtime'];
+  const order=['temp','rpm','spd','fuel','load','thr','iat','volt','map','timing','maf','oil','stft','ltft','runtime','lambda','fuelRate','ethanol','amb'];
   let keys=avail.length?order.filter(k=>avail.includes(k)).slice(0,8):['temp','volt','fuel','load'];
   g.classList.toggle('cols2',keys.length<=4);
   g.classList.toggle('cols4',keys.length>4);
@@ -3364,13 +3533,16 @@ function hlSync(){
   });
   const sb=$('#hl-scan');if(sb)sb.textContent=(connected||S.sim!=='off')?'Ler códigos':'Conectar OBD2';
   const h=$('#hl-title');
-  if(h)h.textContent=live?((D.temp&&D.temp>105)?'Atenção no motor':'Tudo normal'):'Conecte o OBD2';
+  const hh=computeHealth();
+  if(h)h.textContent=live?(hh.score<65?'Atenção':(D.temp&&D.temp>105?'Atenção no motor':'Tudo normal')):'Conecte o OBD2';
   const sub=$('#hl-sub');if(sub)sub.textContent=connected?('sensores do carro · '+OBD.sup.size+' disponíveis'):(S.sim!=='off'?'dados simulados · conecte para ler o carro':'conecte para ler o carro');
-  if(!connected&&S.sim!=='off'){
+  {
     const a=$('#hl-dtc-a'),b=$('#hl-dtc-b');
-    if(a)a.textContent='Nenhuma falha ativa';
-    if(b)b.textContent='leitura simulada · conecte para dados reais';
+    const all=[...(DTCS||[]),...(DTC_PENDING||[])];
+    if(a)a.textContent=all.length?all.length+' falha'+(all.length>1?'s':'')+' registrada'+(all.length>1?'s':''):'Nenhuma falha ativa';
+    if(b)b.textContent=all.length?all.slice(0,3).join(' · '):(connected?'leitura concluída agora':(S.sim!=='off'?'leitura simulada · conecte para dados reais':''));
   }
+  healthUi();
 }
 $('#hl-scan').onclick=async()=>{
   if(!connected){show('connect');return}
@@ -3446,7 +3618,7 @@ function openRouteTo(destName,pos,via){
   if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
   try{
     NAV={dest:destName,stops:stops.map(x=>(x&&x.name)||String(x)),
-      pos:(pos&&isFinite(pos.lat))?{lat:+pos.lat,lon:+pos.lon}:null,
+      destPos:(pos&&isFinite(pos.lat))?{lat:+pos.lat,lon:+pos.lon}:null,
       at:Date.now(),external:true,externalAt:Date.now()};
     store.set('mm_nav',NAV);
   }catch(e){}
@@ -3523,7 +3695,7 @@ function tripStart(dest){
   __tripTick=Date.now();
   if(!__tripIv)__tripIv=setInterval(tripTick,1000);
   if(navigator.geolocation && !__gpsWatch){
-    try{__gpsWatch=navigator.geolocation.watchPosition(p=>{if(TRIP)TRIP.gpsSpd=(p.coords.speed||0)*3.6},()=>{},{enableHighAccuracy:true,maximumAge:2000})}catch(e){}
+    try{__gpsWatch=navigator.geolocation.watchPosition(p=>{if(TRIP){TRIP.gpsSpd=(p.coords.speed||0)*3.6;TRIP.lastLat=p.coords.latitude;TRIP.lastLon=p.coords.longitude}},()=>{},{enableHighAccuracy:true,maximumAge:2000})}catch(e){}
   }
   try{if(NAT&&NAT.keepAwake)NAT.keepAwake(true)}catch(e){}
   renderTrips();renderPlaces();alertsEval();
@@ -3727,8 +3899,27 @@ function alertsEval(){
   if(D.volt!=null&&D.volt>15.6)warnSet('volt2','crit','Tensão alta','Alternador/regulador — pare e verifique');
   else if(D.volt!=null&&D.volt>15)warnSet('volt2','warn','Tensão alta','Verifique o alternador');
   else warnClear('volt2');
+  if(D.ltft!=null&&D.temp!=null&&D.temp>70&&D.runtime!=null&&D.runtime>30){
+    if(D.ltft>18)warnSet('trim','warn','Mistura pobre','LTFT +'+Math.round(D.ltft)+'% — possível entrada de ar falsa');
+    else if(D.ltft<-18)warnSet('trim','warn','Mistura rica','LTFT '+Math.round(D.ltft)+'% — verifique injeção');
+    else warnClear('trim');
+  }else warnClear('trim');
+  if(D.temp!=null&&D.temp<60&&D.rpm!=null&&D.rpm>3500)warnSet('cold','warn','Motor frio','Evite giro alto até o motor aquecer');
+  else warnClear('cold');
   try{
-    const codes=(typeof DTCS!=='undefined'&&DTCS)||[];
+    const dest=(typeof NAV!=='undefined'&&NAV)?(NAV.destPos||NAV.pos||null):null;
+    const pos=(TRIP&&TRIP.lastLat!=null)?[TRIP.lastLon,TRIP.lastLat]:(typeof N3!=='undefined'&&N3.last?N3.last:null);
+    if(dest&&pos&&D.fuel!=null&&S.tank>0){
+      const road=hav([pos[0],pos[1]],[dest.lon,dest.lat])*1.35/1000;
+      const cons=avgL100()||8.5;
+      const range=(D.fuel/100*S.tank)/cons*100;
+      if(road>range*0.95)warnSet('range','crit','Combustível insuficiente','~'+Math.round(road)+' km até o destino · autonomia ~'+Math.round(range)+' km');
+      else if(road>range*0.8)warnSet('range','warn','Combustível no limite','Abasteça antes de pegar a estrada');
+      else warnClear('range');
+    }else warnClear('range');
+  }catch(e){}
+  try{
+    const codes=[...((typeof DTCS!=='undefined'&&DTCS)||[]),...((typeof DTC_PENDING!=='undefined'&&DTC_PENDING)||[])];
     const mil=!!(D.mil!=null&&(D.mil&0x80));
     if(codes.length)warnSet('dtc',mil?'crit':'warn','Falha no motor ('+codes.length+')',codes.slice(0,3).join(' · ')+' — veja o diagnóstico');
     else warnClear('dtc');
@@ -3738,22 +3929,107 @@ function alertsEval(){
     if(__ignN>2)warnSet('ign','info','Ignição desligada','Ligue o motor para leituras completas');
   }else{__ignN=0;warnClear('ign')}
 }
-let DTCS=[];
+let DTCS=[],DTC_PENDING=[],DTC_PERM=[];
 function dtcNameOf(c){return c}
 function dtcEval(){
-  if(!DTCS.length){warnClear('dtc');return}
-  const crit=DTCS.some(c=>/^P0?3\d\d$/.test(c)||/^P0217$/.test(c)||/^P0087$/.test(c));
-  warnSet('dtc',crit?'crit':'warn',crit?'Falha no motor — pare o veículo':'Falha registrada na injeção',DTCS.join(' · '));
+  const all=[...(DTCS||[]),...(DTC_PENDING||[])];
+  if(!all.length){warnClear('dtc');return}
+  const crit=all.some(c=>dtcSev(c)==='crit');
+  warnSet('dtc',crit?'crit':'warn',crit?'Falha no motor — pare o veículo':'Falha registrada na injeção',all.slice(0,3).join(' · '));
+}
+function avgL100(){
+  try{
+    const l=store.get(TRIPS_KEY,[]).filter(t=>t.l100!=null&&t.km>2).slice(0,5);
+    if(!l.length)return null;
+    return l.reduce((s,t)=>s+t.l100,0)/l.length;
+  }catch(e){return null}
+}
+function computeHealth(){
+  let score=100;const issues=[];
+  const all=[...(DTCS||[]),...(DTC_PENDING||[]),...(DTC_PERM||[])];
+  const crit=all.filter(c=>dtcSev(c)==='crit');
+  const warn=all.filter(c=>dtcSev(c)==='warn');
+  if(crit.length){score-=Math.min(55,crit.length*35);issues.push(crit.length+' falha crítica')}
+  else if(warn.length){score-=Math.min(24,warn.length*8);issues.push(warn.length+' aviso')}
+  if((DTC_PERM||[]).length){score-=Math.min(15,DTC_PERM.length*5);issues.push(DTC_PERM.length+' permanente')}
+  if(D.mil!=null&&(D.mil&0x80)){score-=8;issues.push('luz da injeção')}
+  if(D.temp!=null){
+    if(D.temp>108){score-=35;issues.push('superaquecido')}
+    else if(D.temp>102){score-=18;issues.push('temperatura alta')}
+  }
+  if(D.volt!=null&&D.volt>0){
+    if(D.volt<10.5){score-=30;issues.push('bateria crítica')}
+    else if(D.volt<12){score-=15;issues.push('bateria fraca')}
+    else if(D.volt>15.6){score-=20;issues.push('tensão alta')}
+  }
+  if(D.fuel!=null){
+    if(D.fuel<5){score-=20;issues.push('combustível crítico')}
+    else if(D.fuel<12){score-=8;issues.push('combustível baixo')}
+  }
+  if(D.ltft!=null&&D.temp!=null&&D.temp>70&&Math.abs(D.ltft)>12){
+    score-=Math.abs(D.ltft)>20?15:6;issues.push('mistura fora do padrão');
+  }
+  if(D.oil!=null&&D.oil>125){score-=20;issues.push('óleo muito quente')}
+  const ready=OBD.ready;
+  if(ready&&!ready.mil&&ready.incomplete&&ready.incomplete.length){
+    score-=Math.min(10,ready.incomplete.length*2);issues.push('vistoria pendente');
+  }
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  let label='Ótimo',verdict='Pode viajar';
+  if(score<85)label='Bom';
+  if(score<65){label='Atenção';verdict='Viaje com atenção'}
+  if(score>=65&&(crit.length||warn.length||(DTC_PERM||[]).length))verdict='Viaje com atenção';
+  if(crit.length)verdict='Revisar antes de viajar';
+  if(score<40){label='Crítico';verdict='Revisar antes de viajar'}
+  if(score<20)verdict='Não viaje';
+  return {score,label,verdict,issues,ready};
+}
+function healthUi(){
+  const h=computeHealth(),live=connected||S.sim!=='off';
+  const box=$('#hl-scorebox'),n=$('#hl-score'),v=$('#hl-verdict'),iss=$('#hl-issues'),rd=$('#hl-ready');
+  if(n)n.textContent=live?h.score:'—';
+  if(v)v.textContent=live?h.verdict:'Conecte para avaliar';
+  if(iss)iss.textContent=live?(h.issues.length?h.issues.join(' · '):'Nenhum problema nos dados atuais'):'—';
+  if(box)box.classList.toggle('bad',live&&h.score<40),box.classList.toggle('warn',live&&h.score>=40&&h.score<65);
+  const ready=h.ready;
+  const readyTxt=ready?('Vistoria: '+Math.max(0,ready.supported.length-ready.incomplete.length)+'/'+ready.supported.length+' monitores prontos'+(ready.incomplete.length?' · pendentes: '+ready.incomplete.slice(0,2).join(', '):'')):'Vistoria: aguardando leitura';
+  if(rd)rd.textContent=live?readyTxt:'';
+  const ds=$('#dg-score'),dv=$('#dg-verdict'),dr=$('#dg-ready');
+  if(ds)ds.textContent=live?h.score:'—';
+  if(dv)dv.textContent=live?(h.verdict+(h.issues.length?' · '+h.issues.join(' · '):'')):'Conecte para avaliar';
+  if(dr)dr.textContent=live?readyTxt:'';
+}
+function renderFreeze(){
+  const el=$('#dg-freeze');if(!el)return;
+  const f=OBD.freeze;
+  if(!f||(!f.dtc&&!f.rpm&&!f.spd&&!f.temp&&!f.ltft)){el.style.display='none';el.innerHTML='';return}
+  const p=[];
+  if(f.rpm!=null)p.push(Math.round(f.rpm)+' rpm');
+  if(f.spd!=null)p.push(Math.round(f.spd)+' km/h');
+  if(f.temp!=null)p.push(Math.round(f.temp)+' °C');
+  if(f.load!=null)p.push('carga '+Math.round(f.load)+'%');
+  if(f.map!=null)p.push('MAP '+Math.round(f.map)+' kPa');
+  if(f.maf!=null)p.push('MAF '+(+f.maf).toFixed(1)+' g/s');
+  if(f.thr!=null)p.push('acelerador '+Math.round(f.thr)+'%');
+  if(f.stft!=null)p.push('STFT '+Math.round(f.stft)+'%');
+  if(f.ltft!=null)p.push('LTFT '+Math.round(f.ltft)+'%');
+  if(f.fuel!=null)p.push('combustível '+Math.round(f.fuel)+'%');
+  el.style.display='block';
+  el.innerHTML='<div class="dg-freeze-h">No momento da falha'+(f.dtc?' · '+esc(f.dtc):'')+'</div><div class="dg-freeze-b">'+(p.join(' · ')||'sem dados de freeze frame')+'</div>';
 }
 async function dtcWatch(){
   if(!connected)return;
   try{
-    const codes=parseDTC(await OBD.send('03',8000));
-    const sig=codes.join('|');
-    if(sig!==DTCS.join('|')){DTCS=codes;dtcEval();alertsEval();
-      const ha=$('#hl-dtc-a');if(ha)ha.textContent=codes.length?codes.length+' código'+(codes.length>1?'s':'')+' de falha':'Nenhuma falha ativa';
-      const hb=$('#hl-dtc-b');if(hb)hb.textContent=codes.length?codes.join(' · '):'leitura concluída agora';
+    const prev=DTCS.join('|');
+    const res=await readDtcAll();
+    const sig=res.confirmed.join('|');
+    if(sig!==prev){
+      dtcEval();alertsEval();healthUi();
+      const ha=$('#hl-dtc-a');if(ha)ha.textContent=res.confirmed.length?res.confirmed.length+' falha'+(res.confirmed.length>1?'s':'')+' ativa'+(res.confirmed.length>1?'s':''):'Nenhuma falha ativa';
+      const hb=$('#hl-dtc-b');if(hb)hb.textContent=res.confirmed.length?res.confirmed.slice(0,3).join(' · '):'leitura concluída agora';
+      if(cur==='diag'){dgRender();diagSync()}
     }
+    if(res.confirmed.length&&(!OBD.freeze||OBD.freeze.dtc!==res.confirmed[0])&&(D.spd==null||D.spd<5))readFreezeFrame();
   }catch(e){}
 }
 setInterval(alertsEval,2000);
@@ -5694,7 +5970,7 @@ let DGCODES=[];
 function diagBuild(){
   const g=$('#dg-grid');if(!g)return;
   const avail=connected?[...new Set([...OBD.sup].map(p=>PIDS[p.toString(16).toUpperCase().padStart(2,'0')]).filter(Boolean).map(x=>x[0]))]:[];
-  const order=['temp','rpm','spd','fuel','load','thr','iat','volt','map','timing','maf','oil','stft','ltft','runtime'];
+  const order=['temp','rpm','spd','fuel','load','thr','iat','volt','map','timing','maf','oil','stft','ltft','runtime','lambda','fuelRate','ethanol','amb'];
   let keys=avail.length?order.filter(k=>avail.includes(k)).slice(0,12):['temp','volt','fuel','load','rpm','spd','iat','map'];
   g.innerHTML=keys.map(k=>{const L=HLL[k]||[k,''];
     return '<div class="dg-cell"><div class="k">'+L[0]+'</div><div class="v"><span id="dg-'+k+'">—</span><small>'+L[1]+'</small></div></div>'}).join('');
@@ -5710,26 +5986,45 @@ function diagSync(){
     if(live&&v!=null&&isFinite(v))t=(k==='volt')?(+v).toFixed(1):(k==='maf')?(+v).toFixed(1):String(Math.round(v));
     el.textContent=t;
   });
-  const dot=$('#dg-dot'), st=$('#dg-state');
-  if(dot){dot.style.background=connected?'#4FE0B0':(S.sim!=='off'?'#3FB6FF':'#5E7F94');dot.style.boxShadow='0 0 10px '+dot.style.background}
-  if(st)st.textContent=connected?'conectado':(S.sim!=='off'?'demo':'off');
-  const bad=(D.temp!=null&&D.temp>102)||(D.volt!=null&&D.volt>0&&D.volt<12)||DGCODES.length>0;
+  const all=[...(DTCS||[]),...(DTC_PENDING||[]),...(DTC_PERM||[])];
+  const bad=(D.temp!=null&&D.temp>102)||(D.volt!=null&&D.volt>0&&D.volt<12)||all.some(c=>dtcSev(c)==='crit');
   const h=$('#dg-title');if(h)h.textContent=bad?'Atenção':'Tudo normal';
+  healthUi();
 }
 function dgRender(){
   const l=$('#dg-list');if(!l)return;
-  $('#dg-count').textContent=DGCODES.length;
-  l.innerHTML=DGCODES.length?DGCODES.map(c=>'<div class="dg-code"><b>'+c+'</b><span>'+(DTCD[c]||'Consulte o manual')+'</span></div>').join(''):'<div class="dg-code" style="color:#44637A">Sem falhas</div>';
+  const rows=[];
+  (DTCS||[]).forEach(c=>rows.push({c:c,t:'ativa'}));
+  (DTC_PENDING||[]).forEach(c=>rows.push({c:c,t:'pendente'}));
+  (DTC_PERM||[]).forEach(c=>rows.push({c:c,t:'permanente'}));
+  $('#dg-count').textContent=rows.length;
+  l.innerHTML=rows.length?rows.map(r=>{
+    const sev=dtcSev(r.c),fix=DTCFIX[r.c]||'';
+    return '<div class="dg-code sev-'+sev+'"><b>'+r.c+'</b><span class="dg-tag">'+r.t+'</span>'+
+      '<span>'+(DTCD[r.c]||'Consulte o manual')+'</span>'+
+      (fix?'<span class="dg-desc">'+fix+'</span>':'')+'</div>';
+  }).join(''):'<div class="dg-code" style="color:#44637A">Sem falhas</div>';
+  renderFreeze();
 }
 $('#dg-read').onclick=async()=>{
   if(!connected){show('connect');return}
-  try{DGCODES=parseDTC(await OBD.send('03',9000));dgRender();diagSync();toast(DGCODES.length?DGCODES.length+' falha(s)':'Nenhuma falha')}
-  catch(e){toast('Erro: '+e.message)}
+  try{
+    const r=await readDtcAll();
+    const n=r.confirmed.length+r.pending.length+r.permanent.length;
+    dgRender();diagSync();healthUi();
+    if(r.confirmed.length)readFreezeFrame();
+    toast(n?n+' falha(s)':'Nenhuma falha');
+  }catch(e){toast('Erro: '+e.message)}
 };
+$('#dg-freeze-btn')&&($('#dg-freeze-btn').onclick=async()=>{
+  if(!connected)return toast('Conecte o OBD2');
+  toast('Lendo freeze frame…');
+  try{await readFreezeFrame();toast(OBD.freeze&&OBD.freeze.dtc?'Freeze frame lido':'Freeze frame indisponível')}catch(e){toast('Erro: '+e.message)}
+});
 $('#dg-clear').onclick=()=>{
   if(!connected){show('connect');return}
   askConfirm('Apagar códigos?','Apagar',async()=>{
-    try{await OBD.send('04',8000);DGCODES=[];dgRender();toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
+    try{await OBD.send('04',8000);DGCODES=[];DTCS=[];DTC_PENDING=[];DTC_PERM=[];OBD.freeze=null;dgRender();diagSync();toast('Códigos apagados')}catch(e){toast('Erro: '+e.message)}
   });
 };
 

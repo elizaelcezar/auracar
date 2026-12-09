@@ -39,9 +39,12 @@ A versão web só suporta BLE ou USB/Serial.
 
 ## OBD2
 - PIDs suportados são lidos do carro (`0100/0120/0140/0160`), VIN por `0902`.
-- Portas/cintos/capô não fazem parte do OBD2 padrão; aparecem apenas se a central responder.
+- Leitura adaptativa: RPM/velocidade em alta frequência; temperatura, trims e sensores em rodízio; PIDs lentos espaçados.
+- Diagnóstico: DTCs confirmados (`03`), pendentes (`07`) e permanentes (`0A`), readiness de vistoria (`0101`) e freeze frame (`02`).
+- Saúde do veículo com nota, veredito (“pode viajar?”) e explicação/causa provável dos códigos.
+- Avisos proativos: mistura pobre/rica por LTFT, motor frio com giro alto, combustível insuficiente para o destino e falhas críticas.
 - Viagens gravadas automaticamente ao iniciar navegação (distância, tempo, combustível, L/100).
-- Avisos ao vivo: temperatura, bateria, combustível e DTCs.
+- Detalhes em [docs/OBD.md](docs/OBD.md).
 
 ## Aviso
 Projeto pessoal, sem vínculo com Peugeot/Stellantis. Use com responsabilidade; não opere a tela enquanto dirige.
