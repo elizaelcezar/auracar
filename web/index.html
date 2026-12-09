@@ -2315,7 +2315,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
  padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
 #navresume.on{display:flex}
 #navresume .stop-actions{flex-direction:column}
-#navresume .ps-ok,#navresume .ps-x{width:100%;height:60px;font-size:15.5px;border-radius:14px}
+#navresume .ps-ok,#navresume .ps-x{flex:0 0 auto!important;width:100%;height:62px!important;min-height:62px!important;padding:0 18px!important;font-size:16px;border-radius:14px}
 #navresume .stop-actions{gap:10px}
 
 #webupdate{position:fixed;inset:0;z-index:324;display:none;align-items:center;justify-content:center;
@@ -6892,7 +6892,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=4;
+const WEB_BUILD=5;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
