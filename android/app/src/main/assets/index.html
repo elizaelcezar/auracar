@@ -556,6 +556,7 @@ html,body{height:100%}
 
 /* retrato: empilha opções grandes */
 @media (max-aspect-ratio: 1/1){
+  .hmain{padding-bottom:clamp(18px,5vh,56px)}
   .hbrand{letter-spacing:.26em}
   .orbwrap{--ow:min(58vw,32vh)}
   .ask .q{font-size:clamp(24px,5.6vw,34px);line-height:1.15}
@@ -6931,7 +6932,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=8;
+const WEB_BUILD=9;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
