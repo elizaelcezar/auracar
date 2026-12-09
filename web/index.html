@@ -654,7 +654,7 @@ button,.opt,.tab,.aback,.drv-go,.hl-btn,.chipbtn{touch-action:manipulation}
 
 
 /* ===== primeira conexão ===== */
-#onboard{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;align-items:center;justify-content:center;
+#onboard{position:fixed;inset:0;z-index:250;display:none;flex-direction:column;align-items:center;justify-content:center;
  background:radial-gradient(1200px 900px at 50% 35%,#08182A 0%,#030A13 60%,#01050A 100%);
  font-family:'Manrope',Inter,sans-serif;color:#EAF6FF;padding:clamp(20px,4vw,60px);
  padding-top:calc(clamp(20px,4vw,60px) + env(safe-area-inset-top));text-align:center}
@@ -2689,6 +2689,30 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 .vm-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:12px;color:#5E7F94}
 .vm-foot button{height:38px;padding:0 16px;border-radius:10px;font-family:inherit;font-size:12px;color:#04121E;
   background:linear-gradient(180deg,#8FE6FF,#48B8F0);border:0}
+
+/* onboarding em etapas */
+#onboard .ob-brand{position:absolute;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  font-family:'Saira',sans-serif;font-weight:600;font-size:clamp(12px,1.4vw,16px);letter-spacing:.24em;color:#DFF3FF}
+#onboard .ob-brand em{font-style:normal;color:#4FB6FF}
+#onboard .ob-progress{position:absolute;top:calc(46px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  width:min(230px,52vw);height:3px;border-radius:2px;background:rgba(96,186,255,.16);overflow:hidden}
+#onboard .ob-progress i{display:block;height:100%;width:33.33%;border-radius:2px;background:linear-gradient(90deg,#1E8FD0,#9BE7FF);transition:width .45s ease}
+#onboard .ob-panel{display:flex;flex-direction:column;align-items:center;width:100%}
+#onboard .ob-veh{display:flex;flex-direction:column;gap:4px;padding:14px 18px;border-radius:14px;background:rgba(8,20,32,.55);
+  border:1px solid rgba(96,186,255,.18);margin:16px auto 0;max-width:420px;width:min(420px,88vw)}
+#onboard .ob-veh b{font-size:clamp(14px,1.5vmin,17px);color:#EAF6FF;font-weight:500}
+#onboard .ob-veh span{font-size:12px;color:#7FA6C0}
+#onboard .ob-orb.step2{box-shadow:0 0 80px rgba(79,224,176,.35),inset -18px -24px 50px rgba(0,30,24,.55)}
+#onboard .ob-ready{position:relative;width:clamp(110px,18vmin,170px);height:clamp(110px,18vmin,170px);margin:10px auto 0}
+#onboard .ob-ready-core{position:absolute;left:50%;top:50%;width:36%;height:36%;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 38% 30%,#DFF6FF,#3FB6FF 55%,#0B3C5E);box-shadow:0 0 54px rgba(63,182,255,.75);
+  animation:obReadyPulse 1.6s ease-in-out infinite}
+#onboard .ob-ready i{position:absolute;inset:0;border-radius:50%;border:1px solid rgba(96,186,255,.4);animation:obReadyRing 2s ease-out infinite}
+#onboard .ob-ready i:nth-child(2){animation-delay:.65s}
+#onboard .ob-ready i:nth-child(3){animation-delay:1.3s}
+#onboard .ob-ready-txt{margin-top:16px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#7FA6C0}
+@keyframes obReadyPulse{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.09)}}
+@keyframes obReadyRing{0%{transform:scale(.34);opacity:.9}100%{transform:scale(1.2);opacity:0}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3448,18 +3472,41 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 
 <!-- primeira conexão -->
 <div id="onboard">
-  <div class="ob-orb"></div>
+  <div class="ob-brand">AURA<em>CAR</em></div>
+  <div class="ob-progress"><i id="ob-progress-fill"></i></div>
+
+  <div class="ob-orb" id="ob-orb"></div>
+  <div class="ob-k" id="ob-k">PASSO 1 DE 3</div>
+  <div class="ob-h" id="ob-h">Conecte seu carro</div>
+  <div class="ob-p" id="ob-p">Conecte o adaptador ELM327 para ler os dados reais do carro. Você também pode continuar sem conectar.</div>
+
   <div class="ob-steps" id="ob-steps">
     <div class="ob-step"><span class="dot"></span>ELM327</div>
     <div class="ob-step"><span class="dot"></span>VIN</div>
     <div class="ob-step"><span class="dot"></span>Sensores</div>
   </div>
-  <div class="ob-actions">
-    <button class="ob-btn pri" id="ob-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Conectar OBD2</button>
-    <button class="ob-btn" id="ob-google"><span style="font-weight:700">G</span>Entrar com Google</button>
+
+  <div class="ob-panel" id="ob-panel-connect">
+    <div class="ob-actions">
+      <button class="ob-btn pri" id="ob-ble"><svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>Conectar OBD2</button>
+      <button class="ob-btn" id="ob-google"><span style="font-weight:700">G</span>Entrar com Google</button>
+    </div>
+    <button class="ob-skip" id="ob-skip">Continuar sem conectar</button>
+    <div class="ob-err" id="ob-err"></div>
   </div>
-  <button class="ob-skip" id="ob-skip">Continuar sem conectar (modo demonstração)</button>
-  <div class="ob-err" id="ob-err"></div>
+
+  <div class="ob-panel" id="ob-panel-vehicle" style="display:none">
+    <div class="ob-veh" id="ob-veh"></div>
+    <div class="ob-actions">
+      <button class="ob-btn pri" id="ob-veh-btn">Configurar veículo</button>
+      <button class="ob-skip" id="ob-veh-skip">Continuar sem configurar</button>
+    </div>
+  </div>
+
+  <div class="ob-panel" id="ob-panel-ready" style="display:none">
+    <div class="ob-ready"><div class="ob-ready-core"></div><i></i><i></i><i></i></div>
+    <div class="ob-ready-txt">Preparando seu AuraCar…</div>
+  </div>
 </div>
 
 <script>
@@ -4382,18 +4429,47 @@ function obProg(i,state){
   });
 }
 function obErr(t){const e=$('#ob-err');if(e)e.textContent=t||''}
-function onboardDone(name){
-  $('#onboard').classList.remove('on');
-  const t=$('#a-obd');
+let __obStep=1,__onboardActive=false;
+function obVehSummary(){
+  const el=document.getElementById('ob-veh');if(!el)return;
+  const v=store.get(VEH_KEY,null)||{};
+  const name=[v.brand,v.model,v.year].filter(Boolean).join(' ');
+  el.innerHTML=name?('<b>'+esc(name)+'</b><span>Veículo configurado</span>'):('<b>Nenhum veículo ainda</b><span>Você pode configurar agora ou depois</span>');
+}
+function obSetStep(n){
+  __obStep=n;__onboardActive=true;
+  const panel=(id,on)=>{const e=document.getElementById(id);if(e)e.style.display=on?'':'none'};
+  panel('ob-panel-connect',n===1);panel('ob-panel-vehicle',n===2);panel('ob-panel-ready',n===3);
+  const fill=document.getElementById('ob-progress-fill');if(fill)fill.style.width=(n/3*100)+'%';
+  const orb=document.getElementById('ob-orb');if(orb){orb.className='ob-orb step'+n;orb.style.display=n===3?'none':''}
+  const steps=document.getElementById('ob-steps');if(steps)steps.style.display=n===1?'':'none';
+  const k=document.getElementById('ob-k'),h=document.getElementById('ob-h'),p=document.getElementById('ob-p');
+  if(n===1){if(k)k.textContent='PASSO 1 DE 3';if(h)h.textContent='Conecte seu carro';if(p)p.textContent='Conecte o adaptador ELM327 para ler os dados reais do carro. Você também pode continuar sem conectar.'}
+  if(n===2){if(k)k.textContent='PASSO 2 DE 3';if(h)h.textContent='Qual é o seu carro?';if(p)p.textContent='Confirme marca, modelo e ano para personalizar o painel.';obVehSummary()}
+  if(n===3){if(k)k.textContent='PASSO 3 DE 3';if(h)h.textContent='Preparando tudo';if(p)p.textContent='Só um instante…';obReadyStart()}
+}
+function obReadyStart(){
+  try{aReadyChime()}catch(e){}
+  setTimeout(()=>{try{obFinish()}catch(e){}},2400);
+}
+function obFinish(){
+  __onboardActive=false;
+  store.set('mm_onboarded',1);
+  const el=document.getElementById('onboard');if(el)el.classList.remove('on');
   show('home');
+  setTimeout(()=>{try{aGreet()}catch(e){}},650);
+}
+function onboardDone(name){
   toast('Carro identificado: '+name);
+  try{obSetStep(2)}catch(e){}
 }
 $('#ob-ble').onclick=()=>{obErr('');obdConnect(NATBT?'bt':'ble',{onboard:true})};
 $('#ob-skip').onclick=()=>{
   store.set('mm_profile',{demo:true,pids:[],name:S.name,at:Date.now()});
-  $('#onboard').classList.remove('on');
-  show(store.get('mm_qv')||'home');
+  obSetStep(2);
 };
+document.getElementById('ob-veh-btn').onclick=()=>{try{vehOpen()}catch(e){}};
+document.getElementById('ob-veh-skip').onclick=()=>{store.set('mm_veh_skip',1);obSetStep(3)};
 async function readVIN(){
   try{
     const raw=await OBD.send('0902',8000);
@@ -7574,6 +7650,7 @@ function vehSave(){
   if(v.tank){S.tank=v.tank;saveS()}
   if(v.model){S.name=v.model;saveS();const cn=document.getElementById('carname');if(cn)cn.textContent=v.model}
   vehClose(false);
+  try{if(typeof __onboardActive!=='undefined'&&__onboardActive)obSetStep(3)}catch(e){}
   try{renderHomeModel()}catch(e){}
   try{loadCarBank().then(applyCarPhoto);applyCarPhoto()}catch(e){}
   toast('Veículo confirmado');
@@ -7729,7 +7806,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=76;
+const WEB_BUILD=78;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8806,6 +8883,23 @@ function aMicChime(){
     });
   }catch(e){}
 }
+function aReadyChime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    __actx=__actx||new AC();
+    const ctx=__actx;if(ctx.state==='suspended')ctx.resume();
+    const t0=ctx.currentTime+0.03;
+    [[659.25,0],[880,0.12],[1174.66,0.24]].forEach(([f,dt])=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type='sine';o.frequency.value=f;
+      const a=t0+dt;
+      g.gain.setValueAtTime(0.0001,a);
+      g.gain.linearRampToValueAtTime(.18,a+.025);
+      g.gain.exponentialRampToValueAtTime(.0007,a+.45);
+      o.connect(g);g.connect(ctx.destination);o.start(a);o.stop(a+.5);
+    });
+  }catch(e){}
+}
 function aChime(){
   try{
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -8934,7 +9028,7 @@ if(__demo){S.sim=__demo;saveS()}
 applyAccent();$('#carname').textContent=S.name;try{renderHomeModel()}catch(e){}setStatus();renderContacts();hlSync();lsSync();renderTrips();renderPlaces();applyGoogle();renderDock();alertsEval();if(TRIP&&!__tripIv)__tripIv=setInterval(tripTick,1000);
 const qv=new URLSearchParams(location.search).get('view');
 const prof=store.get('mm_profile');
-if(!prof && !qv){$('#onboard').classList.add('on');requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}});setTimeout(()=>{try{window.__splashDone&&window.__splashDone()}catch(e){}},220);}
+if((!prof && !store.get('mm_onboarded')) && !qv){$('#onboard').classList.add('on');try{obSetStep(1)}catch(e){};requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}});setTimeout(()=>{try{window.__splashDone&&window.__splashDone()}catch(e){}},220);}
 else{
   const saved=store.get('mm_view','home');
   const target=qv?( ((qv==='connect'||qv==='health')?'diag':(qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home') ):saved;
@@ -8955,7 +9049,7 @@ else{
   setTimeout(()=>{try{navAppsInit()}catch(e){}},300);
   setTimeout(()=>{try{launcherSync()}catch(e){}},400);
   try{
-    if(store.get('mm_profile')&&!store.get(VEH_KEY)&&!store.get('mm_veh_skip'))setTimeout(()=>{try{vehOpen()}catch(e){}},2600);
+    if(store.get('mm_profile')&&!store.get(VEH_KEY)&&!store.get('mm_veh_skip')&&!__onboardActive)setTimeout(()=>{try{vehOpen()}catch(e){}},2600);
   }catch(e){}
 try{const vsel=store.get('mm_voice','');if(vsel&&NATSP&&NATSP.setVoice)NATSP.setVoice(vsel)}catch(e){}
 }
