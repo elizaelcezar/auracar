@@ -2689,42 +2689,49 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   var start=performance.now(),shownAt=0,bar=document.getElementById('sp-progress'),pct=0;
   requestAnimationFrame(function(){shownAt=performance.now();requestAnimationFrame(function(){shownAt=performance.now()})});
   var timer=setInterval(function(){pct=Math.min(92,pct+7);if(bar)bar.style.width=pct+'%'},120);
+  var playSound=function(){};
+  try{
+    var AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){
+      var ctx=new AC(),played=false;
+      playSound=function(){
+        if(played)return;played=true;
+        var go=function(){
+          try{
+            var t0=ctx.currentTime,notes=[523.25,659.25,783.99,1046.5];
+            notes.forEach(function(f,i){
+              var o=ctx.createOscillator(),g=ctx.createGain();
+              o.type='sine';o.frequency.value=f;
+              g.gain.setValueAtTime(0,t0+i*0.12);
+              g.gain.linearRampToValueAtTime(0.09,t0+i*0.12+0.025);
+              g.gain.exponentialRampToValueAtTime(0.0008,t0+i*0.12+0.55);
+              o.connect(g).connect(ctx.destination);o.start(t0+i*0.12);o.stop(t0+i*0.12+0.6);
+            });
+            var o2=ctx.createOscillator(),g2=ctx.createGain();
+            o2.type='triangle';o2.frequency.value=130.81;
+            g2.gain.setValueAtTime(0,t0);g2.gain.linearRampToValueAtTime(0.05,t0+0.2);
+            g2.gain.exponentialRampToValueAtTime(0.0008,t0+1.4);
+            o2.connect(g2).connect(ctx.destination);o2.start(t0);o2.stop(t0+1.5);
+          }catch(e){}
+        };
+        if(ctx.state==='suspended'){
+          ctx.resume().then(go).catch(function(){
+            var r=function(){ctx.resume().then(go).catch(function(){});removeEventListener('pointerdown',r);removeEventListener('keydown',r)};
+            addEventListener('pointerdown',r,{once:true});addEventListener('keydown',r,{once:true});
+          });
+        }else go();
+      };
+    }
+  }catch(e){}
   function finish(){
     clearInterval(timer);
     if(bar)bar.style.width='100%';
+    try{playSound()}catch(e){}
     sp.classList.add('off');
     setTimeout(function(){try{sp.remove()}catch(e){}},620);
   }
   window.__splashDone=function(){};
   setTimeout(finish,2200);
-  try{
-    var AC=window.AudioContext||window.webkitAudioContext;
-    if(AC){
-      var ctx=new AC();
-      var play=function(){
-        try{
-          var t0=ctx.currentTime,notes=[523.25,659.25,783.99,1046.5];
-          notes.forEach(function(f,i){
-            var o=ctx.createOscillator(),g=ctx.createGain();
-            o.type='sine';o.frequency.value=f;
-            g.gain.setValueAtTime(0,t0+i*0.12);
-            g.gain.linearRampToValueAtTime(0.09,t0+i*0.12+0.025);
-            g.gain.exponentialRampToValueAtTime(0.0008,t0+i*0.12+0.55);
-            o.connect(g).connect(ctx.destination);o.start(t0+i*0.12);o.stop(t0+i*0.12+0.6);
-          });
-          var o2=ctx.createOscillator(),g2=ctx.createGain();
-          o2.type='triangle';o2.frequency.value=130.81;
-          g2.gain.setValueAtTime(0,t0);g2.gain.linearRampToValueAtTime(0.05,t0+0.2);
-          g2.gain.exponentialRampToValueAtTime(0.0008,t0+1.4);
-          o2.connect(g2).connect(ctx.destination);o2.start(t0);o2.stop(t0+1.5);
-        }catch(e){}
-      };
-      if(ctx.state==='suspended'){
-        var resume=function(){ctx.resume().then(play).catch(function(){});removeEventListener('pointerdown',resume);removeEventListener('keydown',resume)};
-        addEventListener('pointerdown',resume,{once:true});addEventListener('keydown',resume,{once:true});
-      } else play();
-    }
-  }catch(e){}
 })();
 </script>
 <div id="stage">
@@ -7648,7 +7655,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=66;
+const WEB_BUILD=67;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
