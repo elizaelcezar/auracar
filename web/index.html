@@ -2062,7 +2062,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .nh-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #av-drive .nh-ic.pri{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.4);color:#BFEAFF}
 #av-drive .nh-ic.on{background:rgba(63,182,255,.30);color:#EAF9FF;box-shadow:0 0 20px rgba(63,182,255,.35)}
-#av-drive #drv-mic.plus{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.42);color:#BFEAFF}
+#av-drive #drv-mic.plus{background:none;border:0;color:#9BE7FF;width:44px;flex:0 0 44px}
 #av-drive .drv-sug{top:calc(100% + 10px);left:0;right:0}
 
 /* rota atual: só aparece quando há destino */
@@ -3960,7 +3960,7 @@ async function drvGo(){
   openRouteTo(dest,pos,via,addrText);
   toast('Abrindo no Google Maps…');
 }
-$('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();drvGo()}});
+$('#drv-dest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(($('#drv-dest').value||'').trim()||DEST)addStop();else drvGo()}});
 $('#drv-go')&&($('#drv-go').onclick=()=>drvGo());
 let __drvT;
 addEventListener('resize',()=>{if(cur!=='drive')return;clearTimeout(__drvT);
@@ -7060,7 +7060,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=26;
+const WEB_BUILD=27;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
