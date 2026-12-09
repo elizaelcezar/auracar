@@ -2665,6 +2665,15 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 @keyframes spCore{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.09)}}
 @keyframes spRing{0%{transform:scale(.34);opacity:.9}100%{transform:scale(1.16);opacity:0}}
 
+/* seletor temporário de voz da Aura */
+.aura-voice-list{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.av-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(8,20,32,.55);border:1px solid rgba(96,186,255,.14)}
+.av-row.on{border-color:rgba(63,182,255,.45);background:rgba(63,182,255,.08)}
+.av-n{flex:1;min-width:0;font-size:13px;color:#CFE6F5}
+.av-row button{height:34px;padding:0 12px;border-radius:9px;font-family:inherit;font-size:12px;
+  border:1px solid rgba(96,186,255,.25);background:rgba(255,255,255,.03);color:#9BE7FF}
+.av-row .av-use{background:rgba(63,182,255,.12);color:#BFEAFF}
+.av-row.on .av-use{background:rgba(79,224,176,.14);border-color:rgba(79,224,176,.35);color:#9BF0D4}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2930,6 +2939,9 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
         <button class="btn" id="s-voice-test">Testar</button>
       </div>
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Vozes femininas e masculinas do sistema. Toque em Testar para ouvir.</p>
+      <h3>Voz da Aura <span style="font-size:11px;color:#5E7F94;letter-spacing:.1em">(TEMPORÁRIO)</span></h3>
+      <div id="aura-voice-list" class="aura-voice-list"></div>
+      <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Toque em <b>Ouvir</b> para comparar as vozes femininas. A escolha fica salva; depois removemos esta opção.</p>
       <h3>Veículo</h3>
       <button class="btn" id="set-veh">Confirmar marca, modelo e ano</button>
       <h3>Launcher do carro</h3>
@@ -3567,7 +3579,7 @@ function show(n,opts){
     if(map && map.getAttribute('src')==='about:blank') map.src=map.dataset.src;
     startGPS();
   }
-  if(n==='settings'){fillSettings();try{launcherSync()}catch(e){}}
+  if(n==='settings'){fillSettings();try{launcherSync()}catch(e){};try{auraVoiceRender()}catch(e){}}
   renderDock();
   try{syncHeader()}catch(e){}
 }
@@ -4271,6 +4283,28 @@ $('#t-full').onclick=()=>{document.fullscreenElement?document.exitFullscreen():d
 function launchbarSync(){
   document.querySelectorAll('#launchbar [data-lb]').forEach(b=>b.classList.toggle('on',b.dataset.lb===cur));
 }
+const AURA_VOICES=[
+  {id:'francisca',name:'Francisca · Brasil'},
+  {id:'thalita',name:'Thalita · Brasil'},
+  {id:'raquel',name:'Raquel · Portugal'},
+  {id:'system',name:'Voz do sistema'}
+];
+function auraVoiceText(){
+  const h=new Date().getHours();
+  return 'Olá, '+(h<12?'bom dia':(h<18?'boa tarde':'boa noite'))+'! Sou a Aura. Escolha ou diga o que deseja.';
+}
+function auraVoiceRender(){
+  const el=document.getElementById('aura-voice-list');if(!el)return;
+  const cur=store.get('mm_aura_voice','francisca');
+  el.innerHTML=AURA_VOICES.map(v=>'<div class="av-row'+(v.id===cur?' on':'')+'"><span class="av-n">'+v.name+'</span>'+
+    '<button type="button" data-av="'+v.id+'">Ouvir</button>'+
+    '<button type="button" class="av-use" data-avu="'+v.id+'">'+(v.id===cur?'Em uso':'Usar')+'</button></div>').join('');
+}
+function auraVoicePlay(id){
+  const txt=auraVoiceText();
+  if(id==='system'){try{speakTTS(txt)}catch(e){}return}
+  try{playClip('voice/aura_'+id+'_afternoon.mp3',txt)}catch(e){try{speakTTS(txt)}catch(_){}}
+}
 function launcherSync(){
   const on=!!(NAT&&NAT.isDefaultLauncher&&NAT.isDefaultLauncher());
   document.body.classList.toggle('launcher',on);
@@ -4278,6 +4312,12 @@ function launcherSync(){
   if(b){b.textContent=on?'Launcher ativo':'Usar como launcher';b.classList.toggle('pri',!on)}
   launchbarSync();
 }
+document.getElementById('aura-voice-list')&&(document.getElementById('aura-voice-list').onclick=e=>{
+  const p=e.target.closest('[data-av]');
+  if(p){auraVoicePlay(p.dataset.av);return}
+  const u=e.target.closest('[data-avu]');
+  if(u){store.set('mm_aura_voice',u.dataset.avu);auraVoiceRender();toast('Voz da Aura atualizada');}
+});
 document.getElementById('launchbar').onclick=e=>{
   const b=e.target.closest('[data-lb]');if(!b)return;
   try{show(b.dataset.lb)}catch(err){}
@@ -7657,7 +7697,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=73;
+const WEB_BUILD=74;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8762,6 +8802,12 @@ function aGreet(){
   const h=new Date().getHours();
   const g=h<12?'bom dia':(h<18?'boa tarde':'boa noite');
   const voice='Olá, '+g+'! Sou a Aura. Escolha ou diga o que deseja.';
+  const vid=store.get('mm_aura_voice','francisca');
+  const period=h<12?'morning':(h<18?'afternoon':'evening');
+  try{
+    if(vid==='system')delete VOICE_CLIPS[voice];
+    else VOICE_CLIPS[voice]='voice/aura_'+vid+'_'+period+'.mp3';
+  }catch(e){}
   aSetAsk('Escolha ou toque e diga o que deseja.');
   try{
     if('speechSynthesis' in window){
