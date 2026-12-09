@@ -2062,6 +2062,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .nh-ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #av-drive .nh-ic.pri{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.4);color:#BFEAFF}
 #av-drive .nh-ic.on{background:rgba(63,182,255,.30);color:#EAF9FF;box-shadow:0 0 20px rgba(63,182,255,.35)}
+#av-drive #drv-mic.plus{background:rgba(63,182,255,.16);border-color:rgba(63,182,255,.42);color:#BFEAFF}
 #av-drive .drv-sug{top:calc(100% + 10px);left:0;right:0}
 
 /* rota atual: só aparece quando há destino */
@@ -2159,7 +2160,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-dot{width:12px;height:12px;border-radius:50%;border:2px solid #9CC3D8;display:block}
 #av-drive .rt-pin{width:19px;height:19px;fill:none;stroke:#FF7B7B;stroke-width:1.9;stroke-linejoin:round}
 #av-drive .rt-mid{position:relative;padding-left:32px;min-height:10px}
-#av-drive .rt-line{position:absolute;left:10px;top:-3px;bottom:-3px;border-left:2px dotted rgba(150,200,230,.34)}
+#av-drive .rt-line{position:absolute;left:10px;top:-25px;bottom:-3px;border-left:2px dotted rgba(150,200,230,.34)}
 #av-drive .rt-stops{display:flex;flex-direction:column;gap:2px;padding-right:42px}
 #av-drive .rt-stop{display:flex;align-items:center;gap:10px;min-height:38px}
 #av-drive .rt-num{width:20px;height:20px;border-radius:50%;background:rgba(63,182,255,.18);color:#9BE7FF;
@@ -2363,6 +2364,10 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-final.on{display:flex}
 #av-drive .rt-final-txt{flex:1;min-width:0;font-size:clamp(14px,1.55vmin,17px);color:#EAF6FF;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+
+#av-drive .rt-final-up{width:30px;height:30px;flex:0 0 30px;border-radius:8px;color:#FFC9C9;font-size:15px;
+  background:rgba(255,90,90,.08);border:1px solid rgba(255,90,90,.3)}
 
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -2703,7 +2708,6 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
           <span class="rt-ico"><span class="rt-dot"></span></span>
           <span class="rt-txt">Seu local</span>
         </div>
-        <button class="rt-add" id="nh-addstop"><b>+</b> Adicionar parada</button>
         <div class="rt-mid">
           <span class="rt-line"></span>
           <div class="rt-stops" id="drv-stops"></div>
@@ -2717,6 +2721,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
         <div class="rt-row rt-final" id="rt-final">
           <span class="rt-ico"><svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg></span>
           <span class="rt-final-txt" id="rt-final-txt"></span>
+          <button class="rt-final-up" id="rt-final-up" aria-label="Mudar destino">↑</button>
           <span class="rt-tag">Destino</span>
         </div>
       </div>
@@ -3989,7 +3994,12 @@ function drvVoiceAsk(){
   if((($('#drv-dest').value||'').trim())||STOPS.length)return;
   aSpeak('Para onde vamos?',()=>setTimeout(()=>{if(cur==='drive'&&!drvListening)drvListenStart()},300));
 }
-$('#drv-mic').onclick=()=>{clearTimeout(__drvVoiceT);if(drvListening)drvListenStop();else drvListenStart()};
+$('#drv-mic').onclick=()=>{
+  clearTimeout(__drvVoiceT);
+  const q=($('#drv-dest').value||'').trim();
+  if(DEST||q){addStop();return}
+  if(drvListening)drvListenStop();else drvListenStart();
+};
 
 
 
@@ -6137,11 +6147,26 @@ function destFromInput(){
     lon:(use&&use.lon!=null)?use.lon:null,
     exact:!!(use&&use.exact!==false)};
 }
+function updateFieldAction(){
+  const m=$('#drv-mic');if(!m)return;
+  const q=($('#drv-dest').value||'').trim();
+  const plus=!!(DEST||q);
+  m.classList.toggle('plus',plus);
+  if(plus){
+    m.setAttribute('aria-label','Adicionar parada');
+    m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>';
+  }else{
+    m.setAttribute('aria-label','Falar destino');
+    m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+  }
+}
 function renderFinal(){
   const row=$('#rt-final'),txt=$('#rt-final-txt');
   if(row)row.classList.toggle('on',!!DEST);
   if(txt)txt.textContent=DEST?(DEST.name||DEST.full||''):'';
   const f=$('#drv-dest');if(f)f.placeholder=DEST?'Adicionar parada':'Para onde?';
+  updateFieldAction();
+  const up=$('#rt-final-up');if(up)up.style.display=(DEST&&STOPS.length)?'flex':'none';
   const ico=$('#rt-input-ico');
   if(ico){
     if(DEST)ico.innerHTML='<span class="rt-dot"></span>';
@@ -6335,6 +6360,14 @@ $('#drv-stops').onclick=e=>{
   const tmp=STOPS[i];STOPS[i]=STOPS[j];STOPS[j]=tmp;
   renderStops();drvBottom();draftSave();
 };
+$('#rt-final-up')&&($('#rt-final-up').onclick=()=>{
+  if(!DEST||!STOPS.length)return;
+  const last=STOPS[STOPS.length-1];
+  const old=DEST;
+  DEST={name:last.name,full:last.full||last.name,lat:last.lat,lon:last.lon,exact:last.exact!==false};
+  STOPS[STOPS.length-1]={name:old.name,full:old.full||old.name,lat:old.lat,lon:old.lon,exact:old.exact!==false};
+  renderFinal();renderStops();drvBottom();draftSave();
+});
 $('#rt-swap')&&($('#rt-swap').onclick=()=>{
   if(!DEST||!STOPS.length)return;
   const last=STOPS[STOPS.length-1];
@@ -6396,7 +6429,6 @@ $('#drv-dest').addEventListener('focus',()=>{if(($('#drv-dest').value||'').trim(
 $('#drv-dest').addEventListener('blur',()=>{setTimeout(draftSave,200)});
 document.addEventListener('click',e=>{if(!e.target.closest('.nh-search'))hideSug()});
 $('#drv-navbtn').onclick=()=>drvGo();
-const _addStopBtn=$('#nh-addstop');if(_addStopBtn)_addStopBtn.onclick=()=>{const q=($('#drv-dest').value||'').trim();if(!q){$('#drv-dest').focus();return}addStop();};
 
 
 /* ---------- rota e mídia em segundo plano ---------- */
@@ -7028,7 +7060,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=24;
+const WEB_BUILD=26;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
