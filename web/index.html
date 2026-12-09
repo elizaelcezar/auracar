@@ -3788,6 +3788,12 @@ function gmapsArg(p){
   }
   return String(p).trim();
 }
+function clearRouteFields(){
+  const f=$('#drv-dest');if(f)f.value='';
+  STOPS=[];DRV_POS=null;DRV_ADDR='';__editRouteId=null;
+  const sb=$('#nh-saveroute');if(sb)sb.classList.remove('on');
+  try{renderStops();drvBottom();hideSug();draftSave()}catch(e){}
+}
 function openRouteTo(destName,pos,via,addrText){
   destName=(destName||'').trim();
   if(!destName)return false;
@@ -3807,6 +3813,7 @@ function openRouteTo(destName,pos,via,addrText){
   try{tripStart(destName)}catch(e){}
   try{renderDock()}catch(e){}
   try{extOpen(url)}catch(e){try{location.href=url}catch(_){} }
+  clearRouteFields();
   return true;
 }
 async function drvGo(){
@@ -3955,6 +3962,7 @@ function mapsNavEvent(p){
   const st=p&&p.state;
   const dest=((p&&p.dest)||'').trim()||'Google Maps';
   if(st==='start'||st==='update'){
+    if(st==='start'){try{clearRouteFields()}catch(e){}}
     if(!TRIP){
       try{tripStart(dest)}catch(e){}
       toast('Viagem iniciada · '+dest);
