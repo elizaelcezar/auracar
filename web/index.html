@@ -2685,7 +2685,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 (function(){
   var sp=document.getElementById('splash');if(!sp)return;
   var qs=new URLSearchParams(location.search);
-  if(qs.get('nosplash')==='1'){sp.remove();return}
+  if(qs.get('nosplash')==='1'){window.__splashFinished=true;sp.remove();return}
   var start=performance.now(),shownAt=0,bar=document.getElementById('sp-progress'),pct=0;
   requestAnimationFrame(function(){shownAt=performance.now();requestAnimationFrame(function(){shownAt=performance.now()})});
   var timer=setInterval(function(){pct=Math.min(92,pct+7);if(bar)bar.style.width=pct+'%'},120);
@@ -2727,6 +2727,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
     clearInterval(timer);
     if(bar)bar.style.width='100%';
     try{playSound()}catch(e){}
+    window.__splashFinished=true;try{dispatchEvent(new Event('splashdone'))}catch(e){}
     sp.classList.add('off');
     setTimeout(function(){try{sp.remove()}catch(e){}},620);
   }
@@ -7655,7 +7656,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=67;
+const WEB_BUILD=68;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8839,7 +8840,12 @@ else{
   const saved=store.get('mm_view','home');
   const target=qv?( ((qv==='connect'||qv==='health')?'diag':(qv==='home'||VIEWS.includes(qv)||AIRVIEWS.includes(qv))?qv:'home') ):saved;
   show(target,{noSave:true});
-  if(target==='home'&&!qv&&!localStorage.getItem('mm_quiet'))setTimeout(()=>{try{aGreet()}catch(e){}},650);
+  const greetAfterSplash=()=>{
+    const go=()=>{if(cur==='home'&&!localStorage.getItem('mm_quiet'))try{aGreet()}catch(e){}};
+    if(window.__splashFinished||!document.getElementById('splash')){setTimeout(go,1400);return}
+    addEventListener('splashdone',()=>setTimeout(go,1400),{once:true});
+  };
+  if(target==='home'&&!qv)greetAfterSplash();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}}));
   setTimeout(()=>{try{window.__splashDone&&window.__splashDone()}catch(e){}},220);
   setTimeout(()=>{try{document.documentElement.classList.remove('booting')}catch(e){}},1600);
