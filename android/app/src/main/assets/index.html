@@ -2597,6 +2597,12 @@ body.launcher #launchbar{display:flex}
 }
 body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
 
+
+.ck-place{margin-top:12px;display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;
+  background:rgba(63,182,255,.08);border:1px solid rgba(63,182,255,.26);color:#9BE7FF;
+  font-size:clamp(11px,1.2vw,13px);letter-spacing:.04em}
+.ck-place svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2895,6 +2901,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   <div class="ck-inner">
     <div class="ck-time" id="ck-time">--:--</div>
     <div class="ck-date" id="ck-date">—</div>
+    <div class="ck-place" id="ck-place" style="display:none"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg><span></span></div>
     <div class="ck-wx">
       <div class="wxbox" id="ck-wxicon"></div>
       <div class="ck-wxtemp" id="ck-wxtemp">—</div>
@@ -3937,6 +3944,32 @@ $('#c-import').onclick=async()=>{
 /* ---------- GPS / navegação ---------- */
 let gpsId=null,lastMap=null,__gpsSeen=0;
 let __lastPos=null,__wx=null,__wxT=0,__wxBusy=false;
+let __place=null,__placeBusy=false;
+try{const pp=store.get('mm_place',null);if(pp&&Date.now()-(pp.at||0)<864e5)__place=pp}catch(e){}
+async function placeLoad(force){
+  if(!__lastPos||__placeBusy)return;
+  if(!force&&__place&&__place.lat!=null&&Math.abs(__place.lat-__lastPos.lat)<0.01&&Math.abs(__place.lon-__lastPos.lon)<0.01&&Date.now()-(__place.at||0)<864e5)return;
+  __placeBusy=true;
+  try{
+    const u='https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+__lastPos.lat.toFixed(4)+'&longitude='+__lastPos.lon.toFixed(4)+'&localityLanguage=pt';
+    const r=await fetch(u,{cache:'no-store'});
+    if(!r.ok)throw new Error('place '+r.status);
+    const j=await r.json();
+    const city=j.locality||j.city||j.town||j.village||'';
+    let st=j.principalSubdivisionCode||'';
+    if(st.indexOf('-')>=0)st=st.split('-').pop();
+    if(!st&&j.principalSubdivision)st=j.principalSubdivision;
+    if(city){__place={city,state:st,lat:__lastPos.lat,lon:__lastPos.lon,at:Date.now()};try{store.set('mm_place',__place)}catch(e){}}
+    placeRender();
+  }catch(e){}
+  __placeBusy=false;
+}
+function placeRender(){
+  const el=document.getElementById('ck-place');if(!el)return;
+  const sp=el.querySelector('span');
+  if(__place&&__place.city){if(sp)sp.textContent=__place.city+(__place.state?' · '+__place.state:'');el.style.display='inline-flex'}
+  else el.style.display='none';
+}
 try{const lp=store.get('mm_lastpos',null);if(lp&&Date.now()-(lp.at||0)<864e5&&isFinite(lp.lat)&&isFinite(lp.lon))__lastPos={lat:+lp.lat,lon:+lp.lon}}catch(e){}
 function wxKind(code,day){
   if(code===0)return day?'sun':'moon';
@@ -4054,6 +4087,7 @@ function clockViewRender(){
   const dt=document.getElementById('ck-date');
   if(dt){const s=d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'});dt.textContent=s.replace(/^./,c=>c.toUpperCase())}
   const ic=document.getElementById('ck-wxicon'),tp=document.getElementById('ck-wxtemp'),ds=document.getElementById('ck-wxdesc'),dd=document.getElementById('ck-wxdetail');
+  placeRender();
   if(!ic||!tp||!ds||!dd)return;
   if(__wx){
     const k=wxKind(__wx.code,__wx.day);
@@ -4067,14 +4101,14 @@ function clockViewRender(){
     ic.className='wxbox';ic.innerHTML='';tp.textContent='—';ds.textContent='Clima indisponível';dd.textContent='Ative a localização para ver o clima.';
   }
 }
-function clockViewOpen(){const el=document.getElementById('clockview');if(!el)return;clockViewRender();el.classList.add('on');try{weatherLoad(true)}catch(e){}}
+function clockViewOpen(){const el=document.getElementById('clockview');if(!el)return;clockViewRender();placeRender();el.classList.add('on');try{weatherLoad()}catch(e){};try{placeLoad()}catch(e){}}
 function clockViewClose(){const el=document.getElementById('clockview');if(el)el.classList.remove('on')}
 function startGPS(){
  if(gpsId!==null||!navigator.geolocation)return;
  gpsId=navigator.geolocation.watchPosition(p=>{
   gpsSignal(true);
   const{latitude:la,longitude:lo,speed,heading}=p.coords;
-  __lastPos={lat:la,lon:lo};try{store.set('mm_lastpos',{lat:la,lon:lo,at:Date.now()})}catch(e){};weatherLoad();
+  __lastPos={lat:la,lon:lo};try{store.set('mm_lastpos',{lat:la,lon:lo,at:Date.now()})}catch(e){};weatherLoad();placeLoad();
   $('#g-spd').textContent=speed!=null?Math.round(speed*3.6):'--';
   $('#g-hdg').textContent=heading!=null&&!isNaN(heading)?['N','NE','L','SE','S','SO','O','NO'][Math.round(heading/45)%8]+' '+Math.round(heading)+'°':'--';
   $('#g-pos').textContent=la.toFixed(5)+', '+lo.toFixed(5);
@@ -7539,7 +7573,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=49;
+const WEB_BUILD=50;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8729,6 +8763,7 @@ else{
   setTimeout(()=>{try{n3Warm()}catch(e){}},1400);
   setTimeout(()=>{try{startGPS()}catch(e){}},900);
   setTimeout(()=>{try{weatherLoad()}catch(e){}},1500);
+  setTimeout(()=>{try{placeLoad()}catch(e){}},1700);
   setTimeout(()=>{try{navAppsInit()}catch(e){}},300);
   setTimeout(()=>{try{launcherSync()}catch(e){}},400);
   try{
