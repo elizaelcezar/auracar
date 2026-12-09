@@ -51,3 +51,4 @@ Projeto pessoal, sem vínculo com Peugeot/Stellantis. Use com responsabilidade; 
 
 ## Limitações e roadmap
 - Carro 3D, luzes, setas, limpador e lâmpada queimada não vêm do OBD2 padrão; plano em [docs/ROADMAP-3D.md](docs/ROADMAP-3D.md).
+- Acesso ao BSI/CAN avançado: estudo e limites em [docs/BSI-RESEARCH.md](docs/BSI-RESEARCH.md).
