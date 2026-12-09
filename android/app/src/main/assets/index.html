@@ -2315,7 +2315,8 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
  padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
 #navresume.on{display:flex}
 #navresume .stop-actions{flex-direction:column}
-#navresume .ps-ok,#navresume .ps-x{width:100%}
+#navresume .ps-ok,#navresume .ps-x{width:100%;height:60px;font-size:15.5px;border-radius:14px}
+#navresume .stop-actions{gap:10px}
 
 #webupdate{position:fixed;inset:0;z-index:324;display:none;align-items:center;justify-content:center;
  padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
@@ -2967,10 +2968,8 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
     <div class="ps-t" id="nr-t">Viagem em andamento</div>
     <div class="ts-dest" id="nr-dest">—</div>
     <div class="stop-actions" style="flex-direction:column">
-      <button class="ps-ok" id="nr-maps">Abrir Maps</button>
+      <button class="ps-ok" id="nr-maps">Retomar viagem</button>
       <button class="ps-x" id="nr-page">Ir para Navegar</button>
-      <button class="ps-x" id="nr-end">Encerrar viagem</button>
-      <button class="ps-x" id="nr-cancel">Cancelar</button>
     </div>
   </div>
 </div>
@@ -6328,8 +6327,6 @@ function openNavResume(){
 function closeNavResume(){const m=$('#navresume');if(m)m.classList.remove('on')}
 $('#nr-maps')&&($('#nr-maps').onclick=()=>{closeNavResume();n3Resume()});
 $('#nr-page')&&($('#nr-page').onclick=()=>{closeNavResume();show('drive',{noVoice:true})});
-$('#nr-end')&&($('#nr-end').onclick=()=>{closeNavResume();askConfirm('Encerrar viagem?','Encerrar',()=>n3End())});
-$('#nr-cancel')&&($('#nr-cancel').onclick=closeNavResume);
 $('#navresume')&&($('#navresume').onclick=e=>{if(e.target&&e.target.id==='navresume')closeNavResume()});
 function n3Resume(){
   /* retomar = abrir/focar o Google Maps na rota ativa, sem recalcular nem reiniciar */
@@ -6895,7 +6892,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=3;
+const WEB_BUILD=4;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
