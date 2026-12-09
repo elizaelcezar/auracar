@@ -2956,6 +2956,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   <div class="ps-card">
     <div class="ps-t" id="wu-t">Nova versão</div>
     <div class="stop-actions">
+      <button class="ps-x" id="wu-later">Depois</button>
       <button class="ps-ok" id="wu-go">Atualizar</button>
     </div>
   </div>
@@ -6894,7 +6895,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=2;
+const WEB_BUILD=3;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -6936,6 +6937,7 @@ function showUpdateModal(kind,data){
   m.classList.add('on');
 }
 $('#wu-go')&&($('#wu-go').onclick=()=>{if(__updAction)__updAction()});
+$('#wu-later')&&($('#wu-later').onclick=closeUpdateModal);
 async function checkUpdates(){
   if(location.protocol!=='https:'||!NAT||!NAT.version)return;
   let inst=null;
