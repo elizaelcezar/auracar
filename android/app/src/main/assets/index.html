@@ -2042,7 +2042,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 /* ---------- NAVEGAR · minimalista ---------- */
 #av-drive{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:calc(138px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
-#av-drive .nhub-inner{width:100%}
+#av-drive .nhub-inner{width:100%;display:flex;flex-direction:column;gap:clamp(14px,2vmin,18px)}
 #av-drive .nhub{width:min(820px,100%);margin:0 auto;display:flex;flex-direction:column;gap:clamp(10px,1.6vmin,16px)}
 #av-drive .nh-top{display:flex;align-items:center;gap:10px}
 #av-drive .nh-back{width:46px;height:46px;flex:0 0 46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -6932,7 +6932,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=9;
+const WEB_BUILD=11;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
