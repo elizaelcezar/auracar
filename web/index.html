@@ -2611,6 +2611,18 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 .dg-list.empty{overflow:visible;max-height:none}
 /* títulos no mesmo padrão da página Navegar */
 #av-diag .cv-h,#av-listen .lsn-title{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05}
+/* moldura horizontal única entre as páginas */
+.conn,.diagv,.hl{width:min(1180px,calc(100% - var(--padx)*2))!important;padding-left:0!important;padding-right:0!important}
+#av-drive{padding-left:max(var(--padx),calc((100% - 1180px)/2))!important;padding-right:max(var(--padx),calc((100% - 1180px)/2))!important}
+#av-drive .nhub{width:100%!important;max-width:none!important;margin:0!important}
+#av-drive .nh-head,.cv-head,.hl-head{padding-left:58px!important}
+@media (max-aspect-ratio:1/1){
+  .conn,.diagv,.hl{width:calc(100% - var(--padx)*2)!important}
+  #av-drive .nh-head,.cv-head,.hl-head{padding-left:54px!important}
+}
+/* conectar OBD2: título, largura e rolagem iguais às demais páginas */
+#av-connect .cv-h{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05}
+#av-connect .conn{overflow:hidden}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7587,7 +7599,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=56;
+const WEB_BUILD=58;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
