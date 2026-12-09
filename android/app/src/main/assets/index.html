@@ -2283,6 +2283,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .orbwrap.speaking .ring.r3{animation:speakRing 1.5s .36s ease-out infinite;border-color:rgba(150,230,255,.18)}
 @keyframes speakRing{0%{transform:scale(.96);opacity:.8}100%{transform:scale(1.10);opacity:0}}
 
+
+#av-listen .cover #ls-initials{display:none!important}
+#av-listen .cover #cover-vis{transition:opacity .35s ease,filter .35s ease}
+#av-listen .cover:not(.playing) #cover-vis{opacity:.5;filter:saturate(.75) brightness(.9)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7176,7 +7181,7 @@ setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}})},1200);
 
 
 /* ---------- visualizador da capa ---------- */
-let __ac2=null,__an=null,__visOn=false,__visRaf=null,__spec=null,__specAt=0,__visStartAt=0,__barS=null,__bmax=null;
+let __ac2=null,__an=null,__visOn=false,__visRaf=null,__spec=null,__specAt=0,__visStartAt=0,__barS=null,__bmax=null,__visDrawn=false;
 function coverAudioInit(){
   try{
     if(__an||typeof audio==='undefined'||!audio)return;
@@ -7189,6 +7194,95 @@ function coverAudioInit(){
     src.connect(__an);__an.connect(__ac2.destination);
   }catch(e){}
 }
+const CVN=72;
+function cvDown(src,len){
+  if(!src||!src.length)return null;
+  const out=new Array(len);
+  for(let i=0;i<len;i++){
+    const idx=Math.min(src.length-1,Math.floor(i*src.length/len));
+    out[i]=src[idx];
+  }
+  return out;
+}
+function drawCoverScene(ctx,w,h,bars,wave,amp,t,idle){
+  const cx=w/2,cy=h/2;
+  const R=Math.min(w,h)*0.305;
+  const maxLen=Math.min(w,h)*0.145;
+  amp=Math.max(0.02,Math.min(1,amp||0));
+  ctx.clearRect(0,0,w,h);
+
+  const glow=ctx.createRadialGradient(cx,cy,R*0.15,cx,cy,R+maxLen*(1.2+amp));
+  glow.addColorStop(0,'rgba(63,182,255,'+(0.05+amp*0.16)+')');
+  glow.addColorStop(0.55,'rgba(63,182,255,'+(0.025+amp*0.08)+')');
+  glow.addColorStop(1,'rgba(63,182,255,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,R+maxLen*1.5,0,Math.PI*2);ctx.fill();
+
+  /* barras finas em anel, comprimento proporcional ao espectro */
+  ctx.lineCap='round';
+  ctx.shadowColor='rgba(80,205,255,.5)';ctx.shadowBlur=7;
+  for(let i=0;i<CVN;i++){
+    const ang=(i/CVN)*Math.PI*2+Math.PI/2;
+    const v=bars[i]||0;
+    const len=1.5+maxLen*Math.pow(v,1.12);
+    const r1=R,r2=R+len;
+    const hue=192+26*v;
+    ctx.strokeStyle='hsla('+hue+',100%,'+(68+18*v)+'%,'+(0.14+0.78*v)+')';
+    ctx.lineWidth=1.25+1.9*v;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);
+    ctx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
+    ctx.stroke();
+  }
+  ctx.shadowBlur=0;
+
+  /* anel de forma de onda: movimento exato do som */
+  if(wave&&wave.length){
+    const pts=Math.max(72,wave.length*2);
+    ctx.beginPath();
+    for(let j=0;j<pts;j++){
+      const ang=(j/pts)*Math.PI*2+Math.PI/2;
+      const s=(wave[Math.floor(j/pts*wave.length)]-128)/128;
+      const r=R*0.72+s*maxLen*0.62;
+      const x=cx+Math.cos(ang)*r,y=cy+Math.sin(ang)*r;
+      if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle='rgba(175,242,255,.72)';
+    ctx.lineWidth=1.15;
+    ctx.shadowColor='rgba(120,225,255,.85)';ctx.shadowBlur=9;
+    ctx.stroke();
+    ctx.shadowBlur=0;
+  }
+
+  /* arcos girando devagar */
+  const rot=idle?0:t*0.28;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);
+  for(let k=0;k<3;k++){
+    ctx.beginPath();
+    ctx.arc(0,0,R*1.17,k*Math.PI*2/3,k*Math.PI*2/3+0.62);
+    ctx.strokeStyle='rgba(130,225,255,'+(0.18+amp*0.25)+')';
+    ctx.lineWidth=1.1;ctx.stroke();
+  }
+  for(let k=0;k<3;k++){
+    const a=k*Math.PI*2/3+1.0;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a)*R*1.17,Math.sin(a)*R*1.17,1.7+amp*1.4,0,Math.PI*2);
+    ctx.fillStyle='rgba(190,248,255,'+(0.55+amp*0.4)+')';
+    ctx.fill();
+  }
+  ctx.restore();
+
+  /* anel interno tracejado */
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(-t*0.12);
+  for(let k=0;k<28;k++){
+    const a=k/28*Math.PI*2;
+    ctx.beginPath();
+    ctx.arc(0,0,R*0.55,a,a+0.055);
+    ctx.strokeStyle='rgba(120,215,255,'+(0.12+amp*0.16)+')';
+    ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.restore();
+}
 function coverVis(){
   const cv=document.getElementById('cover-vis');
   const view=document.getElementById('av-listen');
@@ -7197,9 +7291,8 @@ function coverVis(){
   const ctx=cv.getContext('2d');
   const dpr=Math.min(2,window.devicePixelRatio||1);
   const w=cv.clientWidth||300,h=cv.clientHeight||300;
-  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);__visDrawn=false}
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  ctx.clearRect(0,0,w,h);
 
   const sysPlaying=!!(typeof SYS!=='undefined'&&SYS&&SYS.playing);
   const localPlaying=!!(typeof audio!=='undefined'&&audio&&!audio.paused);
@@ -7207,110 +7300,72 @@ function coverVis(){
   if(localPlaying&&__ac2&&__ac2.state==='suspended'){try{__ac2.resume()}catch(e){}}
   const cover=document.querySelector('#av-listen .cover');
   if(cover)cover.classList.toggle('playing',playing);
-  if(!playing){return}
 
-  const N=56;
-  const t=performance.now()/1000;
+  if(!playing){
+    /* pausado: mantém o último quadro; desenha um quadro estático na primeira vez */
+    if(!__visDrawn){
+      drawCoverScene(ctx,w,h,new Array(CVN).fill(0.015),null,0.03,performance.now()/1000,true);
+      __visDrawn=true;
+    }
+    return;
+  }
+
+  const N=CVN,t=performance.now()/1000;
   const bars=new Array(N).fill(0);
-  let amp=0,real=false;
+  let wave=null,amp=0,real=false;
   if(localPlaying&&__an){
     const bins=new Uint8Array(__an.frequencyBinCount);
     __an.getByteFrequencyData(bins);
-    /* frequências reais do arquivo local, distribuídas em anel */
     for(let i=0;i<N;i++){
       const f=Math.pow(i/N,1.55);
       const idx=Math.min(bins.length-1,Math.floor(f*bins.length*0.72));
-      const v=bins[idx]/255;
-      bars[i]=Math.max(bars[i],v);
-      amp+=v;
+      bars[i]=bins[idx]/255;
+      amp+=bars[i];
     }
     amp/=N;
-    for(let i=0;i<N;i++){
-      const a=bars[i],b=bars[(i+N/2)%N];
-      bars[i]=Math.max(a*0.85,b*0.35);
-    }
+    const td=new Uint8Array(__an.fftSize);
+    __an.getByteTimeDomainData(td);
+    wave=cvDown(td,96);
     real=true;
-  }else if(sysPlaying){
-    /* som real do player do sistema (captura do mix de saída) */
-    if(NATM&&NATM.spectrum){
-      if(Date.now()-(__visStartAt||0)>3000){__visStartAt=Date.now();sysVisStart()}
-      if(performance.now()-(__specAt||0)>90){
-        __specAt=performance.now();
-        try{const raw=NATM.spectrum();if(raw){const o=JSON.parse(raw);if(o&&typeof o==='object')__spec=o}}catch(e){}
-      }
-      if(__spec&&__spec.on&&Array.isArray(__spec.b)&&__spec.b.length){
-        const src=__spec.b,L=src.length;
-        for(let i=0;i<N;i++){
-          const half=i<N/2?i:N-i-1;
-          const bi=Math.min(L-1,Math.floor(half/(N/2)*L));
-          bars[i]=Math.max(0,Math.min(1,(src[bi]||0)/255));
-        }
-        amp=Math.max(0,(__spec.rms||0)/255);
-        real=true;
-      }
+  }else if(sysPlaying&&NATM&&NATM.spectrum){
+    if(Date.now()-(__visStartAt||0)>3000){__visStartAt=Date.now();sysVisStart()}
+    if(performance.now()-(__specAt||0)>45){
+      __specAt=performance.now();
+      try{const raw=NATM.spectrum();if(raw){const o=JSON.parse(raw);if(o&&typeof o==='object')__spec=o}}catch(e){}
     }
-    if(!real){
-      amp=0.36+0.10*Math.sin(t*2.1);
+    if(__spec&&__spec.on&&Array.isArray(__spec.b)&&__spec.b.length){
+      const src=__spec.b,L=src.length;
       for(let i=0;i<N;i++){
-        const a=(i/N)*Math.PI*2;
-        const v=0.28+0.22*Math.sin(a*3+t*2.4)+0.16*Math.sin(a*7-t*1.7)+0.10*Math.sin(a*11+t*3.3);
-        bars[i]=Math.max(0.05,Math.min(1,v));
+        const half=i<N/2?i:N-1-i;
+        const bi=Math.min(L-1,Math.floor(half/(N/2)*L));
+        bars[i]=(src[bi]||0)/255;
       }
+      amp=Math.max(0,(__spec.rms||0)/255);
+      wave=Array.isArray(__spec.wave)?__spec.wave:null;
+      real=true;
     }
-  }else{
-    for(let i=0;i<N;i++)bars[i]=0;
   }
-  /* normaliza cada banda (graves e agudos) para o círculo todo reagir */
+  if(!real){
+    /* sem captura: quadro parado, sem inventar batidas */
+    drawCoverScene(ctx,w,h,new Array(N).fill(0.015),null,0.03,t,true);
+    __visDrawn=true;
+    return;
+  }
+
+  /* resposta rápida: sem tremor, sem distorcer o movimento real */
   if(!__bmax||__bmax.length!==N)__bmax=new Float32Array(N);
   if(!__barS||__barS.length!==N)__barS=new Float32Array(N);
   for(let i=0;i<N;i++){
     let v=bars[i];
-    if(v>__bmax[i])__bmax[i]=v;else __bmax[i]*=0.996;
-    const norm=v/Math.max(0.06,__bmax[i]*0.9);
-    v=Math.min(1,norm*0.92+v*0.10);
-    __barS[i]+=(v-__barS[i])*(v>__barS[i]?0.6:0.18);
+    if(v>__bmax[i])__bmax[i]=v;else __bmax[i]*=0.995;
+    const norm=v/Math.max(0.05,__bmax[i]*0.92);
+    v=Math.min(1,norm*0.9+v*0.12);
+    __barS[i]+=(v-__barS[i])*(v>__barS[i]?0.9:0.38);
     bars[i]=__barS[i];
   }
-  amp=Math.max(0.04,Math.min(1,amp));
-  const cx=w/2,cy=h/2;
-  const base=Math.min(w,h)*0.315;
-  const maxLen=Math.min(w,h)*0.20;
-
-  /* halo respirando */
-  const glow=ctx.createRadialGradient(cx,cy,base*0.35,cx,cy,base+maxLen*(0.55+amp));
-  glow.addColorStop(0,'rgba(63,182,255,'+(0.06+amp*0.14)+')');
-  glow.addColorStop(0.65,'rgba(63,182,255,'+(0.03+amp*0.08)+')');
-  glow.addColorStop(1,'rgba(63,182,255,0)');
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,base+maxLen*1.2,0,Math.PI*2);ctx.fill();
-
-  ctx.lineCap='round';
-  for(let i=0;i<N;i++){
-    const ang=(i/N)*Math.PI*2-Math.PI/2;
-    const v=bars[i];
-    const len=3+maxLen*v*(0.55+0.45*Math.abs(Math.sin(ang*1.5+t*1.2)));
-    const r1=base,r2=base+len;
-    const alpha=0.20+0.62*v;
-    ctx.strokeStyle='rgba('+(110+Math.floor(90*v))+','+(215+Math.floor(30*v))+',255,'+alpha+')';
-    ctx.lineWidth=1.8+v*2.4;
-    ctx.beginPath();
-    ctx.moveTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);
-    ctx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
-    ctx.stroke();
-  }
-  /* segundo anel interno, defasado */
-  ctx.globalAlpha=0.45;
-  for(let i=0;i<N;i+=2){
-    const ang=(i/N)*Math.PI*2-Math.PI/2+t*0.15;
-    const v=bars[(i+7)%N];
-    const r1=base*0.80,r2=r1+2+maxLen*0.42*v;
-    ctx.strokeStyle='rgba(150,235,255,'+(0.25+0.45*v)+')';
-    ctx.lineWidth=1.5;
-    ctx.beginPath();
-    ctx.moveTo(cx+Math.cos(ang)*r1,cy+Math.sin(ang)*r1);
-    ctx.lineTo(cx+Math.cos(ang)*r2,cy+Math.sin(ang)*r2);
-    ctx.stroke();
-  }
-  ctx.globalAlpha=1;
+  amp=Math.max(0.03,Math.min(1,amp));
+  drawCoverScene(ctx,w,h,bars,wave,amp,t,false);
+  __visDrawn=true;
 }
 function coverVisStart(){if(!__visOn){__visOn=true;__visRaf=requestAnimationFrame(coverVis)}}
 document.getElementById('cover-vis')&&coverVisStart();
