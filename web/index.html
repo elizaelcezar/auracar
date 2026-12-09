@@ -2609,6 +2609,8 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 /* lista de falhas: sem gutter/rolagem quando vazia */
 .dg-list{scrollbar-gutter:auto}
 .dg-list.empty{overflow:visible;max-height:none}
+/* títulos no mesmo padrão da página Navegar */
+#av-diag .cv-h,#av-listen .lsn-title{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7585,7 +7587,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=55;
+const WEB_BUILD=56;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
