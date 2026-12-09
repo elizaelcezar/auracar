@@ -3059,7 +3059,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   </div>
 
   <div class="ask">
-    <div class="q" id="askq">Escolha ou diga o que deseja.</div>
+    <div class="q" id="askq">Escolha ou toque e diga o que deseja.</div>
   </div>
 
   <div class="opts">
@@ -7657,7 +7657,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=70;
+const WEB_BUILD=72;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8372,6 +8372,9 @@ const speakTTS=(txt,after)=>{
   speechSynthesis.speak(u);
 }catch(e){orbSpeak(false);after&&after()}};
 const VOICE_CLIPS={
+ 'Olá, bom dia! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_morning2.mp3',
+ 'Olá, boa tarde! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_afternoon2.mp3',
+ 'Olá, boa noite! Sou a Aura. Escolha ou diga o que deseja.':'voice/greet_evening2.mp3',
  'Bom dia! O que você quer fazer?':'voice/greet_morning.mp3',
  'Boa tarde! O que você quer fazer?':'voice/greet_afternoon.mp3',
  'Boa noite! O que você quer fazer?':'voice/greet_evening.mp3',
@@ -8675,7 +8678,7 @@ async function aHandle(t){
     try{if(sysMedia()){try{NATM.prev()}catch(e){}}else prevTrack()}catch(e){}
     aSay('Música anterior.');return;
   }
-  if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){orbSpeak(false);try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('Escolha ou diga o que deseja.');return}
+  if(/^(silencio|silencio total|pare|parar|cancelar|calar|quieto)/.test(n)){orbSpeak(false);try{speechSynthesis.cancel()}catch(e){};try{NATSP&&NATSP.stop&&NATSP.stop()}catch(e){};aSetAsk('Escolha ou toque e diga o que deseja.');return}
   if(/que horas|horas sao|hora agora|me diga a hora/.test(n)){aTime();return}
   if(/que dia|dia e hoje|data de hoje|qual a data/.test(n)){aDate();return}
   if(/previsao|como (esta|ta) o tempo|clima|vai chover|temperatura la fora|temperatura agora/.test(n)){aWeather();return}
@@ -8758,8 +8761,8 @@ function aGreet(){
   if(__greeted)return;__greeted=true;
   const h=new Date().getHours();
   const g=h<12?'bom dia':(h<18?'boa tarde':'boa noite');
-  const voice='Olá, '+g+'! Sou a Aura, sua assistente. Escolha ou diga o que deseja.';
-  aSetAsk('Escolha ou diga o que deseja.');
+  const voice='Olá, '+g+'! Sou a Aura. Escolha ou diga o que deseja.';
+  aSetAsk('Escolha ou toque e diga o que deseja.');
   try{
     if('speechSynthesis' in window){
       const u=new SpeechSynthesisUtterance(voice);
@@ -8793,7 +8796,7 @@ function aStart(){
       const g=destPhrase?null:aMatch(t);if(g&&t.length>=4){try{NATSP.stop()}catch(e){};aAct(g)}};
     window.__speechState=st=>{
       if(st==='error'){listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
-        $('#askq').textContent='Escolha ou diga o que deseja.'}
+        $('#askq').textContent='Escolha ou toque e diga o que deseja.'}
       if(st==='end'&&listening){listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening')}
     };
     try{NATSP.listen()}catch(e){listening=false;toast('Microfone indisponível')}
@@ -8809,14 +8812,14 @@ function aStart(){
   recog.onend=()=>{
     listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
     if($('#askq').textContent==='Estou ouvindo'){
-      $('#askq').textContent='Escolha ou diga o que deseja.';
+      $('#askq').textContent='Escolha ou toque e diga o que deseja.';
       aSetSub('Toque no círculo e fale — ou escolha uma opção abaixo');
     }
   };
   recog.onerror=e=>{
     listening=false;$('#orbwrap').classList.remove('listening');$('#orb').classList.remove('listening');
     if(e.error==='not-allowed')toast('Permita o microfone para usar a voz');
-    $('#askq').textContent='Escolha ou diga o que deseja.';
+    $('#askq').textContent='Escolha ou toque e diga o que deseja.';
     aSetSub('Toque no círculo e fale — ou escolha uma opção abaixo');
   };
   recog.onresult=e=>{
