@@ -2674,6 +2674,21 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   border:1px solid rgba(96,186,255,.25);background:rgba(255,255,255,.03);color:#9BE7FF}
 .av-row .av-use{background:rgba(63,182,255,.12);color:#BFEAFF}
 .av-row.on .av-use{background:rgba(79,224,176,.14);border-color:rgba(79,224,176,.35);color:#9BF0D4}
+/* botão temporário e modal de vozes */
+.voice-open{margin-top:14px;height:40px;padding:0 16px;border-radius:999px;font-family:inherit;font-size:12px;
+  color:#9BE7FF;background:rgba(63,182,255,.08);border:1px solid rgba(63,182,255,.28)}
+#voicemodal{position:fixed;inset:0;z-index:330;display:none;align-items:center;justify-content:center;
+  background:rgba(2,8,14,.72);backdrop-filter:blur(8px);padding:18px}
+#voicemodal.on{display:flex}
+.vm-card{width:min(440px,100%);max-height:min(80vh,640px);overflow:auto;padding:18px;border-radius:18px;
+  background:rgba(6,18,29,.98);border:1px solid rgba(96,186,255,.28);box-shadow:0 30px 70px rgba(0,0,0,.6)}
+.vm-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vm-head b{font-size:16px;font-weight:500;color:#EAF6FF}
+.vm-head button{width:40px;height:40px;border-radius:50%;font-size:22px;color:#BFE7FA;background:rgba(255,255,255,.04);border:1px solid rgba(96,186,255,.22)}
+.vm-sub{margin:8px 0 12px;font-size:12px;line-height:1.5;color:#7FA6C0}
+.vm-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:12px;color:#5E7F94}
+.vm-foot button{height:38px;padding:0 16px;border-radius:10px;font-family:inherit;font-size:12px;color:#04121E;
+  background:linear-gradient(180deg,#8FE6FF,#48B8F0);border:0}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2939,9 +2954,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
         <button class="btn" id="s-voice-test">Testar</button>
       </div>
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Vozes femininas e masculinas do sistema. Toque em Testar para ouvir.</p>
-      <h3>Voz da Aura <span style="font-size:11px;color:#5E7F94;letter-spacing:.1em">(TEMPORÁRIO)</span></h3>
-      <div id="aura-voice-list" class="aura-voice-list"></div>
-      <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Toque em <b>Ouvir</b> para comparar as vozes femininas. A escolha fica salva; depois removemos esta opção.</p>
+
       <h3>Veículo</h3>
       <button class="btn" id="set-veh">Confirmar marca, modelo e ano</button>
       <h3>Launcher do carro</h3>
@@ -3049,6 +3062,14 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   </div>
 </div>
 <div id="hinfo" class="hinfo" role="dialog" aria-live="polite"></div>
+<div id="voicemodal" role="dialog" aria-modal="true" aria-labelledby="vm-title">
+  <div class="vm-card">
+    <div class="vm-head"><b id="vm-title">Voz da Aura</b><button id="vm-close" aria-label="Fechar">×</button></div>
+    <p class="vm-sub">Toque em Ouvir para comparar as vozes femininas gratuitas. A escolha fica salva.</p>
+    <div id="aura-voice-list" class="aura-voice-list"></div>
+    <div class="vm-foot"><span id="vm-cur"></span><button id="vm-done">Fechar</button></div>
+  </div>
+</div>
 <nav id="launchbar" aria-label="Navegação rápida">
   <button type="button" data-lb="home" aria-label="Início"><i class="ico" data-i="home"></i></button>
   <button type="button" data-lb="drive" aria-label="Navegar"><i class="ico" data-i="nav"></i></button>
@@ -3080,6 +3101,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
     <button class="opt" data-go="car"><i class="ico" data-i="carfront"></i><span class="opt-t"><span class="lbl">Veículo</span></span></button>
     <button class="opt" data-go="diag"><i class="ico" data-i="engine"></i><span class="opt-t"><span class="lbl">Diagnóstico</span></span></button>
   </div>
+  <button id="voice-open" class="voice-open">Escolher voz da Aura</button>
 
   </div>
 </div>
@@ -4298,6 +4320,8 @@ function auraVoiceText(){
 function auraVoiceRender(){
   const el=document.getElementById('aura-voice-list');if(!el)return;
   const cur=store.get('mm_aura_voice','francisca');
+  const curName=(AURA_VOICES.find(v=>v.id===cur)||AURA_VOICES[0]).name;
+  const cEl=document.getElementById('vm-cur');if(cEl)cEl.textContent='Em uso: '+curName;
   el.innerHTML=AURA_VOICES.map(v=>'<div class="av-row'+(v.id===cur?' on':'')+'"><span class="av-n">'+v.name+'</span>'+
     '<button type="button" data-av="'+v.id+'">Ouvir</button>'+
     '<button type="button" class="av-use" data-avu="'+v.id+'">'+(v.id===cur?'Em uso':'Usar')+'</button></div>').join('');
@@ -4314,6 +4338,12 @@ function launcherSync(){
   if(b){b.textContent=on?'Launcher ativo':'Usar como launcher';b.classList.toggle('pri',!on)}
   launchbarSync();
 }
+function auraModalOpen(){const m=document.getElementById('voicemodal');if(!m)return;auraVoiceRender();m.classList.add('on')}
+function auraModalClose(){const m=document.getElementById('voicemodal');if(m)m.classList.remove('on')}
+document.getElementById('voice-open').onclick=()=>{try{aMicChime()}catch(e){};auraModalOpen()};
+document.getElementById('vm-close').onclick=auraModalClose;
+document.getElementById('vm-done').onclick=auraModalClose;
+document.getElementById('voicemodal').onclick=e=>{if(e.target.id==='voicemodal')auraModalClose()};
 document.getElementById('aura-voice-list')&&(document.getElementById('aura-voice-list').onclick=e=>{
   const p=e.target.closest('[data-av]');
   if(p){auraVoicePlay(p.dataset.av);return}
@@ -7699,7 +7729,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=75;
+const WEB_BUILD=76;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
