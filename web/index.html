@@ -2320,7 +2320,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #webupdate{position:fixed;inset:0;z-index:324;display:none;align-items:center;justify-content:center;
  padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
 #webupdate.on{display:flex}
-#webupdate .ts-dest{white-space:normal;line-height:1.45;margin-bottom:16px}
+#webupdate .ps-t{margin-bottom:16px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2954,11 +2954,9 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
 <div id="webupdate" role="dialog" aria-modal="true" aria-labelledby="wu-t">
   <div class="ps-card">
-    <div class="ps-t" id="wu-t">Nova versão disponível</div>
-    <div class="ts-dest" id="wu-msg">Uma atualização está pronta.</div>
+    <div class="ps-t" id="wu-t">Nova versão</div>
     <div class="stop-actions">
-      <button class="ps-x" id="wu-later">Depois</button>
-      <button class="ps-ok" id="wu-go">Atualizar agora</button>
+      <button class="ps-ok" id="wu-go">Atualizar</button>
     </div>
   </div>
 </div>
@@ -6483,7 +6481,7 @@ $('#cv-trips-btn')&&($('#cv-trips-btn').onclick=()=>{
 
 window.__auracarBack=function(){
   const wu=document.getElementById('webupdate');
-  if(wu&&wu.classList.contains('on')){wu.classList.remove('on');return true}
+  if(wu&&wu.classList.contains('on')){return true}
   const nr=document.getElementById('navresume');
   if(nr&&nr.classList.contains('on')){nr.classList.remove('on');return true}
   const ts=document.getElementById('tripsum');
@@ -6896,7 +6894,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=1;
+const WEB_BUILD=2;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -6924,16 +6922,12 @@ function showUpdateModal(kind,data){
   const m=$('#webupdate');if(!m)return;
   const key=kind+':'+((kind==='web')?(data.web||0):(data.code||0));
   try{if(sessionStorage.getItem('mm_upd_'+key))return;sessionStorage.setItem('mm_upd_'+key,'1')}catch(e){}
-  const t=$('#wu-t'),msg=$('#wu-msg'),go=$('#wu-go');
+  const t=$('#wu-t'),go=$('#wu-go');
+  if(t)t.textContent='Nova versão';
+  if(go)go.textContent='Atualizar';
   if(kind==='apk'){
-    if(t)t.textContent='Nova versão do aplicativo';
-    if(msg)msg.textContent='A versão '+(data.name||data.code)+' está disponível para instalar.';
-    if(go)go.textContent='Baixar APK';
     __updAction=()=>{try{extOpen('https://github.com/elizaelcezar/auracar/releases/download/apk/auracar.apk')}catch(e){};closeUpdateModal()};
   }else{
-    if(t)t.textContent='Nova versão disponível';
-    if(msg)msg.textContent='Toque para atualizar o aplicativo agora, sem reinstalar o APK.';
-    if(go)go.textContent='Atualizar agora';
     __updAction=()=>{
       try{if(NAT&&NAT.saveWebData)NAT.saveWebData(JSON.stringify(localStorage))}catch(e){}
       try{if(NAT&&NAT.loadRemote)NAT.loadRemote();else location.reload()}catch(e){try{location.reload()}catch(_){}}
@@ -6941,9 +6935,7 @@ function showUpdateModal(kind,data){
   }
   m.classList.add('on');
 }
-$('#wu-later')&&($('#wu-later').onclick=closeUpdateModal);
 $('#wu-go')&&($('#wu-go').onclick=()=>{if(__updAction)__updAction()});
-$('#webupdate')&&($('#webupdate').onclick=e=>{if(e.target&&e.target.id==='webupdate')closeUpdateModal()});
 async function checkUpdates(){
   if(location.protocol!=='https:'||!NAT||!NAT.version)return;
   let inst=null;
