@@ -3,24 +3,22 @@ plugins { id("com.android.application") }
 android {
     namespace = "app.auracar"
     compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "app.auracar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.9"
+        versionCode = 968
+        versionName = "0.9.68"
     }
 
-    val keystore = file("../auracar.keystore")
     signingConfigs {
-        if (keystore.exists()) {
-            create("release") {
-                storeFile = keystore
-                storePassword = System.getenv("AURACAR_STORE_PASSWORD") ?: "auracar2026"
-                keyAlias = "auracar"
-                keyPassword = System.getenv("AURACAR_KEY_PASSWORD") ?: "auracar2026"
-            }
+        create("release") {
+            storeFile = file("../auracar.keystore")
+            storePassword = "auracar2026"
+            keyAlias = "auracar"
+            keyPassword = "auracar2026"
         }
     }
 
@@ -31,7 +29,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (keystore.exists()) signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     packaging {

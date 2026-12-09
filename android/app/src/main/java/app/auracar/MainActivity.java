@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
 import android.content.Intent;
 import android.content.ComponentName;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -73,6 +74,7 @@ import java.util.UUID;
 
 public class MainActivity extends Activity {
     private static final String TAG = "AURACAR";
+    private static MainActivity inst;
     private static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private WebView web;
     private BluetoothAdapter btAdapter;
@@ -107,6 +109,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        inst = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
@@ -236,7 +239,15 @@ public class MainActivity extends Activity {
                 if ("BR".equalsIgnoreCase(l.getCountry())) score += 25;
                 if (n.contains("neural") || n.contains("natural") || n.contains("wavenet")
                         || n.contains("expressive") || n.contains("network")) score += 45;
-                if (n.contains("ptd")) score += 30;          // voz feminina Google pt-BR
+                boolean fem = n.contains("female") || n.contains("feminin") || n.contains("ptd")
+                        || n.contains("francisca") || n.contains("luciana") || n.contains("maria")
+                        || n.contains("helena") || n.contains("camila") || n.contains("joana")
+                        || n.contains("beatriz") || n.contains("isabela");
+                boolean masc = !fem && (n.contains("male") || n.contains("masculin") || n.contains("pte")
+                        || n.contains("antonio") || n.contains("daniel") || n.contains("thiago")
+                        || n.contains("ricardo") || n.contains("felipe") || n.contains("joao"));
+                if (fem) score += 85;                         // mantém a voz feminina em todo o app
+                else if (masc) score -= 65;
                 if (n.contains("premium") || n.contains("enhanced")) score += 15;
                 if (v.getQuality() >= Voice.QUALITY_HIGH) score += 30;
                 else if (v.getQuality() >= Voice.QUALITY_NORMAL) score += 12;
@@ -294,6 +305,18 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             if (web != null) web.evaluateJavascript(code, null);
         });
+    }
+
+    /** chamado pelo NotificationListenerService quando o Maps inicia/termina a navegação */
+    public static void emitMaps(String json) {
+        MainActivity a = inst;
+        if (a != null) a.js("window.__mapsNav && window.__mapsNav(" + JSONObject.quote(json) + ")");
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (inst == this) inst = null;
+        super.onDestroy();
     }
 
     private void pickAccount() {
@@ -410,7 +433,16 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String version() {
-            return "1.0";
+            try {
+                PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+                long code = Build.VERSION.SDK_INT >= 28 ? p.getLongVersionCode() : p.versionCode;
+                JSONObject o = new JSONObject();
+                o.put("code", code);
+                o.put("name", p.versionName == null ? "" : p.versionName);
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"code\":0,\"name\":\"\"}";
+            }
         }
 
         /** mantém a tela/CPU ativos durante navegação e gravação da viagem */
