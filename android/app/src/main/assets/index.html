@@ -6878,6 +6878,22 @@ if(ghReload){
     };
   }
 }
+/* primeira abertura do APK: migra os dados e passa para a web publicada automaticamente */
+(function autoRemoteWeb(){
+  if(location.protocol!=='file:'||!NAT||!NAT.loadRemote)return;
+  if(sessionStorage.getItem('mm_remote_auto'))return;
+  let tries=0;
+  const go=()=>{
+    tries++;
+    const ready=localStorage.getItem('mm_profile')||localStorage.getItem('mm_veh_skip')||!document.getElementById('onboard')||!document.getElementById('onboard').classList.contains('on');
+    if(!ready&&tries<8){setTimeout(go,4000);return}
+    sessionStorage.setItem('mm_remote_auto','1');
+    if(!navigator.onLine)return;
+    try{NAT.saveWebData(JSON.stringify(localStorage))}catch(e){}
+    setTimeout(()=>{try{NAT.loadRemote()}catch(e){}},600);
+  };
+  setTimeout(go,1200);
+})();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
