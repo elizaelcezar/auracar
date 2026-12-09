@@ -37,6 +37,11 @@ A versão web só suporta BLE ou USB/Serial.
 - O Client ID **web** acima é usado como `serverClientId`; o cliente Android apenas autoriza o pacote/assinatura.
 - O `client_secret` **não** deve ser commitado nem compartilhado.
 
+## Atualizações
+- O APK carrega a versão web publicada; ajustes visuais não exigem novo APK.
+- No Android, o ícone de recarregar no cabeçalho busca a versão mais recente e preserva os dados locais.
+- Um novo APK só é necessário quando há mudança nativa (Java/manifest/ponte).
+
 ## OBD2
 - PIDs suportados são lidos do carro (`0100/0120/0140/0160`), VIN por `0902`.
 - Leitura adaptativa: RPM/velocidade em alta frequência; temperatura, trims e sensores em rodízio; PIDs lentos espaçados.
