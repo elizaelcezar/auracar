@@ -3194,7 +3194,7 @@ function show(n,opts){
   if(air){cur=n;if(n!=='listen'){try{sysVisStop()}catch(e){}}
     if(n==='drive'){
       try{draftLoad()}catch(e){}
-      const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value)_f.value=NAV.dest;
+      const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value&&!DEST)_f.value=NAV.dest;
       try{__nhPanel=null;nhSetPanel(null)}catch(e){}
       renderTrips();renderPlaces();renderSavedRoutes();renderActiveTrip();drvBottom();
       if(!opts.noVoice){
@@ -4002,7 +4002,7 @@ function drvListenStart(){
 }
 function drvVoiceAsk(){
   if(cur!=='drive'||drvListening)return;
-  if((($('#drv-dest').value||'').trim())||STOPS.length)return;
+  if(DEST||(($('#drv-dest').value||'').trim())||STOPS.length)return;
   aSpeak('Para onde vamos?',()=>setTimeout(()=>{if(cur==='drive'&&!drvListening)drvListenStart()},300));
 }
 $('#drv-mic').onclick=()=>{
@@ -6186,7 +6186,7 @@ function renderFinal(){
 }
 const DRAFT_KEY='mm_route_draft';
 function draftSave(){
-  try{store.set(DRAFT_KEY,{destObj:DEST,stops:STOPS,at:Date.now()})}catch(e){}
+  try{store.set(DRAFT_KEY,{destObj:DEST,stops:STOPS,input:($('#drv-dest').value||''),at:Date.now()})}catch(e){}
 }
 function draftLoad(){
   try{
@@ -6194,6 +6194,7 @@ function draftLoad(){
     if(Date.now()-(d.at||0)>7*864e5)return;
     if(!STOPS.length&&Array.isArray(d.stops))STOPS=d.stops.filter(x=>x&&x.name);
     if(!DEST&&d.destObj)DEST={...d.destObj};
+    const f=$('#drv-dest');if(f&&d.input&&!f.value)f.value=d.input;
     renderStops();renderFinal();
   }catch(e){}
 }
@@ -6430,6 +6431,7 @@ $('#drv-sug').onclick=e=>{
 };
 $('#drv-dest').addEventListener('input',e=>{
   clearTimeout(__drvVoiceT);
+  clearTimeout(window.__draftT);window.__draftT=setTimeout(()=>{try{draftSave()}catch(_){}},350);
   const q=e.target.value.trim();drvBottom();DRV_POS=null;DRV_ADDR='';
   if(FAV_OPEN){FAV_OPEN=false;renderPlaces()}
   clearTimeout(__sugT);
@@ -7071,7 +7073,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=28;
+const WEB_BUILD=29;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
