@@ -2322,6 +2322,17 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
  padding:20px;background:rgba(2,7,12,.62);backdrop-filter:blur(10px)}
 #webupdate.on{display:flex}
 #webupdate .ps-t{margin-bottom:16px}
+
+#av-drive .nh-active{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;
+ background:linear-gradient(150deg,rgba(18,64,96,.35),rgba(5,16,28,.8));border:1px solid rgba(63,182,255,.35)}
+#av-drive .nh-active-t{display:flex;flex-direction:column;min-width:0;flex:1}
+#av-drive .nh-active-t small{font-size:9.5px;letter-spacing:.16em;text-transform:uppercase;color:#5E7F94}
+#av-drive .nh-active-t b{font-weight:400;font-size:clamp(14px,1.6vmin,17px);color:#EAF6FF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#av-drive .nh-active-a{display:flex;gap:8px}
+#av-drive .nh-active-btn{height:46px;padding:0 18px;border-radius:12px;font-family:inherit;font-size:13px;
+ color:#CFE6F5;background:rgba(255,255,255,.04);border:1px solid rgba(96,186,255,.25)}
+#av-drive .nh-active-btn.danger{color:#FFC9C9;border-color:rgba(255,90,90,.35);background:rgba(255,90,90,.08)}
+
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -2645,6 +2656,13 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
   <div class="nhub">
     <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
     <div class="nhub-inner">
+      <div class="nh-active" id="nh-active" style="display:none">
+        <div class="nh-active-t"><small>Viagem em andamento</small><b id="nh-active-dest">—</b></div>
+        <div class="nh-active-a">
+          <button class="nh-active-btn" id="nh-active-edit">Editar</button>
+          <button class="nh-active-btn danger" id="nh-active-end">Encerrar</button>
+        </div>
+      </div>
       <div class="rt-card">
         <div class="rt-row rt-origin">
           <span class="rt-ico"><span class="rt-dot"></span></span>
@@ -3124,7 +3142,7 @@ function show(n,opts){
       try{draftLoad()}catch(e){}
       const _f=$('#drv-dest');if(NAV&&NAV.dest&&_f&&!_f.value)_f.value=NAV.dest;
       try{__nhPanel=null;nhSetPanel(null)}catch(e){}
-      renderTrips();renderPlaces();renderSavedRoutes();drvBottom();
+      renderTrips();renderPlaces();renderSavedRoutes();renderActiveTrip();drvBottom();
       if(!opts.noVoice){
         clearTimeout(__drvVoiceT);
         __drvVoiceT=setTimeout(()=>{try{drvVoiceAsk()}catch(e){}},700);
@@ -6290,6 +6308,7 @@ const _addStopBtn=$('#nh-addstop');if(_addStopBtn)_addStopBtn.onclick=()=>{const
 let NAV=store.get('mm_nav',null);
 function renderDock(){
   const dock=$('#dock');if(dock)dock.classList.remove('on');
+  try{renderActiveTrip()}catch(e){}
   const sysOn=!!(typeof SYS!=='undefined'&&SYS&&SYS.active&&SYS.title);
   const hasMedia=sysOn||(typeof idx!=='undefined'&&idx>=0&&pl&&pl.length);
   const navBtn=document.querySelector('.opt[data-go="drive"]');
@@ -6319,6 +6338,25 @@ function mapsUrlFromNav(nav){
   if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
   return url;
 }
+function renderActiveTrip(){
+  const el=$('#nh-active');if(!el)return;
+  const on=!!(NAV||TRIP);
+  el.style.display=on?'flex':'none';
+  if(on){const d=$('#nh-active-dest');if(d)d.textContent=(NAV&&(NAV.dest||NAV.destFull))||(TRIP&&TRIP.dest)||'Viagem'}
+}
+function editActiveTrip(){
+  if(!NAV)return toast('Nenhuma viagem ativa');
+  const f=$('#drv-dest');if(f)f.value=NAV.dest||'';
+  DRV_ADDR=NAV.destFull||NAV.dest||'';
+  DRV_POS=(NAV.destPos&&NAV.destPos.lat!=null)?{lat:NAV.destPos.lat,lon:NAV.destPos.lon,name:NAV.dest,full:DRV_ADDR,exact:true}:null;
+  STOPS=(NAV.stopData&&NAV.stopData.length?NAV.stopData:(NAV.stops||[]).map(n=>({name:n,full:n,lat:null,lon:null,exact:false})))
+    .map(x=>({name:x.name,full:x.full||x.name,lat:x.lat!=null?+x.lat:null,lon:x.lon!=null?+x.lon:null,exact:x.exact!==false}));
+  renderStops();drvBottom();draftSave();
+  try{const i=$('#drv-dest');if(i){i.focus();i.select&&i.select()}}catch(e){}
+  toast('Edite o destino ou as paradas');
+}
+$('#nh-active-edit')&&($('#nh-active-edit').onclick=editActiveTrip);
+$('#nh-active-end')&&($('#nh-active-end').onclick=()=>askConfirm('Encerrar viagem?','Encerrar',()=>n3End()));
 function openNavResume(){
   const m=$('#navresume');if(!m)return;
   const d=$('#nr-dest');if(d)d.textContent=(NAV&&(NAV.dest||NAV.destFull))||'Viagem ativa';
@@ -6892,7 +6930,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=5;
+const WEB_BUILD=6;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
