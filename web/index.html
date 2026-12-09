@@ -1063,7 +1063,7 @@ body{text-rendering:optimizeLegibility}
 .dg-code{display:flex;gap:10px;padding:10px 14px;border-radius:10px;background:rgba(255,255,255,.03);
  border:1px solid rgba(96,186,255,.12);font-size:clamp(12px,1.4vw,16px);color:#CFE6F5}
 .dg-code b{color:#FFC9C9;font-weight:500}
-.dg-actions{display:flex;gap:10px;margin-top:6px}
+.dg-actions{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap}
 .dg-actions .hl-btn{flex:1;max-width:260px}
 @media (max-aspect-ratio:1/1){
   .conn,.diagv{position:absolute;inset:0;transform:none;width:auto;padding:calc(78px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom));overflow-y:auto}
@@ -2623,6 +2623,11 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 /* conectar OBD2: título, largura e rolagem iguais às demais páginas */
 #av-connect .cv-h{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05}
 #av-connect .conn{overflow:hidden}
+/* ações do diagnóstico cabem em uma linha no celular */
+@media (max-aspect-ratio:1/1){
+  .dg-actions{gap:6px}
+  .dg-actions .hl-btn{font-size:12px;padding:0 8px;height:50px;white-space:nowrap;min-height:50px}
+}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3091,7 +3096,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <div class="dg-head"><span class="dg-k">Falhas</span><span id="dg-count">0</span></div>
       <div id="dg-list" class="dg-list"></div>
       <div id="dg-freeze" class="dg-freeze" style="display:none"></div>
-      <div class="dg-actions"><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-freeze-btn">Na falha</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
+      <div class="dg-actions"><button class="hl-btn pri" id="dg-connect" style="display:none">Conectar</button><button class="hl-btn pri" id="dg-read">Ler falhas</button><button class="hl-btn" id="dg-freeze-btn">Na falha</button><button class="hl-btn" id="dg-clear">Apagar</button></div>
     </div>
   </div>
 </div>
@@ -3691,6 +3696,7 @@ function setStatus(txt){
  const ao=$('#a-obd');
  if(ao){const c=on?'#4FE0B0':(S.sim!=='off'?'#E9B27C':'#5E7F94');
    ao.innerHTML='<span class="hdot" style="background:'+c+';box-shadow:0 0 10px '+c+'"></span>'+(on?'OBD2 conectado':(S.sim!=='off'?'Demo':'OBD2 desconectado'))}
+  const dc=$('#dg-connect');if(dc)dc.style.display=on?'none':'';
   const go=document.getElementById('gh-obd');
   if(go){go.classList.toggle('ok',on);go.classList.toggle('demo',!on&&S.sim!=='off');go.classList.toggle('off',!on&&S.sim==='off');
     const tt=on?'OBD2 conectado':(S.sim!=='off'?'Modo demonstração':'OBD2 desconectado');
@@ -7039,6 +7045,7 @@ function diagBuild(){
 }
 function diagSync(){
   if(!$('#dg-grid'))return;
+  const dc=$('#dg-connect');if(dc)dc.style.display=connected?'none':'';
   if(!$('#dg-temp'))diagBuild();
   const live=connected||S.sim!=='off';
   ['rpm','spd','temp','volt','fuel','load','thr','iat','map','timing','maf','oil','stft','ltft','runtime'].forEach(k=>{
@@ -7068,6 +7075,7 @@ function dgRender(){
   }).join(''):'<div class="dg-code" style="color:#44637A">Sem falhas</div>';
   renderFreeze();
 }
+$('#dg-connect').onclick=()=>show('connect');
 $('#dg-read').onclick=async()=>{
   if(!connected){show('connect');return}
   try{
@@ -7563,7 +7571,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=59;
+const WEB_BUILD=61;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
