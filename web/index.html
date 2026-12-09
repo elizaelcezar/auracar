@@ -3089,7 +3089,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 <div id="voicemodal" role="dialog" aria-modal="true" aria-labelledby="vm-title">
   <div class="vm-card">
     <div class="vm-head"><b id="vm-title">Voz da Aura</b><button id="vm-close" aria-label="Fechar">×</button></div>
-    <p class="vm-sub">Toque em Ouvir para comparar as vozes femininas gratuitas. A escolha fica salva.</p>
+    <p class="vm-sub">Vozes neurais da Microsoft. A Thalita é a mais recente e expressiva; a Francisca é a clássica.</p>
     <div id="aura-voice-list" class="aura-voice-list"></div>
     <div class="vm-foot"><span id="vm-cur"></span><button id="vm-done">Fechar</button></div>
   </div>
@@ -4353,20 +4353,22 @@ function launchbarSync(){
   document.querySelectorAll('#launchbar [data-lb]').forEach(b=>b.classList.toggle('on',b.dataset.lb===cur));
 }
 const AURA_VOICES=[
-  {id:'francisca',name:'Francisca · Brasil'},
-  {id:'thalita',name:'Thalita · Brasil'},
-  {id:'raquel',name:'Raquel · Portugal'},
-  {id:'google',name:'Google · Brasil'},
-  {id:'googlept',name:'Google · Portugal'},
-  {id:'system',name:'Voz do sistema'}
+  {id:'thalita',name:'Thalita · Microsoft (recomendada)'},
+  {id:'francisca',name:'Francisca · Microsoft'},
+  {id:'raquel',name:'Raquel · Microsoft (Portugal)'}
 ];
+function auraVoiceId(){
+  let v=store.get('mm_aura_voice','thalita');
+  if(!AURA_VOICES.some(x=>x.id===v))v='thalita';
+  return v;
+}
 function auraVoiceText(){
   const h=new Date().getHours();
   return 'Olá, '+(h<12?'bom dia':(h<18?'boa tarde':'boa noite'))+'! Sou a Aura. Escolha ou diga o que deseja.';
 }
 function auraVoiceRender(){
   const el=document.getElementById('aura-voice-list');if(!el)return;
-  const cur=store.get('mm_aura_voice','francisca');
+  const cur=auraVoiceId();
   const curName=(AURA_VOICES.find(v=>v.id===cur)||AURA_VOICES[0]).name;
   const cEl=document.getElementById('vm-cur');if(cEl)cEl.textContent='Em uso: '+curName;
   el.innerHTML=AURA_VOICES.map(v=>'<div class="av-row'+(v.id===cur?' on':'')+'"><span class="av-n">'+v.name+'</span>'+
@@ -7806,7 +7808,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=78;
+const WEB_BUILD=79;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8928,7 +8930,7 @@ function aGreet(){
   const h=new Date().getHours();
   const g=h<12?'bom dia':(h<18?'boa tarde':'boa noite');
   const voice='Olá, '+g+'! Sou a Aura. Escolha ou diga o que deseja.';
-  const vid=store.get('mm_aura_voice','francisca');
+  const vid=auraVoiceId();
   const period=h<12?'morning':(h<18?'afternoon':'evening');
   try{
     if(vid==='system')delete VOICE_CLIPS[voice];
