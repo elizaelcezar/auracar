@@ -2041,7 +2041,9 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
 /* ---------- NAVEGAR · minimalista ---------- */
 #av-drive{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding:calc(138px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
+  padding:calc(64px + env(safe-area-inset-top)) 16px calc(34px + env(safe-area-inset-bottom))}
+#av-drive .nh-head{padding-left:80px;padding-bottom:10px;border-bottom:1px solid rgba(96,186,255,.14)}
+#av-drive .nh-title{font-size:clamp(24px,3.6vmin,40px);font-weight:250;letter-spacing:-.03em;line-height:1.05;margin-top:4px}
 #av-drive .nhub-inner{width:100%;display:flex;flex-direction:column;gap:clamp(14px,2vmin,18px)}
 #av-drive .nhub{width:min(820px,100%);margin:0 auto;display:flex;flex-direction:column;gap:clamp(10px,1.6vmin,16px)}
 #av-drive .nh-top{display:flex;align-items:center;gap:10px}
@@ -2118,7 +2120,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .nh-trips{display:flex;flex-direction:column;gap:6px;max-height:min(38vh,300px);overflow-y:auto}
 #av-drive #trip-now:empty,#av-drive #trip-list:empty{display:none}
 @media (max-aspect-ratio:1/1){
-  #av-drive{padding-top:calc(124px + env(safe-area-inset-top))}
+  #av-drive .nh-head{padding-left:66px}
 }
 @media (max-width:560px){
   #av-drive{padding-left:12px;padding-right:12px}
@@ -2666,6 +2668,10 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 <div class="airview" id="av-drive">
   <div class="nhub">
     <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
+    <div class="nh-head">
+      <div class="hl-k">Navegar</div>
+      <div class="nh-title">Para onde vamos?</div>
+    </div>
     <div class="nhub-inner">
       <div class="nh-active" id="nh-active" style="display:none">
         <div class="nh-active-t"><small>Viagem em andamento</small><b id="nh-active-dest">—</b></div>
@@ -6956,7 +6962,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=14;
+const WEB_BUILD=16;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
