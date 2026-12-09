@@ -4529,6 +4529,7 @@ function drvListenStop(){
 }
 function drvListenStart(){
   if(cur!=='drive'||drvListening)return;
+  aMicChime();
   if(NATSP&&NATSP.listen){
     drvListening=true;drvMicUI(true);
     window.__speech=t=>{drvListening=false;drvMicUI(false);if(t){const f=$('#drv-dest');if(f)f.value=t;drvGo()}};
@@ -7656,7 +7657,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=69;
+const WEB_BUILD=70;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8713,6 +8714,23 @@ let __pendingSet=null;
 
 /* som de inicialização */
 let __actx=null;
+function aMicChime(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    __actx=__actx||new AC();
+    const ctx=__actx;if(ctx.state==='suspended')ctx.resume();
+    const t0=ctx.currentTime+0.02;
+    [[740,0],[988,.075]].forEach(([f,dt])=>{
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type='sine';o.frequency.value=f;
+      const a=t0+dt;
+      g.gain.setValueAtTime(0.0001,a);
+      g.gain.linearRampToValueAtTime(.16,a+.02);
+      g.gain.exponentialRampToValueAtTime(.0006,a+.22);
+      o.connect(g);g.connect(ctx.destination);o.start(a);o.stop(a+.24);
+    });
+  }catch(e){}
+}
 function aChime(){
   try{
     const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -8749,7 +8767,6 @@ function aGreet(){
       u.onstart=()=>{__greetHeard=true};
     }
   }catch(e){}
-  aChime();
   aSpeak(voice,()=>{setTimeout(()=>{try{aStart()}catch(e){}},250)});
 }
 try{
@@ -8820,6 +8837,7 @@ function aStart(){
 }
 function aTap(){
   try{if(window.speechSynthesis)speechSynthesis.cancel()}catch(e){}
+  aMicChime();
   try{
     if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){
       DeviceOrientationEvent.requestPermission().catch(()=>{});
