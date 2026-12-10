@@ -4544,6 +4544,9 @@ const CAR_COLORS=[
 ];
 let __vehColor=null;
 function carColorsRender(){
+  if(!__vehColor){
+    try{const sv=store.get('mm_vehicle',null)||{};if(sv.color)__vehColor={name:sv.color,hex:sv.colorHex||''}}catch(e){}
+  }
   const active=String((__vehColor&&__vehColor.hex)||'').toUpperCase();
   const build=(el,cls)=>{
     if(!el)return;
@@ -7912,7 +7915,12 @@ function vehOpen(){
 }
 function vehClose(skip){
   document.getElementById('vehsel').classList.remove('on');
-  if(skip)store.set('mm_veh_skip',1);
+  if(skip){
+    store.set('mm_veh_skip',1);
+    const sv=store.get(VEH_KEY,null)||{};
+    __vehColor=sv.color?{name:sv.color,hex:sv.colorHex||''}:null;
+    carColorsRender();
+  }
 }
 function vehSave(){
   const g=id=>{const el=document.getElementById(id);return el?el.value.trim():''};
@@ -8095,7 +8103,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=93;
+const WEB_BUILD=94;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
