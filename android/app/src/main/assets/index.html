@@ -4529,6 +4529,7 @@ async function fetchGeneratedCar(force){
   try{
     const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
     if(!r.ok)throw new Error('HTTP '+r.status);
+    if(!/application\/json/i.test(r.headers.get('content-type')||''))throw new Error('API indisponivel');
     const j=await r.json();
     if(j.imageUrl){
       const url=/^https?:/i.test(j.imageUrl)?j.imageUrl:CAR_IMAGE_API+j.imageUrl;
@@ -7989,7 +7990,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=88;
+const WEB_BUILD=89;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
