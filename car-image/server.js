@@ -16,6 +16,7 @@ const MODEL = process.env.IMAGEN_MODEL || "gemini-3.1-flash-image";
 const PROVIDER = String(process.env.IMAGE_PROVIDER || "auto").toLowerCase();
 const MOCK = PROVIDER === "mock" || process.env.MOCK_GENERATOR === "1";
 const ALLOW_MOCK_FALLBACK = process.env.ALLOW_MOCK_FALLBACK === "1";
+const REMOVE_BG = process.env.REMOVE_BG !== "0";
 const POLLINATIONS_MIN_INTERVAL_MS = Math.max(0, Number(process.env.POLLINATIONS_MIN_INTERVAL_MS || 46000));
 const GEMINI_TIMEOUT_MS = Math.max(10000, Number(process.env.GEMINI_TIMEOUT_MS || 90000));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 60));
@@ -91,8 +92,8 @@ function cleanHex(value) {
   return m ? `#${m[1].toUpperCase()}` : "";
 }
 
-function buildModelKey({ brand, model, yearRef = "", bodyStyle = "", color = "", colorHex = "" }) {
-  const normalized = [brand, model, yearRef, bodyStyle, color, colorHex]
+function buildModelKey({ brand, model, yearRef = "", bodyStyle = "" }) {
+  const normalized = [brand, model, yearRef, bodyStyle]
     .map((v) => clean(v).toLowerCase().replace(/\s+/g, "-"))
     .filter(Boolean)
     .join("|");
@@ -107,8 +108,6 @@ function parseMeta(body = {}) {
     model: clean(body.model),
     yearRef: clean(body.yearRef, 20),
     bodyStyle: clean(body.bodyStyle, 40),
-    color: clean(body.color, 40),
-    colorHex: cleanHex(body.colorHex),
   };
 }
 
@@ -125,17 +124,17 @@ function vehicleDesc({ brand, model, yearRef, bodyStyle }) {
 
 function buildPrompt(meta, flavor) {
   const desc = vehicleDesc(meta);
-  const paint = paintPhrase(meta);
   const common = [
-    `Studio automotive product render of a ${desc} car painted in ${paint}.`,
+    `Studio automotive product render of a white ${desc} car.`,
     `Exact front three-quarter view facing front-left, eye-level slight low angle, wheels turned slightly left, standard dealership catalog hero framing.`,
     `Clean realistic headlights, dark tinted windows, black tires and alloy wheels.`,
-    `Dark studio background, soft rim light, no text, no watermark, no people.`,
+    `The front license plate is clearly visible and reads "AURACAR" in bold letters, using electric blue (#4FB6FF) and white.`,
+    `Isolated on a solid flat chroma key green background (#00FF00), no floor, no shadow, no gradient, no reflections, no props, no watermark, no people.`,
   ];
   if (flavor === "pollinations") {
-    common.push(`Photorealistic, high detail, wide 16:9 composition, car fully inside the frame.`);
+    common.push(`Photorealistic, high detail, wide 16:9 composition, the entire car fully inside the frame.`);
   } else {
-    common.push(`No floor shadow, no props, background close to #05080C so it blends into the app.`);
+    common.push(`The background must be uniformly green with no vignette so it can be removed cleanly.`);
   }
   return common.join(" ");
 }
@@ -210,24 +209,103 @@ async function generateWithGemini(meta) {
   throw new Error("Gemini não retornou imagem.");
 }
 
-/* escurece bordas/rodapé para o blend "screen" do app não revelar o estúdio */
-function studioFade(img) {
+/* remove o fundo chroma key / uniforme e devolve PNG com alpha */
+function removeBackground(img) {
   const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
-  for (let y = 0; y < H; y++) {
-    const t = y / (H - 1);
-    let f = 1;
-    if (t < 0.10) f = 0.12 + (t / 0.10) * 0.88;
-    if (t > 0.78) f = Math.min(f, 0.10 + ((1 - t) / 0.22) * 0.90);
-    if (f >= 0.999) continue;
-    for (let x = 0; x < W; x++) {
-      const ex = Math.min(x, W - 1 - x) / (W * 0.06);
-      const fx = ex >= 1 ? 1 : 0.22 + ex * 0.78;
-      const k = f * fx;
-      if (k >= 0.999) continue;
-      const i = (y * W + x) * 4;
-      d[i] *= k; d[i + 1] *= k; d[i + 2] *= k;
+  const corners = [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]].map(([x, y]) => {
+    const i = (y * W + x) * 4;
+    return [d[i], d[i + 1], d[i + 2]];
+  });
+  const avg = [0, 1, 2].map((k) => corners.reduce((sum, c) => sum + c[k], 0) / corners.length);
+  const greenish = avg[1] > avg[0] * 1.22 && avg[1] > avg[2] * 1.22 && avg[1] > 55;
+
+  if (greenish) {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const maxRB = Math.max(r, b);
+      const diff = g - maxRB;
+      if (diff > 12) {
+        const key = Math.min(1, (diff - 12) / 45);
+        d[i + 3] = Math.round(d[i + 3] * (1 - key));
+        if (key > 0.2) d[i + 1] = maxRB; // despill
+      }
+    }
+    return;
+  }
+
+  // fallback: flood fill a partir das bordas usando a cor media dos cantos
+  const tol = 20;
+  const seen = new Uint8Array(W * H);
+  const queue = [];
+  const dist = (i) => Math.sqrt(
+    (d[i] - avg[0]) ** 2 + (d[i + 1] - avg[1]) ** 2 + (d[i + 2] - avg[2]) ** 2
+  );
+  const push = (x, y) => {
+    const p = y * W + x;
+    if (seen[p]) return;
+    const i = p * 4;
+    if (dist(i) > tol) return;
+    seen[p] = 1;
+    queue.push(p);
+  };
+  for (let x = 0; x < W; x++) { push(x, 0); push(x, H - 1); }
+  for (let y = 0; y < H; y++) { push(0, y); push(W - 1, y); }
+  let head = 0;
+  while (head < queue.length) {
+    const p = queue[head++], x = p % W, y = (p / W) | 0;
+    d[p * 4 + 3] = 0;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const np = ny * W + nx;
+      if (seen[np]) continue;
+      const ni = np * 4;
+      if (dist(ni) > tol) continue;
+      seen[np] = 1;
+      queue.push(np);
     }
   }
+}
+
+function trimTransparent(img, pad = 10) {
+  const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
+  let minX = W, minY = H, maxX = -1, maxY = -1;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (d[(y * W + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return;
+  const x = Math.max(0, minX - pad);
+  const y = Math.max(0, minY - pad);
+  const w = Math.min(W - x, maxX - minX + 1 + pad * 2);
+  const h = Math.min(H - y, maxY - minY + 1 + pad * 2);
+  if (w > 0 && h > 0) img.crop({ x, y, w, h });
+}
+
+async function toTransparentPng(buffer) {
+  if (REMOVE_BG) {
+    try {
+      const { removeBackground: imglyRemove } = await import("@imgly/background-removal-node");
+      const blob = new Blob([buffer], { type: "image/png" });
+      const cut = await imglyRemove(blob, { output: { format: "image/png" } });
+      const out = Buffer.from(await cut.arrayBuffer());
+      const img = await Jimp.read(out);
+      trimTransparent(img, 10);
+      return img.getBuffer("image/png");
+    } catch (err) {
+      lastGenerationError = `remove-bg: ${String(err.message || err).slice(0, 300)}`;
+      console.warn(lastGenerationError);
+    }
+  }
+  const img = await Jimp.read(buffer);
+  removeBackground(img);
+  trimTransparent(img);
+  return img.getBuffer("image/png");
 }
 
 let pollinationsChain = Promise.resolve();
@@ -270,7 +348,6 @@ async function generateWithPollinations(meta, modelKey) {
           const w = img.bitmap.width, h = img.bitmap.height;
           // remove a faixa do watermark do serviço gratuito
           img.crop({ x: 0, y: 0, w, h: Math.max(1, h - 42) });
-          studioFade(img);
           return {
             buffer: await img.getBuffer("image/jpeg"),
             ext: "jpg",
@@ -308,8 +385,9 @@ async function generateImage(meta, modelKey) {
 
   if (PROVIDER !== "pollinations" && process.env.GEMINI_API_KEY && !geminiQuotaExceeded) {
     try {
+      const raw = await generateWithGemini(meta);
       return {
-        buffer: await generateWithGemini(meta),
+        buffer: await toTransparentPng(raw),
         ext: "png",
         mime: "image/png",
         provider: "gemini",
@@ -323,7 +401,13 @@ async function generateImage(meta, modelKey) {
   }
 
   try {
-    return await generateWithPollinations(meta, modelKey);
+    const generated = await generateWithPollinations(meta, modelKey);
+    return {
+      buffer: await toTransparentPng(generated.buffer),
+      ext: "png",
+      mime: "image/png",
+      provider: generated.provider,
+    };
   } catch (err) {
     lastGenerationError = String(err.message || err).slice(0, 400);
     console.warn("Pollinations falhou:", lastGenerationError);
@@ -346,7 +430,7 @@ function startJob(modelKey, meta) {
 
   job = (async () => {
     stmtUpsertPending.run(
-      modelKey, meta.brand, meta.model, meta.yearRef, meta.bodyStyle, meta.color, meta.colorHex
+      modelKey, meta.brand, meta.model, meta.yearRef, meta.bodyStyle, "", ""
     );
     const generated = await generateImage(meta, modelKey);
     const fileName = `${modelKey}.${generated.ext}`;

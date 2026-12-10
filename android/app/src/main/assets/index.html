@@ -2752,6 +2752,8 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   box-shadow:inset 0 0 0 2px rgba(0,0,0,.28);cursor:pointer;padding:0;transition:transform .15s}
 #av-car .ck-color:active{transform:scale(.92)}
 #av-car .ck-color.on{outline:2px solid #7FD4FF;outline-offset:2px}
+#av-car .ck-car img.gen{mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none}
+#carimg.gen{mix-blend-mode:normal!important;-webkit-mask-image:none!important;mask-image:none!important}
 #av-car .ck-car.loading img{opacity:.35;filter:blur(1.5px)}
 #av-car .ck-car.loading::after{content:'';position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(127,212,255,.14),transparent);animation:ckscan 1.2s linear infinite}
@@ -4565,11 +4567,10 @@ function setCarColor(name,hex){
   store.set('mm_vehicle',v);
   carColorsRender();
   try{applyCarImages()}catch(e){}
-  try{fetchGeneratedCar(false)}catch(e){}
 }
 function carGenKey(v){
   const n=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
-  return [n(v&&v.brand),n(v&&v.model),n(v&&v.year),n(v&&v.color),n(v&&v.colorHex)].filter(Boolean).join('|');
+  return [n(v&&v.brand),n(v&&v.model),n(v&&v.year)].filter(Boolean).join('|');
 }
 let __carGenSeq=0;
 function setCarLoading(on){
@@ -4611,7 +4612,7 @@ async function fetchGeneratedCar(force){
   if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
   const seq=++__carGenSeq;
   try{
-    const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||'',color:v.color||'',colorHex:v.colorHex||''})});
+    const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
     if(!r.ok)throw new Error('HTTP '+r.status);
     if(!/application\/json/i.test(r.headers.get('content-type')||''))throw new Error('API indisponivel');
     const j=await r.json();
@@ -4632,30 +4633,68 @@ async function fetchGeneratedCar(force){
 async function carImageSrc(){
   let src=null;
   try{src=localStorage.getItem('mm_car')}catch(e){}
-  if(!src){
-    try{
-      const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
-      const v=store.get('mm_vehicle',null)||{};
-      const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-      if(g&&g.url&&g.key===carGenKey(v)&&Date.now()-(g.at||0)<cacheMs)src=g.url;
-    }catch(e){}
-  }
-  if(!src){
-    try{await loadCarBank();const v=store.get('mm_vehicle',null)||{};src=carImageFor(v.model||'')}catch(e){}
-  }
-  return src||'car.png';
+  if(src)return {src:src,tintable:false};
+  try{
+    const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
+    const v=store.get('mm_vehicle',null)||{};
+    const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
+    if(g&&g.url&&g.key===carGenKey(v)&&Date.now()-(g.at||0)<cacheMs){
+      const tintable=g.provider!=='mock'&&/\.png(\?|$)/i.test(g.url);
+      return {src:g.url,tintable:tintable};
+    }
+  }catch(e){}
+  try{
+    await loadCarBank();
+    const v=store.get('mm_vehicle',null)||{};
+    const local=carImageFor(v.model||'');
+    if(local)return {src:local,tintable:false};
+  }catch(e){}
+  return {src:'car.png',tintable:false};
+}
+const __tintCache=new Map();
+function tintCar(src,hex){
+  const key=src+'|'+String(hex||'').toUpperCase();
+  if(__tintCache.has(key))return Promise.resolve(__tintCache.get(key));
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{
+      try{
+        const c=document.createElement('canvas');
+        c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const ctx=c.getContext('2d');
+        ctx.drawImage(img,0,0);
+        const corner=ctx.getImageData(2,2,1,1).data;
+        if(corner[3]>10){resolve(src);return}
+        ctx.globalCompositeOperation='multiply';
+        ctx.fillStyle=hex;ctx.fillRect(0,0,c.width,c.height);
+        ctx.globalCompositeOperation='destination-in';
+        ctx.drawImage(img,0,0);
+        const out=c.toDataURL('image/png');
+        if(__tintCache.size>8)__tintCache.clear();
+        __tintCache.set(key,out);
+        resolve(out);
+      }catch(e){resolve(src)}
+    };
+    img.onerror=()=>resolve(src);
+    img.src=src;
+  });
 }
 async function applyCarImages(){
-  const src=await carImageSrc();
-  const a=$('#carimg');
-  if(a){a.onerror=()=>{if(!/car\.png$/.test(a.src))a.src='car.png'};a.src=src}
+  const info=await carImageSrc();
   const v=store.get('mm_vehicle',null)||{};
-  const name=[v.brand,v.model,v.year].filter(Boolean).join(' ');
+  const hex=String(v.colorHex||'').trim();
+  let src=info.src;
+  if(info.tintable&&/^#[0-9a-f]{6}$/i.test(hex))src=await tintCar(src,hex);
+  const a=$('#carimg');
+  if(a){a.onerror=()=>{if(!/car\.png$/.test(a.src))a.src='car.png'};a.src=src;a.classList.toggle('gen',info.tintable)}
   const b=$('#ck-car-img');
   if(b){
     b.onerror=()=>{if(!/car\.png$/.test(b.src))b.src='car.png'};
     b.src=src;
+    b.classList.toggle('gen',info.tintable);
   }
+  const name=[v.brand,v.model,v.year].filter(Boolean).join(' ');
   const meta=$('#ck-car-meta');
   if(meta)meta.textContent=[name,v.color].filter(Boolean).join(' · ');
   const colors=$('#ck-colors');
@@ -8103,7 +8142,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=94;
+const WEB_BUILD=95;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
