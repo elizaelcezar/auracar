@@ -3866,6 +3866,7 @@ function btNativeConnect(){
         res({name:d.name||'ELM327',write:cmd=>NATBT.send(cmd),close:()=>NATBT.disconnect()})}
       else if(s&&s.indexOf('error')===0){done=true;rej(new Error(s.slice(6)))}};
     window.__btData=d=>{try{OBD.onData(d)}catch(e){}};
+    try{toast('Conectando ao '+(d.name||'OBD2')+'…')}catch(e){}
     NATBT.connect(d.address);
     setTimeout(()=>{if(!done){done=true;rej(new Error('Sem resposta do ELM327'))}},15000);
     }
@@ -3897,7 +3898,11 @@ async function obdConnect(kind,opts){
  opts=opts||{};
  try{localStorage.setItem('mm_obd_kind',kind)}catch(e){}
  if(connected)return toast('Já conectado');
+ window.__obdConnecting=true;
+ const obBtn=opts.onboard?$('#ob-ble'):null;
+ if(obBtn){obBtn.disabled=true;obBtn.dataset.lbl=obBtn.textContent;obBtn.textContent='Conectando…'}
  setStatus('Conectando…');
+ try{dgActionsSync()}catch(e){}
  try{
   if(opts.onboard)obProg(0,'on');
   OBD.tr=kind==='bt'?await btNativeConnect():(kind==='ble'?await bleTransport():await serialTransport());
@@ -3918,9 +3923,14 @@ async function obdConnect(kind,opts){
     setTimeout(()=>{onboardDone(nm)},700);
   }else if(!opts.stay) show('vehicle');
  }catch(e){
+  if(/Cancelado/.test(e.message||'')){setStatus();return}
   OBD.log('Erro: '+e.message);if(!opts.silent)toast('Falha OBD2: '+e.message);
   if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=e.message;obProg(-1);}
   try{OBD.tr&&OBD.tr.close()}catch(_){}OBD.tr=null;connected=false;setStatus();
+ }finally{
+  window.__obdConnecting=false;
+  if(obBtn){obBtn.disabled=false;obBtn.textContent=obBtn.dataset.lbl||'Conectar'}
+  try{dgActionsSync()}catch(e){}
  }
 }
 function disconnect(){connected=false;try{OBD.tr&&OBD.tr.close()}catch(e){}OBD.tr=null;OBD.res=null;setStatus()}
@@ -7354,13 +7364,15 @@ function diagBuild(){
 }
 function dgActionsSync(){
   const on=connected;
+  const busy=!!window.__obdConnecting;
   const ico=$('#dg-read-ico'),txt=$('#dg-read-txt');
   if(ico)ico.innerHTML=on
     ?'<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7"/><path d="M20 5v6h-6"/></svg>'
     :'<svg viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>';
-  if(txt)txt.textContent=on?'Ler falhas':'Conectar';
-  const dc=$('#dg-disconnect');if(dc)dc.style.display=on?'':'none';
-  const cl=$('#dg-clear');if(cl)cl.style.display=on?'':'none';
+  if(txt)txt.textContent=busy?'Conectando…':(on?'Ler falhas':'Conectar');
+  const rd=$('#dg-read');if(rd)rd.disabled=busy;
+  const dc=$('#dg-disconnect');if(dc)dc.style.display=(on&&!busy)?'':'none';
+  const cl=$('#dg-clear');if(cl)cl.style.display=(on&&!busy)?'':'none';
   const act=document.querySelector('#av-diag .dg-actions');if(act)act.classList.toggle('solo',!on);
 }
 function diagSync(){
@@ -7887,7 +7899,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=82;
+const WEB_BUILD=83;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
