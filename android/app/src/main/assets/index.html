@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script>document.documentElement.className+=" booting";</script>
-<script>try{window.CAR_IMAGE_API=window.CAR_IMAGE_API||localStorage.getItem("mm_car_api")||""}catch(e){}</script>
+<script>try{window.CAR_IMAGE_API=window.CAR_IMAGE_API||localStorage.getItem("mm_car_api")||"/car-api"}catch(e){}</script>
 <meta name="theme-color" content="#050D16">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -7956,7 +7956,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=85;
+const WEB_BUILD=86;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');

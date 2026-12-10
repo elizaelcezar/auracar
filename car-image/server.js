@@ -5,6 +5,7 @@ import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 import { DatabaseSync } from "node:sqlite";
+import { Jimp } from "jimp";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -12,8 +13,12 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const IMAGES_DIR = path.join(DATA_DIR, "cars");
 const DB_FILE = path.join(DATA_DIR, "cars.db");
 const MODEL = process.env.IMAGEN_MODEL || "imagen-3.0-generate-002";
-const MOCK = process.env.MOCK_GENERATOR === "1" || !process.env.GEMINI_API_KEY;
+const PROVIDER = String(process.env.IMAGE_PROVIDER || "auto").toLowerCase();
+const MOCK = PROVIDER === "mock" || process.env.MOCK_GENERATOR === "1";
+const ALLOW_MOCK_FALLBACK = process.env.ALLOW_MOCK_FALLBACK !== "0";
 const REMOVE_BG = process.env.REMOVE_BG === "1";
+let geminiQuotaExceeded = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 30));
 
 await fs.mkdir(IMAGES_DIR, { recursive: true });
@@ -124,23 +129,63 @@ async function generateWithGemini({ brand, model, yearRef, bodyStyle }) {
   return Buffer.from(b64, "base64");
 }
 
-async function generateImage(meta) {
+async function generateWithPollinations(meta, modelKey) {
+  const vehicleDesc = [meta.brand, meta.model, meta.yearRef, meta.bodyStyle].filter(Boolean).join(" ");
+  const prompt = `white ${vehicleDesc} car, front three-quarter view, studio automotive product render, pure black background, no gray backdrop, no floor, no shadow, no text, no watermark, high quality, photorealistic`;
+  const seed = parseInt(crypto.createHash("sha256").update(modelKey).digest("hex").slice(0, 8), 16) % 100000;
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=576&seed=${seed}&nologo=true`;
+  let last = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const r = await fetch(url, { signal: AbortSignal.timeout(120000) });
+    if (r.ok) {
+      const raw = Buffer.from(await r.arrayBuffer());
+      const img = await Jimp.read(raw);
+      const w = img.bitmap.width, h = img.bitmap.height;
+      // remove a faixa do watermark do serviço gratuito
+      img.crop({ x: 0, y: 0, w, h: Math.max(1, h - 42) });
+      return { buffer: await img.getBuffer("image/jpeg"), ext: "jpg", mime: "image/jpeg" };
+    }
+    last = `${r.status} ${(await r.text().catch(() => "")).slice(0, 160)}`;
+    if (r.status === 402 || r.status === 429) { await sleep(46000); continue; }
+    break;
+  }
+  throw new Error("Pollinations indisponível: " + last);
+}
+
+async function generateImage(meta, modelKey) {
   if (MOCK) {
     const svg = Buffer.from(mockCarSvg(meta), "utf8");
     return { buffer: svg, ext: "svg", mime: "image/svg+xml" };
   }
-  let buffer = await generateWithGemini(meta);
-  if (REMOVE_BG) {
+  if (PROVIDER !== "pollinations" && process.env.GEMINI_API_KEY && !geminiQuotaExceeded) {
     try {
-      const { removeBackground } = await import("@imgly/background-removal-node");
-      const blob = new Blob([buffer], { type: "image/png" });
-      const cut = await removeBackground(blob, { output: { format: "image/png" } });
-      buffer = Buffer.from(await cut.arrayBuffer());
+      let buffer = await generateWithGemini(meta);
+      if (REMOVE_BG) {
+        try {
+          const { removeBackground } = await import("@imgly/background-removal-node");
+          const blob = new Blob([buffer], { type: "image/png" });
+          const cut = await removeBackground(blob, { output: { format: "image/png" } });
+          buffer = Buffer.from(await cut.arrayBuffer());
+        } catch (err) {
+          console.warn("remove-bg indisponível, usando imagem original:", err.message);
+        }
+      }
+      return { buffer, ext: "png", mime: "image/png" };
     } catch (err) {
-      console.warn("remove-bg indisponível, usando imagem original:", err.message);
+      const msg = String(err.message || err);
+      if (/429|quota|RESOURCE_EXHAUSTED|billing|permission/i.test(msg)) geminiQuotaExceeded = true;
+      console.warn("Gemini falhou:", msg.slice(0, 200));
+      if (PROVIDER === "gemini") throw err;
     }
   }
-  return { buffer, ext: "png", mime: "image/png" };
+  try {
+    return await generateWithPollinations(meta, modelKey);
+  } catch (err) {
+    console.warn("Pollinations falhou:", err.message);
+    if (PROVIDER === "pollinations" || !ALLOW_MOCK_FALLBACK) throw err;
+    const svg = Buffer.from(mockCarSvg(meta), "utf8");
+    return { buffer: svg, ext: "svg", mime: "image/svg+xml" };
+  }
 }
 
 /* ---------- API ---------- */
@@ -177,7 +222,7 @@ function rateLimit(req, res, next) {
 app.use("/cars", express.static(IMAGES_DIR, { maxAge: "30d", immutable: true }));
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, mock: MOCK, database: DB_FILE, images: IMAGES_DIR });
+  res.json({ ok: true, mock: MOCK, provider: PROVIDER, geminiQuotaExceeded, database: DB_FILE, images: IMAGES_DIR });
 });
 
 app.get("/api/car-models", (_req, res) => {
@@ -206,7 +251,7 @@ app.post("/api/car-image", rateLimit, async (req, res) => {
     if (!job) {
       job = (async () => {
         stmtUpsertPending.run(modelKey, brand, model, yearRef, bodyStyle);
-        const generated = await generateImage({ brand, model, yearRef, bodyStyle });
+        const generated = await generateImage({ brand, model, yearRef, bodyStyle }, modelKey);
         const fileName = `${modelKey}.${generated.ext}`;
         await fs.writeFile(path.join(IMAGES_DIR, fileName), generated.buffer);
         const imageUrl = `/cars/${fileName}`;
