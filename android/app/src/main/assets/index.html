@@ -2723,6 +2723,17 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 #onboard .ob-voice i{font-style:normal;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
   background:rgba(63,182,255,.12);color:#9BE7FF;font-size:12px}
 #onboard .ob-voice i svg{width:12px;height:12px;fill:currentColor;display:block}
+/* escolha do OBD2 pareado */
+#btpick{position:fixed;inset:0;z-index:340;display:none;align-items:center;justify-content:center;background:rgba(2,8,14,.72);backdrop-filter:blur(6px);padding:18px}
+#btpick.on{display:flex}
+.bt-list{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;margin:8px 0}
+.bt-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:10px;
+  background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.14);font-family:inherit;color:#CFE6F5;text-align:left}
+.bt-row b{font-weight:500;font-size:13px;color:#EAF6FF}
+.bt-row small{font-size:11px;color:#5E7F94}
+.bt-empty{padding:16px 10px;text-align:center;font-size:12px;line-height:1.6;color:#7FA6C0}
+.bt-actions{display:flex;gap:8px;margin-top:10px}
+.bt-actions button{flex:1}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3397,6 +3408,17 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   </div>
 </div>
 
+<div id="btpick" role="dialog" aria-modal="true" aria-labelledby="bt-t">
+  <div class="ps-card">
+    <div class="ps-t" id="bt-t">Escolher OBD2</div>
+    <div id="bt-list" class="bt-list"></div>
+    <div class="bt-actions">
+      <button class="ps-x" id="bt-bt-settings">Bluetooth do Android</button>
+      <button class="ps-ok" id="bt-refresh">Atualizar</button>
+    </div>
+  </div>
+</div>
+
 <div id="fuelsel" role="dialog" aria-modal="true" aria-labelledby="fuel-t">
   <div class="ps-card">
     <div class="ps-t" id="fuel-t">Postos na rota</div>
@@ -3798,13 +3820,46 @@ async function obdAutoReconnect(){
   if(connected){warnClear('link');toast('OBD2 reconectado')}
   else warnSet('link','warn','OBD2 desconectado','Toque em conectar para tentar novamente');
 }
+function btListDevices(){
+  try{return JSON.parse((NATBT&&NATBT.pairedDevices&&NATBT.pairedDevices())||'[]')}catch(e){return[]}
+}
+function btPickDevice(){
+  return new Promise((res,rej)=>{
+    const m=document.getElementById('btpick'),list=document.getElementById('bt-list');
+    if(!m||!list)return rej(new Error('Seletor de OBD2 indisponível'));
+    let settled=false;
+    const close=()=>{m.classList.remove('on');m.onclick=null};
+    const fail=()=>{if(settled)return;settled=true;close();rej(new Error('Cancelado'))};
+    const render=()=>{
+      const ds=btListDevices();
+      list.innerHTML=ds.length?ds.map((d,i)=>'<button type="button" class="bt-row" data-bt="'+i+'"><b>'+esc(d.name||'Sem nome')+'</b><small>'+esc(d.address)+'</small></button>').join(''):'<div class="bt-empty">Nenhum aparelho pareado.<br>Pareie o ELM327 no Bluetooth do Android e toque em Atualizar.</div>';
+      return ds;
+    };
+    render();m.classList.add('on');
+    m.onclick=e=>{
+      if(e.target.id==='btpick'){fail();return}
+      if(e.target.closest('#bt-refresh')){render();return}
+      if(e.target.closest('#bt-bt-settings')){try{NAT&&NAT.openBluetoothSettings&&NAT.openBluetoothSettings()}catch(_){};return}
+      const row=e.target.closest('[data-bt]');
+      if(row){const d=btListDevices()[+row.dataset.bt];if(d){settled=true;close();res(d)}}
+    };
+  });
+}
 function btNativeConnect(){
   return new Promise((res,rej)=>{
     if(!NATBT||!NATBT.pairedDevices)return rej(new Error('Bluetooth nativo indisponível'));
-    let devs=[];try{devs=JSON.parse(NATBT.pairedDevices()||'[]')}catch(e){}
-    if(!devs.length)return rej(new Error('Nenhum aparelho pareado no Android'));
     const saved=localStorage.getItem('mm_bt_mac');
-    const d=devs.find(x=>x.address===saved)||devs.find(x=>/obd|elm|vlink|v-link|scan|hdl|kcan|mini/i.test(x.name||''))||devs[0];
+    let devs=btListDevices();
+    let d=saved?devs.find(x=>x.address===saved):null;
+    if(!d){
+      btPickDevice().then(pick=>{
+        localStorage.setItem('mm_bt_mac',pick.address);
+        startConn(pick);
+      }).catch(e=>rej(e));
+      return;
+    }
+    startConn(d);
+    function startConn(d){
     let done=false;
     window.__bt=s=>{if(done)return;
       if(s==='connected'){done=true;localStorage.setItem('mm_bt_mac',d.address);
@@ -3813,6 +3868,7 @@ function btNativeConnect(){
     window.__btData=d=>{try{OBD.onData(d)}catch(e){}};
     NATBT.connect(d.address);
     setTimeout(()=>{if(!done){done=true;rej(new Error('Sem resposta do ELM327'))}},15000);
+    }
   });
 }
 async function bleTransport(){
@@ -7831,7 +7887,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=80;
+const WEB_BUILD=82;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
