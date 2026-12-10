@@ -4598,7 +4598,7 @@ async function pollCarImage(modelKey){
 }
 function saveGeneratedCar(key,imageUrl,modelKey,provider,plate){
   const url=/^https?:/i.test(imageUrl)?imageUrl:CAR_IMAGE_API+imageUrl;
-  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||'',plate:plate||null,v:2});
+  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||'',plate:plate||null,v:3});
   applyCarImages();
   try{toast(provider==='mock'?'Imagem de demonstração':'Imagem do carro atualizada')}catch(e){}
 }
@@ -4609,7 +4609,7 @@ async function fetchGeneratedCar(force){
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
   const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-  if(!force&&g&&g.url&&g.key===key&&g.v===2&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
+  if(!force&&g&&g.url&&g.key===key&&g.v===3&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
   const seq=++__carGenSeq;
   try{
     const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
@@ -4638,7 +4638,7 @@ async function carImageSrc(){
     const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
     const v=store.get('mm_vehicle',null)||{};
     const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-    if(g&&g.url&&g.key===carGenKey(v)&&g.v===2&&Date.now()-(g.at||0)<cacheMs){
+    if(g&&g.url&&g.key===carGenKey(v)&&g.v===3&&Date.now()-(g.at||0)<cacheMs){
       const tintable=g.provider!=='mock'&&/\.png(\?|$)/i.test(g.url);
       return {src:g.url,tintable:tintable,plate:g.plate||null};
     }
@@ -8165,7 +8165,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=96;
+const WEB_BUILD=97;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');

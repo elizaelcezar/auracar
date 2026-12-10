@@ -612,6 +612,7 @@ app.post("/api/car-image", rateLimit, (req, res) => {
     const modelKey = buildModelKey(meta);
     const existing = stmtByKey.get(modelKey);
     const isUsable = existing && existing.status === "ready" && existing.image_path
+      && /\.png$/i.test(existing.image_path)
       && !(existing.provider === "mock" && !MOCK);
     if (isUsable) {
       return res.json({ ...statusPayload(existing), cached: true });
