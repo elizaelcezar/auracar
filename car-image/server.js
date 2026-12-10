@@ -20,7 +20,7 @@ const REMOVE_BG = process.env.REMOVE_BG !== "0";
 const POLLINATIONS_MIN_INTERVAL_MS = Math.max(0, Number(process.env.POLLINATIONS_MIN_INTERVAL_MS || 46000));
 const GEMINI_TIMEOUT_MS = Math.max(10000, Number(process.env.GEMINI_TIMEOUT_MS || 90000));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 60));
-const PIPELINE_VERSION = "4";
+const PIPELINE_VERSION = "5";
 let geminiQuotaExceeded = false;
 let lastGenerationError = "";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -579,7 +579,7 @@ function startJob(modelKey, meta) {
     const generated = await generateImage(meta, modelKey);
     const fileName = `${modelKey}.${generated.ext}`;
     await fs.writeFile(path.join(IMAGES_DIR, fileName), generated.buffer);
-    const imageUrl = `/cars/${fileName}`;
+    const imageUrl = `/cars/${fileName}?v=${PIPELINE_VERSION}`;
     stmtReady.run(imageUrl, generated.provider || "", JSON.stringify(generated.plate || null), PIPELINE_VERSION, modelKey);
     return imageUrl;
   })();
@@ -676,7 +676,7 @@ app.post("/api/car-image", rateLimit, (req, res) => {
     const modelKey = buildModelKey(meta);
     const existing = stmtByKey.get(modelKey);
     const isUsable = existing && existing.status === "ready" && existing.image_path
-      && /\.png$/i.test(existing.image_path)
+      && /\.png(\?|$)/i.test(existing.image_path)
       && existing.pipeline === PIPELINE_VERSION
       && !(existing.provider === "mock" && !MOCK);
     if (isUsable) {
@@ -708,13 +708,13 @@ app.get("/api/car-image", handleStatus);
 async function backfillPlates() {
   try {
     const rows = db.prepare(
-      "SELECT model_key, image_path FROM car_models WHERE status = 'ready' AND image_path LIKE '%.png' AND (plate IS NULL OR plate = '')"
+      "SELECT model_key, image_path FROM car_models WHERE status = 'ready' AND image_path LIKE '%.png%' AND (plate IS NULL OR plate = '')"
     ).all();
     if (!rows.length) return;
     const update = db.prepare("UPDATE car_models SET plate = ? WHERE model_key = ?");
     for (const row of rows) {
       try {
-        const file = path.join(IMAGES_DIR, path.basename(row.image_path));
+        const file = path.join(IMAGES_DIR, path.basename(String(row.image_path).split("?")[0]));
         const img = await Jimp.read(await fs.readFile(file));
         update.run(JSON.stringify(detectPlate(img)), row.model_key);
       } catch (err) {
