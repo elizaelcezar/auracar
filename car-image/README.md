@@ -35,7 +35,7 @@ Ordem padrão (`IMAGE_PROVIDER=auto`):
 
 1. **Gemini** (`IMAGEN_MODEL=gemini-3.1-flash-image`) quando `GEMINI_API_KEY` existe e a cota permite.
 2. **Pollinations** (`image.pollinations.ai`) como fallback gratuito, com fila e intervalo mínimo entre gerações.
-3. **Mock SVG** se `ALLOW_MOCK_FALLBACK=1` e todos falharem (ou `MOCK_GENERATOR=1`).
+3. **Mock SVG** apenas se `ALLOW_MOCK_FALLBACK=1` e todos falharem (ou `MOCK_GENERATOR=1`). Em produção fica desligado: uma falha vira `status: error` e o app usa a imagem local.
 
 Observações:
 
@@ -54,7 +54,7 @@ Observações:
 | `GEMINI_API_KEY` | — | chave do Google AI Studio/Gemini |
 | `IMAGEN_MODEL` | `gemini-3.1-flash-image` | modelo de imagem Gemini |
 | `IMAGE_PROVIDER` | `auto` | `auto`, `gemini`, `pollinations` ou `mock` |
-| `ALLOW_MOCK_FALLBACK` | `1` | permite placeholder SVG se todos falharem |
+| `ALLOW_MOCK_FALLBACK` | `0` | `1` permite placeholder SVG se todos falharem |
 | `MOCK_GENERATOR` | `0` | `1` força placeholder SVG |
 | `CORS_ORIGINS` | `*` | origens permitidas, separadas por vírgula |
 | `MAX_REQUESTS_PER_MINUTE` | `60` | limite simples por IP |

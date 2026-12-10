@@ -4580,23 +4580,23 @@ function setCarLoading(on){
   }
 }
 async function pollCarImage(modelKey){
-  for(let i=0;i<70;i++){
+  for(let i=0;i<100;i++){
     await new Promise(r=>setTimeout(r,3000));
     try{
       const r=await fetch(CAR_IMAGE_API+'/api/car-image/status?key='+encodeURIComponent(modelKey),{cache:'no-store'});
       if(!r.ok)continue;
       const j=await r.json();
-      if(j.status==='ready'&&j.imageUrl)return j.imageUrl;
+      if(j.status==='ready'&&j.imageUrl)return {url:j.imageUrl,provider:j.provider||''};
       if(j.status==='error')return null;
     }catch(e){}
   }
   return null;
 }
-function saveGeneratedCar(key,imageUrl,modelKey){
+function saveGeneratedCar(key,imageUrl,modelKey,provider){
   const url=/^https?:/i.test(imageUrl)?imageUrl:CAR_IMAGE_API+imageUrl;
-  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey});
+  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||''});
   applyCarImages();
-  try{toast('Imagem do carro atualizada')}catch(e){}
+  try{toast(provider==='mock'?'Imagem de demonstração':'Imagem do carro atualizada')}catch(e){}
 }
 async function fetchGeneratedCar(force){
   if(!CAR_IMAGE_API)return;
@@ -4604,7 +4604,8 @@ async function fetchGeneratedCar(force){
   if(!v.brand||!v.model)return;
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
-  if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<30*864e5){applyCarImages();return}
+  const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
+  if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
   const seq=++__carGenSeq;
   try{
     const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||'',color:v.color||'',colorHex:v.colorHex||''})});
@@ -4612,14 +4613,14 @@ async function fetchGeneratedCar(force){
     if(!/application\/json/i.test(r.headers.get('content-type')||''))throw new Error('API indisponivel');
     const j=await r.json();
     if(seq!==__carGenSeq)return;
-    if(j.imageUrl){saveGeneratedCar(key,j.imageUrl,j.modelKey);return}
+    if(j.imageUrl){saveGeneratedCar(key,j.imageUrl,j.modelKey,j.provider);return}
     if(j.status==='pending'&&j.modelKey){
       setCarLoading(true);
-      const url=await pollCarImage(j.modelKey);
+      const res=await pollCarImage(j.modelKey);
       if(seq!==__carGenSeq)return;
       setCarLoading(false);
-      if(url)saveGeneratedCar(key,url,j.modelKey);
-      else try{toast('Não foi possível gerar a imagem agora')}catch(e){}
+      if(res)saveGeneratedCar(key,res.url,j.modelKey,res.provider);
+      else try{toast('Não foi possível gerar agora. Tente novamente em instantes.')}catch(e){}
     }
   }catch(e){
     if(seq===__carGenSeq)setCarLoading(false);
@@ -4632,7 +4633,8 @@ async function carImageSrc(){
     try{
       const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
       const v=store.get('mm_vehicle',null)||{};
-      if(g&&g.url&&g.key===carGenKey(v))src=g.url;
+      const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
+      if(g&&g.url&&g.key===carGenKey(v)&&Date.now()-(g.at||0)<cacheMs)src=g.url;
     }catch(e){}
   }
   if(!src){
@@ -8093,7 +8095,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=92;
+const WEB_BUILD=93;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');

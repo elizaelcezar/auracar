@@ -15,11 +15,12 @@ const DB_FILE = path.join(DATA_DIR, "cars.db");
 const MODEL = process.env.IMAGEN_MODEL || "gemini-3.1-flash-image";
 const PROVIDER = String(process.env.IMAGE_PROVIDER || "auto").toLowerCase();
 const MOCK = PROVIDER === "mock" || process.env.MOCK_GENERATOR === "1";
-const ALLOW_MOCK_FALLBACK = process.env.ALLOW_MOCK_FALLBACK !== "0";
+const ALLOW_MOCK_FALLBACK = process.env.ALLOW_MOCK_FALLBACK === "1";
 const POLLINATIONS_MIN_INTERVAL_MS = Math.max(0, Number(process.env.POLLINATIONS_MIN_INTERVAL_MS || 46000));
 const GEMINI_TIMEOUT_MS = Math.max(10000, Number(process.env.GEMINI_TIMEOUT_MS || 90000));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 60));
 let geminiQuotaExceeded = false;
+let lastGenerationError = "";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await fs.mkdir(IMAGES_DIR, { recursive: true });
@@ -252,28 +253,44 @@ async function generateWithPollinations(meta, modelKey) {
 
   return enqueuePollinations(async () => {
     let last = "";
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await fetch(url, { signal: AbortSignal.timeout(180000) });
-      if (r.ok) {
-        const raw = Buffer.from(await r.arrayBuffer());
-        const img = await Jimp.read(raw);
-        const w = img.bitmap.width, h = img.bitmap.height;
-        // remove a faixa do watermark do serviço gratuito
-        img.crop({ x: 0, y: 0, w, h: Math.max(1, h - 42) });
-        studioFade(img);
-        return {
-          buffer: await img.getBuffer("image/jpeg"),
-          ext: "jpg",
-          mime: "image/jpeg",
-          provider: "pollinations",
-        };
-      }
-      last = `${r.status} ${(await r.text().catch(() => "")).slice(0, 200)}`;
-      if (r.status === 402 || r.status === 429) {
-        await sleep(POLLINATIONS_MIN_INTERVAL_MS);
+    for (let attempt = 0; attempt < 5; attempt++) {
+      let r;
+      try {
+        r = await fetch(url, { signal: AbortSignal.timeout(180000) });
+      } catch (err) {
+        last = `rede: ${err.message}`;
+        await sleep(10000);
         continue;
       }
-      throw new Error(`Pollinations indisponível: ${last}`);
+      const type = String(r.headers.get("content-type") || "").toLowerCase();
+      if (r.ok && type.startsWith("image/")) {
+        try {
+          const raw = Buffer.from(await r.arrayBuffer());
+          const img = await Jimp.read(raw);
+          const w = img.bitmap.width, h = img.bitmap.height;
+          // remove a faixa do watermark do serviço gratuito
+          img.crop({ x: 0, y: 0, w, h: Math.max(1, h - 42) });
+          studioFade(img);
+          return {
+            buffer: await img.getBuffer("image/jpeg"),
+            ext: "jpg",
+            mime: "image/jpeg",
+            provider: "pollinations",
+          };
+        } catch (err) {
+          last = `imagem inválida: ${err.message}`;
+          await sleep(10000);
+          continue;
+        }
+      }
+      last = `${r.status} ${type} ${(await r.text().catch(() => "")).slice(0, 200)}`;
+      if (r.status === 402 || r.status === 429) {
+        const retryAfter = Number(r.headers.get("retry-after") || 0);
+        const wait = Math.max(POLLINATIONS_MIN_INTERVAL_MS, retryAfter > 0 ? retryAfter * 1000 : 0, 45000);
+        await sleep(wait);
+        continue;
+      }
+      await sleep(10000);
     }
     throw new Error(`Pollinations indisponível: ${last}`);
   });
@@ -308,7 +325,8 @@ async function generateImage(meta, modelKey) {
   try {
     return await generateWithPollinations(meta, modelKey);
   } catch (err) {
-    console.warn("Pollinations falhou:", err.message);
+    lastGenerationError = String(err.message || err).slice(0, 400);
+    console.warn("Pollinations falhou:", lastGenerationError);
     if (PROVIDER === "pollinations" || !ALLOW_MOCK_FALLBACK) throw err;
     return {
       buffer: Buffer.from(mockCarSvg(meta), "utf8"),
@@ -388,6 +406,7 @@ app.get("/health", (_req, res) => {
     provider: PROVIDER,
     model: MODEL,
     geminiQuotaExceeded,
+    lastError: lastGenerationError,
     pollinationsIntervalMs: POLLINATIONS_MIN_INTERVAL_MS,
     database: DB_FILE,
     images: IMAGES_DIR,
@@ -425,7 +444,9 @@ app.post("/api/car-image", rateLimit, (req, res) => {
     }
     const modelKey = buildModelKey(meta);
     const existing = stmtByKey.get(modelKey);
-    if (existing && existing.status === "ready" && existing.image_path) {
+    const isUsable = existing && existing.status === "ready" && existing.image_path
+      && !(existing.provider === "mock" && !MOCK);
+    if (isUsable) {
       return res.json({ ...statusPayload(existing), cached: true });
     }
 
