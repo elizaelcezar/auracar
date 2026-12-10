@@ -20,7 +20,7 @@ const REMOVE_BG = process.env.REMOVE_BG !== "0";
 const POLLINATIONS_MIN_INTERVAL_MS = Math.max(0, Number(process.env.POLLINATIONS_MIN_INTERVAL_MS || 46000));
 const GEMINI_TIMEOUT_MS = Math.max(10000, Number(process.env.GEMINI_TIMEOUT_MS || 90000));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 60));
-const PIPELINE_VERSION = "3";
+const PIPELINE_VERSION = "4";
 let geminiQuotaExceeded = false;
 let lastGenerationError = "";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -312,6 +312,22 @@ function keepLargestAlphaComponent(img) {
   }
 }
 
+function trimTopArtifacts(img) {
+  const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
+  let roofY = 0;
+  for (let y = 0; y < H; y++) {
+    let count = 0;
+    for (let x = Math.round(W * 0.1); x < Math.round(W * 0.9); x++) {
+      if (d[(y * W + x) * 4 + 3] > 200) count++;
+    }
+    if (count > W * 0.12) { roofY = y; break; }
+  }
+  if (roofY <= 0) return;
+  for (let y = 0; y < roofY; y++) {
+    for (let x = 0; x < W; x++) d[(y * W + x) * 4 + 3] = 0;
+  }
+}
+
 function trimTransparent(img, pad = 10) {
   const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
   let minX = W, minY = H, maxX = -1, maxY = -1;
@@ -414,6 +430,7 @@ async function toTransparentPng(buffer) {
       const out = Buffer.from(await cut.arrayBuffer());
       const img = await Jimp.read(out);
       keepLargestAlphaComponent(img);
+      trimTopArtifacts(img);
       trimTransparent(img, 10);
       return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
     } catch (err) {
@@ -424,6 +441,7 @@ async function toTransparentPng(buffer) {
   const img = await Jimp.read(buffer);
   removeBackground(img);
   keepLargestAlphaComponent(img);
+  trimTopArtifacts(img);
   trimTransparent(img);
   return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
 }
