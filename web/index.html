@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script>document.documentElement.className+=" booting";</script>
-<script>try{window.CAR_IMAGE_API=window.CAR_IMAGE_API||localStorage.getItem("mm_car_api")||"/car-api"}catch(e){}</script>
+<script>try{window.CAR_IMAGE_API=window.CAR_IMAGE_API||localStorage.getItem("mm_car_api")||"https://auracar-car-image-cbc626-168-138-247-146.sslip.io"}catch(e){}</script>
 <meta name="theme-color" content="#050D16">
 <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2745,6 +2745,24 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 #av-car .ck-car.empty{display:none}
 #av-car .ck-car-meta{position:absolute;left:16px;bottom:10px;font-size:11.5px;letter-spacing:.04em;
   color:#9CC6DF;text-transform:capitalize;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
+
+#av-car .ck-colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 2px}
+#av-car .ck-colors::before{content:'Cor';font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#5E7F94;margin-right:4px}
+#av-car .ck-color{width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.28);cursor:pointer;padding:0;transition:transform .15s}
+#av-car .ck-color:active{transform:scale(.92)}
+#av-car .ck-color.on{outline:2px solid #7FD4FF;outline-offset:2px}
+#av-car .ck-car.loading img{opacity:.35;filter:blur(1.5px)}
+#av-car .ck-car.loading::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(127,212,255,.14),transparent);animation:ckscan 1.2s linear infinite}
+@keyframes ckscan{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+#vehsel .vh-colors{display:flex;flex-direction:column;gap:8px;margin:12px 0 2px}
+#vehsel .vh-color-k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:#5E7F94}
+#vehsel .vh-color-list{display:flex;flex-wrap:wrap;gap:8px}
+#vehsel .vh-color{width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.28);cursor:pointer;padding:0;transition:transform .15s}
+#vehsel .vh-color:active{transform:scale(.92)}
+#vehsel .vh-color.on{outline:2px solid #7FD4FF;outline-offset:2px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3015,7 +3033,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <button class="btn" id="set-veh">Confirmar marca, modelo e ano</button>
       <h3>Imagem do veículo (API)</h3>
       <div class="sg" style="grid-template-columns:1fr auto;align-items:end">
-        <div><label>URL do gerador</label><input id="s-carapi" type="url" placeholder="https://car-image.seudominio.com"></div>
+        <div><label>URL do gerador</label><input id="s-carapi" type="url" placeholder="https://auracar-car-image-cbc626-168-138-247-146.sslip.io"></div>
         <button class="btn" id="s-carapi-save">Salvar</button>
       </div>
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Gera a imagem do veículo uma vez e guarda em cache. Deixe vazio para usar as imagens locais.</p>
@@ -3299,6 +3317,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <img id="ck-car-img" alt="Veículo" draggable="false">
       <div class="ck-car-meta" id="ck-car-meta"></div>
     </div>
+    <div class="ck-colors" id="ck-colors"></div>
 
     <div class="ck-hero">
       <div class="ck-speed">
@@ -3424,6 +3443,10 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <label>Modelo<span class="cbox"><input id="vh-model" placeholder="208 Allure 1.5 Flex" autocomplete="off"><div class="cbox-list" id="vh-model-box"></div></span></label>
       <label>Ano<span class="cbox"><input id="vh-year" inputmode="numeric" placeholder="2015" autocomplete="off"><div class="cbox-list" id="vh-year-box"></div></span></label>
       <label>Tanque (L)<input id="vh-tank" type="number" placeholder="Automático"></label>
+    </div>
+    <div class="vh-colors">
+      <div class="vh-color-k">Cor do veículo</div>
+      <div class="vh-color-list" id="vh-color-list"></div>
     </div>
     <div class="vh-sum" id="vh-sum"></div>
     <div class="stop-actions"><button class="ps-x" id="vh-cancel">Cancelar</button><button class="ps-ok" id="vh-save">Salvar</button></div>
@@ -4512,11 +4535,68 @@ $('#t-about').onclick=()=>alert('Painel OBD2\n\n• Conecte um adaptador ELM327 
 document.addEventListener('pointerdown',function once(){document.removeEventListener('pointerdown',once);if(navigator.wakeLock)wake(true,true)},{once:true});
 
 /* ---------- imagem do carro ---------- */
+const CAR_COLORS=[
+  {name:'Branco',hex:'#E9EEF2'},{name:'Prata',hex:'#B9C0C6'},{name:'Cinza',hex:'#6B737A'},
+  {name:'Preto',hex:'#111418'},{name:'Azul',hex:'#1F5FA8'},{name:'Vermelho',hex:'#B3261E'},
+  {name:'Vinho',hex:'#6B1F2A'},{name:'Verde',hex:'#2E6B3E'},{name:'Amarelo',hex:'#E3B505'},
+  {name:'Laranja',hex:'#D2601A'},{name:'Marrom',hex:'#5A3A24'},{name:'Bege',hex:'#C9B79C'}
+];
+let __vehColor=null;
+function carColorsRender(){
+  const active=String((__vehColor&&__vehColor.hex)||'').toUpperCase();
+  const build=(el,cls)=>{
+    if(!el)return;
+    el.innerHTML=CAR_COLORS.map(c=>{
+      const on=c.hex.toUpperCase()===active?' on':'';
+      return '<button type="button" class="'+cls+on+'" data-color="'+c.name+'" data-hex="'+c.hex+'" aria-label="'+c.name+'" title="'+c.name+'" style="background:'+c.hex+'"></button>';
+    }).join('');
+  };
+  build(document.getElementById('vh-color-list'),'vh-color');
+  build(document.getElementById('ck-colors'),'ck-color');
+}
+function setCarColor(name,hex){
+  __vehColor={name:name,hex:hex};
+  const v=store.get('mm_vehicle',null)||{};
+  v.color=name;v.colorHex=hex;v.at=Date.now();
+  store.set('mm_vehicle',v);
+  carColorsRender();
+  try{applyCarImages()}catch(e){}
+  try{fetchGeneratedCar(false)}catch(e){}
+}
 function carGenKey(v){
   const n=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' ');
-  return [n(v&&v.brand),n(v&&v.model),n(v&&v.year)].filter(Boolean).join('|');
+  return [n(v&&v.brand),n(v&&v.model),n(v&&v.year),n(v&&v.color),n(v&&v.colorHex)].filter(Boolean).join('|');
 }
-let __carGenBusy=false;
+let __carGenSeq=0;
+function setCarLoading(on){
+  const box=$('#ck-car-box');if(box)box.classList.toggle('loading',!!on);
+  const meta=$('#ck-car-meta');if(!meta)return;
+  if(on){
+    if(!meta.dataset.prev)meta.dataset.prev=meta.textContent;
+    meta.textContent='Gerando imagem…';
+  }else if(meta.dataset.prev){
+    meta.textContent=meta.dataset.prev;delete meta.dataset.prev;
+  }
+}
+async function pollCarImage(modelKey){
+  for(let i=0;i<70;i++){
+    await new Promise(r=>setTimeout(r,3000));
+    try{
+      const r=await fetch(CAR_IMAGE_API+'/api/car-image/status?key='+encodeURIComponent(modelKey),{cache:'no-store'});
+      if(!r.ok)continue;
+      const j=await r.json();
+      if(j.status==='ready'&&j.imageUrl)return j.imageUrl;
+      if(j.status==='error')return null;
+    }catch(e){}
+  }
+  return null;
+}
+function saveGeneratedCar(key,imageUrl,modelKey){
+  const url=/^https?:/i.test(imageUrl)?imageUrl:CAR_IMAGE_API+imageUrl;
+  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey});
+  applyCarImages();
+  try{toast('Imagem do carro atualizada')}catch(e){}
+}
 async function fetchGeneratedCar(force){
   if(!CAR_IMAGE_API)return;
   const v=store.get('mm_vehicle',null)||{};
@@ -4524,21 +4604,25 @@ async function fetchGeneratedCar(force){
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
   if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<30*864e5){applyCarImages();return}
-  if(__carGenBusy)return;__carGenBusy=true;
-  if(force&&!(g&&g.key===key)){try{toast('Gerando imagem do seu carro…')}catch(e){}}
+  const seq=++__carGenSeq;
   try{
-    const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
+    const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||'',color:v.color||'',colorHex:v.colorHex||''})});
     if(!r.ok)throw new Error('HTTP '+r.status);
     if(!/application\/json/i.test(r.headers.get('content-type')||''))throw new Error('API indisponivel');
     const j=await r.json();
-    if(j.imageUrl){
-      const url=/^https?:/i.test(j.imageUrl)?j.imageUrl:CAR_IMAGE_API+j.imageUrl;
-      store.set('mm_car_gen',{key,url,at:Date.now(),modelKey:j.modelKey});
-      applyCarImages();
-      if(!j.cached)try{toast('Imagem do carro atualizada')}catch(e){}
+    if(seq!==__carGenSeq)return;
+    if(j.imageUrl){saveGeneratedCar(key,j.imageUrl,j.modelKey);return}
+    if(j.status==='pending'&&j.modelKey){
+      setCarLoading(true);
+      const url=await pollCarImage(j.modelKey);
+      if(seq!==__carGenSeq)return;
+      setCarLoading(false);
+      if(url)saveGeneratedCar(key,url,j.modelKey);
+      else try{toast('Não foi possível gerar a imagem agora')}catch(e){}
     }
-  }catch(e){}
-  __carGenBusy=false;
+  }catch(e){
+    if(seq===__carGenSeq)setCarLoading(false);
+  }
 }
 async function carImageSrc(){
   let src=null;
@@ -4567,7 +4651,8 @@ async function applyCarImages(){
     b.src=src;
   }
   const meta=$('#ck-car-meta');
-  if(meta)meta.textContent=name;
+  if(meta)meta.textContent=[name,v.color].filter(Boolean).join(' · ');
+  try{carColorsRender()}catch(e){}
 }
 function applyCar(){try{applyCarImages()}catch(e){}}
 $('#s-carfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const sc=Math.min(1,1200/im.width),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{localStorage.setItem('mm_car',c.toDataURL('image/jpeg',.88));toast('Imagem do carro atualizada')}catch(_){toast('Imagem grande demais')}applyCar()};im.src=URL.createObjectURL(f);e.target.value=''};
@@ -7778,7 +7863,8 @@ function vehSummary(){
     const fuel=__vehFuel||detectFuel(m)||'';
     const el=document.getElementById('vh-sum');
     if(!el)return;
-    const parts=[b,m,y?('ano '+y):'',fuel,t?('tanque '+t+' L'+(auto?' (auto)':'')):''].filter(Boolean);
+    const cor=__vehColor&&__vehColor.name?__vehColor.name:'';
+    const parts=[b,m,y?('ano '+y):'',cor,fuel,t?('tanque '+t+' L'+(auto?' (auto)':'')):''].filter(Boolean);
     el.textContent=parts.join(' · ');
     el.classList.toggle('on',parts.length>0);
   }catch(e){}
@@ -7802,7 +7888,9 @@ function vehOpen(){
   set('vh-year',v.year||d.year||'');
   set('vh-tank',v.tank||'');
   __tankAuto='';
-  __vehFuel=v.fuel||detectFuel(v.model||v.version||'')||''; 
+  __vehFuel=v.fuel||detectFuel(v.model||v.version||'')||'';
+  __vehColor=v.color?{name:v.color,hex:v.colorHex||''}:null;
+  carColorsRender();
   vehSummary();
   document.getElementById('vehsel').classList.add('on');
   (async()=>{
@@ -7826,6 +7914,7 @@ function vehSave(){
   const model=g('vh-model');
   const tank=+g('vh-tank')||tankForModel(model)||50;
   const v={brand:g('vh-brand'),model:model,year:+g('vh-year')||null,version:model,
+    color:__vehColor?__vehColor.name:'',colorHex:__vehColor?__vehColor.hex:'',
     fuel:__vehFuel||detectFuel(model)||'Flex',tank:tank,at:Date.now()};
   store.set(VEH_KEY,v);
   store.set('mm_veh_skip',1);
@@ -7836,7 +7925,7 @@ function vehSave(){
   try{renderHomeModel()}catch(e){}
   try{loadCarBank().then(applyCarPhoto);applyCarPhoto()}catch(e){}
   try{applyCarImages()}catch(e){}
-  try{fetchGeneratedCar(true)}catch(e){}
+  try{fetchGeneratedCar(false)}catch(e){}
   toast('Veículo confirmado');
   try{aSay&&aSay('Veículo confirmado: '+[v.brand,v.model,v.year,v.version].filter(Boolean).join(' '))}catch(e){}
 }
@@ -7845,6 +7934,17 @@ document.getElementById('vh-save').onclick=vehSave;
 document.getElementById('vehsel').onclick=e=>{if(e.target&&e.target.id==='vehsel')vehClose(true)};
 document.getElementById('car-edit').onclick=vehOpen;
 document.getElementById('set-veh').onclick=vehOpen;
+const __vhColors=document.getElementById('vh-color-list');
+if(__vhColors)__vhColors.onclick=e=>{
+  const b=e.target.closest('[data-color]');if(!b)return;
+  __vehColor={name:b.dataset.color,hex:b.dataset.hex};
+  carColorsRender();vehSummary();
+};
+const __ckColors=document.getElementById('ck-colors');
+if(__ckColors)__ckColors.onclick=e=>{
+  const b=e.target.closest('[data-color]');if(!b)return;
+  setCarColor(b.dataset.color,b.dataset.hex);
+};
 const __cauto=document.getElementById('set-compass-auto');
 if(__cauto){__cauto.checked=n3CompassAuto();__cauto.onchange=()=>store.set('mm_compass_auto',!!__cauto.checked)}
 
@@ -7990,7 +8090,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=89;
+const WEB_BUILD=90;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
