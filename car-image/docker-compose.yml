@@ -1,0 +1,21 @@
+services:
+  car-image:
+    build: .
+    container_name: auracar-car-image
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: "3000"
+      DATA_DIR: /data
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      IMAGEN_MODEL: ${IMAGEN_MODEL:-imagen-3.0-generate-002}
+      MOCK_GENERATOR: ${MOCK_GENERATOR:-0}
+      REMOVE_BG: ${REMOVE_BG:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      MAX_REQUESTS_PER_MINUTE: ${MAX_REQUESTS_PER_MINUTE:-30}
+    volumes:
+      - car-image-data:/data
+
+volumes:
+  car-image-data:
