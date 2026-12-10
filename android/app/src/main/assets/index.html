@@ -2753,7 +2753,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 #av-car .ck-color:active{transform:scale(.92)}
 #av-car .ck-color.on{outline:2px solid #7FD4FF;outline-offset:2px}
 #av-car .ck-car img.gen{mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none}
-#carimg.gen{mix-blend-mode:normal!important;-webkit-mask-image:none!important;mask-image:none!important}
+#carimg.gen{mix-blend-mode:normal!important;-webkit-mask-image:none!important;mask-image:none!important;filter:none!important;opacity:1!important}
 #av-car .ck-car.loading img{opacity:.35;filter:blur(1.5px)}
 #av-car .ck-car.loading::after{content:'';position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(90deg,transparent,rgba(127,212,255,.14),transparent);animation:ckscan 1.2s linear infinite}
@@ -3038,7 +3038,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
         <div><label>URL do gerador</label><input id="s-carapi" type="url" placeholder="https://auracar-car-image-cbc626-168-138-247-146.sslip.io"></div>
         <button class="btn" id="s-carapi-save">Salvar</button>
       </div>
-      <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Serviço dedicado de geração. A imagem fica em cache por veículo e cor; o padrão é o gerador oficial.</p>
+      <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Serviço dedicado de geração. A base branca fica em cache por veículo; a cor é aplicada no próprio app, sem gerar outra imagem.</p>
       <h3>Launcher do carro</h3>
       <button class="btn" id="set-launcher">Usar como launcher</button>
       <p style="color:var(--dim);font-size:13px;margin:6px 0 0">Deixa o AURACAR como tela inicial do Android. O sistema vai pedir para escolher o app de início.</p>
@@ -4598,7 +4598,7 @@ async function pollCarImage(modelKey){
 }
 function saveGeneratedCar(key,imageUrl,modelKey,provider,plate){
   const url=/^https?:/i.test(imageUrl)?imageUrl:CAR_IMAGE_API+imageUrl;
-  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||'',plate:plate||null,v:3});
+  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||'',plate:plate||null,v:4});
   applyCarImages();
   try{toast(provider==='mock'?'Imagem de demonstração':'Imagem do carro atualizada')}catch(e){}
 }
@@ -4609,7 +4609,7 @@ async function fetchGeneratedCar(force){
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
   const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-  if(!force&&g&&g.url&&g.key===key&&g.v===3&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
+  if(!force&&g&&g.url&&g.key===key&&g.v===4&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
   const seq=++__carGenSeq;
   try{
     const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
@@ -4638,7 +4638,7 @@ async function carImageSrc(){
     const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
     const v=store.get('mm_vehicle',null)||{};
     const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-    if(g&&g.url&&g.key===carGenKey(v)&&g.v===3&&Date.now()-(g.at||0)<cacheMs){
+    if(g&&g.url&&g.key===carGenKey(v)&&g.v===4&&Date.now()-(g.at||0)<cacheMs){
       const tintable=g.provider!=='mock'&&/\.png(\?|$)/i.test(g.url);
       return {src:g.url,tintable:tintable,plate:g.plate||null};
     }
@@ -8165,7 +8165,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=97;
+const WEB_BUILD=99;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');

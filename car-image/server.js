@@ -20,6 +20,7 @@ const REMOVE_BG = process.env.REMOVE_BG !== "0";
 const POLLINATIONS_MIN_INTERVAL_MS = Math.max(0, Number(process.env.POLLINATIONS_MIN_INTERVAL_MS || 46000));
 const GEMINI_TIMEOUT_MS = Math.max(10000, Number(process.env.GEMINI_TIMEOUT_MS || 90000));
 const MAX_PER_MINUTE = Math.max(1, Number(process.env.MAX_REQUESTS_PER_MINUTE || 60));
+const PIPELINE_VERSION = "3";
 let geminiQuotaExceeded = false;
 let lastGenerationError = "";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,6 +41,7 @@ db.exec(`
     color_hex TEXT DEFAULT '',
     provider TEXT DEFAULT '',
     plate TEXT DEFAULT '',
+    pipeline TEXT DEFAULT '',
     image_path TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
     error TEXT DEFAULT '',
@@ -53,6 +55,7 @@ for (const sql of [
   "ALTER TABLE car_models ADD COLUMN color_hex TEXT DEFAULT ''",
   "ALTER TABLE car_models ADD COLUMN provider TEXT DEFAULT ''",
   "ALTER TABLE car_models ADD COLUMN plate TEXT DEFAULT ''",
+  "ALTER TABLE car_models ADD COLUMN pipeline TEXT DEFAULT ''",
 ]) {
   try { db.exec(sql); } catch (_) { /* coluna já existe */ }
 }
@@ -66,7 +69,7 @@ const stmtUpsertPending = db.prepare(`
     color_hex = excluded.color_hex, updated_at = CURRENT_TIMESTAMP
 `);
 const stmtReady = db.prepare(`
-  UPDATE car_models SET image_path = ?, provider = ?, plate = ?, status = 'ready', error = '',
+  UPDATE car_models SET image_path = ?, provider = ?, plate = ?, pipeline = ?, status = 'ready', error = '',
     updated_at = CURRENT_TIMESTAMP WHERE model_key = ?
 `);
 const stmtError = db.prepare(`
@@ -268,6 +271,47 @@ function removeBackground(img) {
   }
 }
 
+function keepLargestAlphaComponent(img) {
+  const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
+  const seen = new Uint8Array(W * H);
+  let bestStart = -1, bestArea = 0;
+  for (let p = 0; p < W * H; p++) {
+    if (seen[p] || d[p * 4 + 3] <= 10) continue;
+    let area = 0;
+    const queue = [p];
+    seen[p] = 1;
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head], x = cur % W, y = (cur / W) | 0;
+      area++;
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const np = ny * W + nx;
+        if (seen[np] || d[np * 4 + 3] <= 10) continue;
+        seen[np] = 1;
+        queue.push(np);
+      }
+    }
+    if (area > bestArea) { bestArea = area; bestStart = p; }
+  }
+  if (bestStart < 0) return;
+  seen.fill(0);
+  const queue = [bestStart];
+  seen[bestStart] = 1;
+  for (let head = 0; head < queue.length; head++) {
+    const cur = queue[head], x = cur % W, y = (cur / W) | 0;
+    for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const np = ny * W + nx;
+      if (seen[np] || d[np * 4 + 3] <= 10) continue;
+      seen[np] = 1;
+      queue.push(np);
+    }
+  }
+  for (let p = 0; p < W * H; p++) {
+    if (!seen[p] && d[p * 4 + 3] > 0) d[p * 4 + 3] = 0;
+  }
+}
+
 function trimTransparent(img, pad = 10) {
   const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
   let minX = W, minY = H, maxX = -1, maxY = -1;
@@ -369,6 +413,7 @@ async function toTransparentPng(buffer) {
       ]);
       const out = Buffer.from(await cut.arrayBuffer());
       const img = await Jimp.read(out);
+      keepLargestAlphaComponent(img);
       trimTransparent(img, 10);
       return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
     } catch (err) {
@@ -378,6 +423,7 @@ async function toTransparentPng(buffer) {
   }
   const img = await Jimp.read(buffer);
   removeBackground(img);
+  keepLargestAlphaComponent(img);
   trimTransparent(img);
   return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
 }
@@ -516,7 +562,7 @@ function startJob(modelKey, meta) {
     const fileName = `${modelKey}.${generated.ext}`;
     await fs.writeFile(path.join(IMAGES_DIR, fileName), generated.buffer);
     const imageUrl = `/cars/${fileName}`;
-    stmtReady.run(imageUrl, generated.provider || "", JSON.stringify(generated.plate || null), modelKey);
+    stmtReady.run(imageUrl, generated.provider || "", JSON.stringify(generated.plate || null), PIPELINE_VERSION, modelKey);
     return imageUrl;
   })();
 
@@ -613,6 +659,7 @@ app.post("/api/car-image", rateLimit, (req, res) => {
     const existing = stmtByKey.get(modelKey);
     const isUsable = existing && existing.status === "ready" && existing.image_path
       && /\.png$/i.test(existing.image_path)
+      && existing.pipeline === PIPELINE_VERSION
       && !(existing.provider === "mock" && !MOCK);
     if (isUsable) {
       return res.json({ ...statusPayload(existing), cached: true });
