@@ -1,15 +1,49 @@
 # AuraCar · gerador de imagens de veículos
 
-Backend Node.js que gera a imagem do veículo uma única vez e guarda em SQLite + disco.
-As próximas requisições do mesmo modelo (marca/modelo/ano/carroceria) usam o cache.
+Serviço dedicado (app separada no Dokploy) que gera a imagem do veículo **uma única vez por combinação de marca, modelo, ano e cor** e guarda em SQLite + disco.
+
+- Produção: `https://auracar-car-image-cbc626-168-138-247-146.sslip.io`
+- Porta interna: `3000`
+- Healthcheck: `GET /health`
+- Volume persistente: `/data`
 
 ## Como funciona
 
-1. `POST /api/car-image` com `{ "brand": "Peugeot", "model": "208", "yearRef": "2015" }`.
-2. A chave é normalizada (`marca|modelo|ano|carroceria`) e procurada em `car_models`.
-3. Se a imagem já existe, retorna `{ cached: true, imageUrl }`.
-4. Se não existe, gera com **Gemini Imagen**, salva em `/data/cars/<chave>.png` e retorna `{ cached: false, imageUrl }`.
-5. A imagem é servida em `/cars/<arquivo>`.
+1. O app faz `POST /api/car-image` com:
+
+```json
+{
+  "brand": "Peugeot",
+  "model": "208",
+  "yearRef": "2015",
+  "color": "Vermelho",
+  "colorHex": "#B3261E"
+}
+```
+
+2. A chave é normalizada (`marca|modelo|ano|carroceria|cor|hex`) e procurada em `car_models`.
+3. Se a imagem já existe, responde `200` com `{ "status": "ready", "cached": true, "imageUrl": "/cars/..." }`.
+4. Se não existe, responde `202` com `{ "status": "pending", "modelKey": "..." }` e gera em segundo plano.
+5. O app consulta `GET /api/car-image/status?key=<modelKey>` até `status: "ready"` (ou `error`).
+6. A imagem fica em `/cars/<arquivo>` e é servida com cache de 30 dias.
+
+A API é assíncrona para não estourar timeout de proxy enquanto o provedor gera a imagem.
+
+## Provedores
+
+Ordem padrão (`IMAGE_PROVIDER=auto`):
+
+1. **Gemini** (`IMAGEN_MODEL=gemini-3.1-flash-image`) quando `GEMINI_API_KEY` existe e a cota permite.
+2. **Pollinations** (`image.pollinations.ai`) como fallback gratuito, com fila e intervalo mínimo entre gerações.
+3. **Mock SVG** se `ALLOW_MOCK_FALLBACK=1` e todos falharem (ou `MOCK_GENERATOR=1`).
+
+Observações:
+
+- A chave Gemini fornecida está no free tier e os modelos de imagem retornam `429`; por isso o Pollinations é o provedor efetivo hoje.
+- O Pollinations limita aproximadamente 1 imagem a cada 45 s por IP. A fila (`POLLINATIONS_MIN_INTERVAL_MS`) evita erros em sequência.
+- As imagens do Pollinations recebem um fade de bordas/rodapé para o `mix-blend-mode: screen` do app fundir o fundo do estúdio com o card escuro.
+- Para usar somente Gemini: `IMAGE_PROVIDER=gemini`.
+- Para usar somente Pollinations: `IMAGE_PROVIDER=pollinations`.
 
 ## Variáveis
 
@@ -18,29 +52,36 @@ As próximas requisições do mesmo modelo (marca/modelo/ano/carroceria) usam o 
 | `PORT` | `3000` | porta interna |
 | `DATA_DIR` | `./data` | banco SQLite + imagens (use volume persistente) |
 | `GEMINI_API_KEY` | — | chave do Google AI Studio/Gemini |
-| `IMAGEN_MODEL` | `imagen-3.0-generate-002` | modelo de imagem |
-| `MOCK_GENERATOR` | `0` | `1` gera placeholder SVG sem consumir API |
-| `REMOVE_BG` | `0` | remove fundo com `@imgly/background-removal-node` (opcional; instale a dependência) |
+| `IMAGEN_MODEL` | `gemini-3.1-flash-image` | modelo de imagem Gemini |
+| `IMAGE_PROVIDER` | `auto` | `auto`, `gemini`, `pollinations` ou `mock` |
+| `ALLOW_MOCK_FALLBACK` | `1` | permite placeholder SVG se todos falharem |
+| `MOCK_GENERATOR` | `0` | `1` força placeholder SVG |
 | `CORS_ORIGINS` | `*` | origens permitidas, separadas por vírgula |
-| `MAX_REQUESTS_PER_MINUTE` | `30` | limite simples por IP |
+| `MAX_REQUESTS_PER_MINUTE` | `60` | limite simples por IP |
+| `POLLINATIONS_MIN_INTERVAL_MS` | `46000` | intervalo mínimo entre gerações Pollinations |
+| `GEMINI_TIMEOUT_MS` | `90000` | timeout da chamada Gemini |
 
 ## Rodar local
 
 ```bash
 npm install
-cp .env.example .env   # preencha GEMINI_API_KEY
+cp .env.example .env   # preencha GEMINI_API_KEY se for usar Gemini
 npm start
 ```
 
-Sem chave, use `MOCK_GENERATOR=1` para testar o cache e a interface.
+Sem chave, use `MOCK_GENERATOR=1` para testar cache, cores e interface.
 
 ## Docker / Dokploy
 
-- Porta interna: **3000**
-- Healthcheck: **GET /health**
-- Volume: **/data** (SQLite + imagens)
-- Domínio: usar o Cloudflare Tunnel/Dokploy existente, por exemplo `car-image.seudominio.com`, apontando para a porta 3000.
-- Configurar `GEMINI_API_KEY` no ambiente do Dokploy.
+O deploy usa o `Dockerfile.car-image` na raiz do repositório (contexto `/`), com:
+
+- `customGitBuildPath`: `/`
+- `dockerfile`: `Dockerfile.car-image`
+- `dockerContextPath`: `/`
+- volume: `auracar-car-image-data` em `/data`
+- domínio: `auracar-car-image-cbc626-168-138-247-146.sslip.io` → porta `3000` (HTTPS/Let's Encrypt)
+
+O `car-image/Dockerfile` e o `docker-compose.yml` continuam válidos para execução standalone.
 
 ```bash
 docker compose up -d --build
@@ -48,24 +89,27 @@ docker compose up -d --build
 
 ## Integração no app
 
-No `index.html`, defina a URL pública do serviço:
+O `index.html` usa por padrão:
 
 ```html
-<script>window.CAR_IMAGE_API = "https://car-image.seudominio.com";</script>
+<script>window.CAR_IMAGE_API = "https://auracar-car-image-cbc626-168-138-247-146.sslip.io";</script>
 ```
 
-O app chama o endpoint ao salvar o veículo e guarda a URL retornada em `localStorage`
-(`mm_car_gen`), com fallback para o banco local de imagens (`cars/manifest.json`).
+A URL pode ser trocada em **Configurações → URL do gerador** (salva em `mm_car_api`).
+A imagem retornada é guardada em `localStorage` (`mm_car_gen`) com a chave do veículo + cor,
+com fallback para o banco local (`cars/manifest.json`) e para `car.png`.
 
 ## Endpoints
 
-- `GET /health` — status.
-- `POST /api/car-image` — gera/retorna a imagem.
-- `GET /api/car-models` — modelos já cacheados.
+- `GET /health` — status, provedor e modelo.
+- `POST /api/car-image` — inicia/retorna a geração.
+- `GET /api/car-image/status?key=<modelKey>` — acompanha o job.
+- `GET /api/car-image?key=<modelKey>` — alias do status.
+- `GET /api/car-models` — modelos já cacheados (inclui cor).
 - `GET /cars/<arquivo>` — imagem estática.
 
 ## Custo e duplicidade
 
-- A geração só acontece quando a chave não existe no banco.
-- Requisições simultâneas do mesmo modelo compartilham a mesma promessa em memória.
+- A geração só acontece quando a combinação veículo + cor não existe no banco.
+- Requisições simultâneas da mesma chave compartilham o mesmo job em memória.
 - O banco fica em `/data/cars.db`; o volume do Dokploy preserva o cache entre deploys.

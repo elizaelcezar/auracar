@@ -1694,7 +1694,7 @@ html{scrollbar-width:thin;scrollbar-color:rgba(96,186,255,.32) transparent}
 
 
 /* modal do veículo sem barras de rolagem */
-#vehsel .ps-card{max-width:min(520px,100%)}
+#vehsel .ps-card{max-width:min(520px,100%);max-height:calc(100dvh - 36px);overflow-y:auto}
 #vehsel .vh-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:visible;
   scrollbar-width:none;max-height:none}
 #vehsel .vh-grid::-webkit-scrollbar{display:none}
@@ -4652,6 +4652,8 @@ async function applyCarImages(){
   }
   const meta=$('#ck-car-meta');
   if(meta)meta.textContent=[name,v.color].filter(Boolean).join(' · ');
+  const colors=$('#ck-colors');
+  if(colors)colors.style.display=(v.brand||v.model)?'':'none';
   try{carColorsRender()}catch(e){}
 }
 function applyCar(){try{applyCarImages()}catch(e){}}
@@ -8090,7 +8092,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=90;
+const WEB_BUILD=91;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
