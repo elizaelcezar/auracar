@@ -21,7 +21,7 @@ A cor escolhida no app **não gera outra imagem**: o frontend tinge a base branc
 3. Se a imagem já existe, responde `200` com `{ "status": "ready", "cached": true, "imageUrl": "/cars/...", "plate": {...} }`.
 4. Se não existe, responde `202` com `{ "status": "pending", "modelKey": "..." }` e gera em segundo plano.
 5. O app consulta `GET /api/car-image/status?key=<modelKey>` até `status: "ready"` (ou `error`).
-6. A imagem final é um **PNG com transparência**, servido em `/cars/<arquivo>`.
+6. A imagem final é um **PNG com transparência**, servido em `/cars/<arquivo>?v=<pipeline>` (a versão na URL fura o cache do navegador quando o recorte muda).
 
 ## Base branca, transparência e placa
 
@@ -106,8 +106,8 @@ O `index.html` usa por padrão:
 ```
 
 A URL pode ser trocada em **Configurações → URL do gerador** (salva em `mm_car_api`).
-A imagem base é guardada em `localStorage` (`mm_car_gen`, versão `v:2`) com a chave do veículo,
-a URL, o provedor e a caixa da placa.
+A imagem base é guardada em `localStorage` (`mm_car_gen`, versão atual do cache) com a chave do veículo,
+a URL versionada, o provedor e a caixa da placa.
 
 ## Endpoints
 
@@ -116,7 +116,7 @@ a URL, o provedor e a caixa da placa.
 - `GET /api/car-image/status?key=<modelKey>` — acompanha o job e devolve `plate`.
 - `GET /api/car-image?key=<modelKey>` — alias do status.
 - `GET /api/car-models` — modelos já cacheados.
-- `GET /cars/<arquivo>` — PNG transparente.
+- `GET /cars/<arquivo>?v=<pipeline>` — PNG transparente versionado.
 
 ## Custo e duplicidade
 
