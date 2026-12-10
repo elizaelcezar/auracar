@@ -291,8 +291,15 @@ async function toTransparentPng(buffer) {
   if (REMOVE_BG) {
     try {
       const { removeBackground: imglyRemove } = await import("@imgly/background-removal-node");
-      const blob = new Blob([buffer], { type: "image/png" });
-      const cut = await imglyRemove(blob, { output: { format: "image/png" } });
+      // reduz a entrada para diminuir memória no VPS
+      const src = await Jimp.read(buffer);
+      if (src.bitmap.width > 900) src.resize({ w: 900 });
+      const input = await src.getBuffer("image/png");
+      const blob = new Blob([input], { type: "image/png" });
+      const cut = await Promise.race([
+        imglyRemove(blob, { model: "small", output: { format: "image/png" } }),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("remove-bg timeout")), 90000)),
+      ]);
       const out = Buffer.from(await cut.arrayBuffer());
       const img = await Jimp.read(out);
       trimTransparent(img, 10);
