@@ -2743,6 +2743,8 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   -webkit-mask-image:radial-gradient(ellipse 58% 62% at 50% 55%,#000 62%,transparent 100%);
   mask-image:radial-gradient(ellipse 58% 62% at 50% 55%,#000 62%,transparent 100%)}
 #av-car .ck-car.empty{display:none}
+#av-car .ck-car-meta{position:absolute;left:16px;bottom:10px;font-size:11.5px;letter-spacing:.04em;
+  color:#9CC6DF;text-transform:capitalize;text-shadow:0 1px 8px rgba(0,0,0,.6);pointer-events:none}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3295,6 +3297,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 
     <div class="ck-car" id="ck-car-box">
       <img id="ck-car-img" alt="Veículo" draggable="false">
+      <div class="ck-car-meta" id="ck-car-meta"></div>
     </div>
 
     <div class="ck-hero">
@@ -4554,14 +4557,16 @@ async function carImageSrc(){
 async function applyCarImages(){
   const src=await carImageSrc();
   const a=$('#carimg');
-  if(a){a.onerror=()=>{a.src='car.png'};a.src=src}
+  if(a){a.onerror=()=>{if(!/car\.png$/.test(a.src))a.src='car.png'};a.src=src}
+  const v=store.get('mm_vehicle',null)||{};
+  const name=[v.brand,v.model,v.year].filter(Boolean).join(' ');
   const b=$('#ck-car-img');
   if(b){
-    const box=$('#ck-car-box');
-    b.onerror=()=>{b.src='car.png'};
+    b.onerror=()=>{if(!/car\.png$/.test(b.src))b.src='car.png'};
     b.src=src;
-    if(box)box.classList.remove('empty');
   }
+  const meta=$('#ck-car-meta');
+  if(meta)meta.textContent=name;
 }
 function applyCar(){try{applyCarImages()}catch(e){}}
 $('#s-carfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const sc=Math.min(1,1200/im.width),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{localStorage.setItem('mm_car',c.toDataURL('image/jpeg',.88));toast('Imagem do carro atualizada')}catch(_){toast('Imagem grande demais')}applyCar()};im.src=URL.createObjectURL(f);e.target.value=''};
@@ -7984,7 +7989,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=87;
+const WEB_BUILD=88;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
