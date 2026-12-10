@@ -2735,6 +2735,14 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 .bt-empty{padding:16px 10px;text-align:center;font-size:12px;line-height:1.6;color:#7FA6C0}
 .bt-actions{display:flex;gap:8px;margin-top:10px}
 .bt-actions button{flex:1}
+
+#av-car .ck-car{position:relative;display:flex;align-items:center;justify-content:center;
+  min-height:clamp(120px,20vh,220px);max-height:clamp(140px,24vh,260px);overflow:hidden;border-radius:20px;
+  background:radial-gradient(ellipse at 50% 62%,rgba(14,42,66,.7),rgba(4,10,18,.15) 72%)}
+#av-car .ck-car img{width:100%;height:100%;object-fit:contain;display:block;mix-blend-mode:screen;
+  -webkit-mask-image:radial-gradient(ellipse 58% 62% at 50% 55%,#000 62%,transparent 100%);
+  mask-image:radial-gradient(ellipse 58% 62% at 50% 55%,#000 62%,transparent 100%)}
+#av-car .ck-car.empty{display:none}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -3285,6 +3293,10 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
       <button class="chipbtn" id="car-edit">Veículo</button>
     </div>
 
+    <div class="ck-car" id="ck-car-box">
+      <img id="ck-car-img" alt="Veículo" draggable="false">
+    </div>
+
     <div class="ck-hero">
       <div class="ck-speed">
         <div class="ck-speed-n"><span id="cv-spd">0</span><small>km/h</small></div>
@@ -3674,7 +3686,7 @@ function show(n,opts){
         clearTimeout(__drvVoiceT);
         __drvVoiceT=setTimeout(()=>{try{drvVoiceAsk()}catch(e){}},700);
       }
-    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync()}if(n==='diag'){diagBuild();diagSync();}
+    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();try{applyCarImages();fetchGeneratedCar()}catch(e){}}if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -3683,7 +3695,7 @@ function show(n,opts){
   VIEWS.forEach(v=>{const el=v==='vehicle'?$('#vehicle'):$('#v-'+v);if(el)el.classList.toggle('on',v===n)});
   const tn=TABOF[n]||n;
   $$('.tab').forEach(t=>t.classList.toggle('on',t.dataset.go===tn));
-  if(n==='vehicle'){try{applyCar();fetchGeneratedCar()}catch(e){}}
+  if(n==='vehicle'){try{applyCarImages();fetchGeneratedCar()}catch(e){}}
   if(n==='nav'){
     const map=$('#mapframe');
     if(map && map.getAttribute('src')==='about:blank') map.src=map.dataset.src;
@@ -4508,7 +4520,7 @@ async function fetchGeneratedCar(force){
   if(!v.brand||!v.model)return;
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
-  if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<30*864e5){applyCar();return}
+  if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<30*864e5){applyCarImages();return}
   if(__carGenBusy)return;__carGenBusy=true;
   if(force&&!(g&&g.key===key)){try{toast('Gerando imagem do seu carro…')}catch(e){}}
   try{
@@ -4518,13 +4530,13 @@ async function fetchGeneratedCar(force){
     if(j.imageUrl){
       const url=/^https?:/i.test(j.imageUrl)?j.imageUrl:CAR_IMAGE_API+j.imageUrl;
       store.set('mm_car_gen',{key,url,at:Date.now(),modelKey:j.modelKey});
-      applyCar();
+      applyCarImages();
       if(!j.cached)try{toast('Imagem do carro atualizada')}catch(e){}
     }
   }catch(e){}
   __carGenBusy=false;
 }
-function applyCar(){
+async function carImageSrc(){
   let src=null;
   try{src=localStorage.getItem('mm_car')}catch(e){}
   if(!src){
@@ -4534,8 +4546,24 @@ function applyCar(){
       if(g&&g.url&&g.key===carGenKey(v))src=g.url;
     }catch(e){}
   }
-  const img=$('#carimg');if(img)img.src=src||'car.png';
+  if(!src){
+    try{await loadCarBank();const v=store.get('mm_vehicle',null)||{};src=carImageFor(v.model||'')}catch(e){}
+  }
+  return src||'car.png';
 }
+async function applyCarImages(){
+  const src=await carImageSrc();
+  const a=$('#carimg');
+  if(a){a.onerror=()=>{a.src='car.png'};a.src=src}
+  const b=$('#ck-car-img');
+  if(b){
+    const box=$('#ck-car-box');
+    b.onerror=()=>{b.src='car.png'};
+    b.src=src;
+    if(box)box.classList.remove('empty');
+  }
+}
+function applyCar(){try{applyCarImages()}catch(e){}}
 $('#s-carfile').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const sc=Math.min(1,1200/im.width),c=document.createElement('canvas');c.width=im.width*sc;c.height=im.height*sc;c.getContext('2d').drawImage(im,0,0,c.width,c.height);try{localStorage.setItem('mm_car',c.toDataURL('image/jpeg',.88));toast('Imagem do carro atualizada')}catch(_){toast('Imagem grande demais')}applyCar()};im.src=URL.createObjectURL(f);e.target.value=''};
 $('#s-carreset').onclick=()=>{try{localStorage.removeItem('mm_car')}catch(e){}applyCar();toast('Imagem restaurada')};
 const _carApiSave=$('#s-carapi-save');
@@ -7801,7 +7829,7 @@ function vehSave(){
   try{if(typeof __onboardActive!=='undefined'&&__onboardActive)obSetStep(3)}catch(e){}
   try{renderHomeModel()}catch(e){}
   try{loadCarBank().then(applyCarPhoto);applyCarPhoto()}catch(e){}
-  try{applyCar()}catch(e){}
+  try{applyCarImages()}catch(e){}
   try{fetchGeneratedCar(true)}catch(e){}
   toast('Veículo confirmado');
   try{aSay&&aSay('Veículo confirmado: '+[v.brand,v.model,v.year,v.version].filter(Boolean).join(' '))}catch(e){}
@@ -7956,7 +7984,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=86;
+const WEB_BUILD=87;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -8366,7 +8394,7 @@ function applyCarPhoto(){
     if(hint)hint.style.display='';
   }
 }
-setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}});try{applyCar();fetchGeneratedCar()}catch(e){}},1200);
+setTimeout(()=>{loadCarBank().then(()=>{try{applyCarPhoto()}catch(e){}});try{applyCarImages();fetchGeneratedCar()}catch(e){}},1200);
 
 
 /* ---------- visualizador da capa ---------- */
