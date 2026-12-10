@@ -4590,15 +4590,15 @@ async function pollCarImage(modelKey){
       const r=await fetch(CAR_IMAGE_API+'/api/car-image/status?key='+encodeURIComponent(modelKey),{cache:'no-store'});
       if(!r.ok)continue;
       const j=await r.json();
-      if(j.status==='ready'&&j.imageUrl)return {url:j.imageUrl,provider:j.provider||''};
+      if(j.status==='ready'&&j.imageUrl)return {url:j.imageUrl,provider:j.provider||'',plate:j.plate||null};
       if(j.status==='error')return null;
     }catch(e){}
   }
   return null;
 }
-function saveGeneratedCar(key,imageUrl,modelKey,provider){
+function saveGeneratedCar(key,imageUrl,modelKey,provider,plate){
   const url=/^https?:/i.test(imageUrl)?imageUrl:CAR_IMAGE_API+imageUrl;
-  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||''});
+  store.set('mm_car_gen',{key,url,at:Date.now(),modelKey,provider:provider||'',plate:plate||null,v:2});
   applyCarImages();
   try{toast(provider==='mock'?'Imagem de demonstração':'Imagem do carro atualizada')}catch(e){}
 }
@@ -4609,7 +4609,7 @@ async function fetchGeneratedCar(force){
   const key=carGenKey(v);
   let g=null;try{g=JSON.parse(localStorage.getItem('mm_car_gen')||'null')}catch(e){}
   const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-  if(!force&&g&&g.url&&g.key===key&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
+  if(!force&&g&&g.url&&g.key===key&&g.v===2&&Date.now()-(g.at||0)<cacheMs){applyCarImages();return}
   const seq=++__carGenSeq;
   try{
     const r=await fetch(CAR_IMAGE_API+'/api/car-image',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({brand:v.brand,model:v.model,yearRef:v.year||''})});
@@ -4617,13 +4617,13 @@ async function fetchGeneratedCar(force){
     if(!/application\/json/i.test(r.headers.get('content-type')||''))throw new Error('API indisponivel');
     const j=await r.json();
     if(seq!==__carGenSeq)return;
-    if(j.imageUrl){saveGeneratedCar(key,j.imageUrl,j.modelKey,j.provider);return}
+    if(j.imageUrl){saveGeneratedCar(key,j.imageUrl,j.modelKey,j.provider,j.plate);return}
     if(j.status==='pending'&&j.modelKey){
       setCarLoading(true);
       const res=await pollCarImage(j.modelKey);
       if(seq!==__carGenSeq)return;
       setCarLoading(false);
-      if(res)saveGeneratedCar(key,res.url,j.modelKey,res.provider);
+      if(res)saveGeneratedCar(key,res.url,j.modelKey,res.provider,res.plate);
       else try{toast('Não foi possível gerar agora. Tente novamente em instantes.')}catch(e){}
     }
   }catch(e){
@@ -4638,9 +4638,9 @@ async function carImageSrc(){
     const g=JSON.parse(localStorage.getItem('mm_car_gen')||'null');
     const v=store.get('mm_vehicle',null)||{};
     const cacheMs=(g&&g.provider==='mock')?3600e3:30*864e5;
-    if(g&&g.url&&g.key===carGenKey(v)&&Date.now()-(g.at||0)<cacheMs){
+    if(g&&g.url&&g.key===carGenKey(v)&&g.v===2&&Date.now()-(g.at||0)<cacheMs){
       const tintable=g.provider!=='mock'&&/\.png(\?|$)/i.test(g.url);
-      return {src:g.url,tintable:tintable};
+      return {src:g.url,tintable:tintable,plate:g.plate||null};
     }
   }catch(e){}
   try{
@@ -4652,8 +4652,28 @@ async function carImageSrc(){
   return {src:'car.png',tintable:false};
 }
 const __tintCache=new Map();
-function tintCar(src,hex){
-  const key=src+'|'+String(hex||'').toUpperCase();
+function drawBrandPlate(ctx,plate){
+  const x=plate.x,y=plate.y,w=plate.w,h=plate.h;
+  if(!(w>20&&h>8))return;
+  ctx.save();
+  ctx.fillStyle='#1E90FF';ctx.fillRect(x,y,w,h);
+  const stripe=Math.max(2,Math.round(h*0.14));
+  ctx.fillStyle='#00D4FF';ctx.fillRect(x,y,w,stripe);
+  const lw=Math.max(1,Math.round(h*0.05));
+  ctx.strokeStyle='#FFFFFF';ctx.lineWidth=lw;
+  ctx.strokeRect(x+lw/2,y+lw/2,w-lw,h-lw);
+  let size=Math.max(7,Math.round(h*0.5));
+  const fits=()=>{ctx.font='600 '+size+'px Manrope, Saira, sans-serif';return ctx.measureText('AURACAR').width<=w*0.86};
+  while(size>6&&!fits())size--;
+  ctx.font='600 '+size+'px Manrope, Saira, sans-serif';
+  ctx.fillStyle='#FFFFFF';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('AURACAR',x+w/2,y+h*0.57);
+  ctx.restore();
+}
+async function tintCar(src,hex,plate){
+  if(document.fonts&&document.fonts.load){try{await document.fonts.load('600 14px Manrope')}catch(e){}}
+  const pk=plate?[plate.x,plate.y,plate.w,plate.h].join(','):'';
+  const key=src+'|'+String(hex||'').toUpperCase()+'|'+pk;
   if(__tintCache.has(key))return Promise.resolve(__tintCache.get(key));
   return new Promise(resolve=>{
     const img=new Image();
@@ -4666,10 +4686,13 @@ function tintCar(src,hex){
         ctx.drawImage(img,0,0);
         const corner=ctx.getImageData(2,2,1,1).data;
         if(corner[3]>10){resolve(src);return}
-        ctx.globalCompositeOperation='multiply';
-        ctx.fillStyle=hex;ctx.fillRect(0,0,c.width,c.height);
-        ctx.globalCompositeOperation='destination-in';
-        ctx.drawImage(img,0,0);
+        if(/^#[0-9a-f]{6}$/i.test(String(hex||''))){
+          ctx.globalCompositeOperation='multiply';
+          ctx.fillStyle=hex;ctx.fillRect(0,0,c.width,c.height);
+          ctx.globalCompositeOperation='destination-in';
+          ctx.drawImage(img,0,0);
+        }
+        if(plate)drawBrandPlate(ctx,plate);
         const out=c.toDataURL('image/png');
         if(__tintCache.size>8)__tintCache.clear();
         __tintCache.set(key,out);
@@ -4685,7 +4708,7 @@ async function applyCarImages(){
   const v=store.get('mm_vehicle',null)||{};
   const hex=String(v.colorHex||'').trim();
   let src=info.src;
-  if(info.tintable&&/^#[0-9a-f]{6}$/i.test(hex))src=await tintCar(src,hex);
+  if(info.tintable&&(hex||info.plate))src=await tintCar(src,hex,info.plate);
   const a=$('#carimg');
   if(a){a.onerror=()=>{if(!/car\.png$/.test(a.src))a.src='car.png'};a.src=src;a.classList.toggle('gen',info.tintable)}
   const b=$('#ck-car-img');
@@ -8142,7 +8165,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=95;
+const WEB_BUILD=96;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');

@@ -39,6 +39,7 @@ db.exec(`
     color TEXT DEFAULT '',
     color_hex TEXT DEFAULT '',
     provider TEXT DEFAULT '',
+    plate TEXT DEFAULT '',
     image_path TEXT,
     status TEXT NOT NULL DEFAULT 'pending',
     error TEXT DEFAULT '',
@@ -51,6 +52,7 @@ for (const sql of [
   "ALTER TABLE car_models ADD COLUMN color TEXT DEFAULT ''",
   "ALTER TABLE car_models ADD COLUMN color_hex TEXT DEFAULT ''",
   "ALTER TABLE car_models ADD COLUMN provider TEXT DEFAULT ''",
+  "ALTER TABLE car_models ADD COLUMN plate TEXT DEFAULT ''",
 ]) {
   try { db.exec(sql); } catch (_) { /* coluna já existe */ }
 }
@@ -64,7 +66,7 @@ const stmtUpsertPending = db.prepare(`
     color_hex = excluded.color_hex, updated_at = CURRENT_TIMESTAMP
 `);
 const stmtReady = db.prepare(`
-  UPDATE car_models SET image_path = ?, provider = ?, status = 'ready', error = '',
+  UPDATE car_models SET image_path = ?, provider = ?, plate = ?, status = 'ready', error = '',
     updated_at = CURRENT_TIMESTAMP WHERE model_key = ?
 `);
 const stmtError = db.prepare(`
@@ -72,7 +74,7 @@ const stmtError = db.prepare(`
   WHERE model_key = ?
 `);
 const stmtList = db.prepare(`
-  SELECT model_key, brand, model, year_ref, body_style, color, color_hex, provider, image_path, created_at
+  SELECT model_key, brand, model, year_ref, body_style, color, color_hex, provider, plate, image_path, created_at
   FROM car_models WHERE status = 'ready' ORDER BY created_at DESC
 `);
 
@@ -287,6 +289,71 @@ function trimTransparent(img, pad = 10) {
   if (w > 0 && h > 0) img.crop({ x, y, w, h });
 }
 
+function detectPlate(img) {
+  const W = img.bitmap.width, H = img.bitmap.height, d = img.bitmap.data;
+  const lum = (i) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  const sat = (i) => Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]);
+  const bright = (p) => {
+    const i = p * 4;
+    return d[i + 3] > 128 && lum(i) > 135 && sat(i) < 55;
+  };
+  const seen = new Uint8Array(W * H);
+  let best = null;
+  for (let p = 0; p < W * H; p++) {
+    if (seen[p] || !bright(p)) continue;
+    let minX = W, minY = H, maxX = 0, maxY = 0, area = 0;
+    const queue = [p];
+    seen[p] = 1;
+    for (let head = 0; head < queue.length; head++) {
+      const cur = queue[head], x = cur % W, y = (cur / W) | 0;
+      area++;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const np = ny * W + nx;
+        if (seen[np] || !bright(np)) continue;
+        seen[np] = 1;
+        queue.push(np);
+      }
+    }
+    const w = maxX - minX + 1, h = maxY - minY + 1;
+    const ar = w / h, fill = area / (w * h);
+    if (area < 200 || w < 40 || w > 220 || h < 10 || h > 55) continue;
+    if (ar < 2.2 || ar > 5.5 || fill < 0.28) continue;
+    if (minY < H * 0.45 || minX > W * 0.8) continue;
+    let ringN = 0, ringSum = 0;
+    for (let x = Math.max(0, minX - 2); x <= Math.min(W - 1, maxX + 2); x++) {
+      for (const y of [minY - 2, maxY + 2]) {
+        if (y < 0 || y >= H) continue;
+        const i = (y * W + x) * 4;
+        if (d[i + 3] < 128) continue;
+        ringSum += lum(i);
+        ringN++;
+      }
+    }
+    const ring = ringN ? ringSum / ringN : 255;
+    if (ring > 170) continue;
+    const score = fill * 2 + (1 - Math.abs(ar - 3.2) / 3.2) + (1 - ring / 255) + ((minX + w / 2) < W * 0.5 ? 0.2 : 0);
+    if (!best || score > best.score) {
+      best = { x: minX, y: minY, w, h, score: +score.toFixed(3) };
+    }
+  }
+  if (!best) {
+    // posição aproximada no para-choque dianteiro (vista 3/4 frontal)
+    return {
+      x: Math.round(W * 0.08),
+      y: Math.round(H * 0.68),
+      w: Math.round(W * 0.13),
+      h: Math.max(12, Math.round(H * 0.065)),
+      fallback: true,
+    };
+  }
+  return { x: best.x, y: best.y, w: best.w, h: best.h };
+}
+
 async function toTransparentPng(buffer) {
   if (REMOVE_BG) {
     try {
@@ -303,7 +370,7 @@ async function toTransparentPng(buffer) {
       const out = Buffer.from(await cut.arrayBuffer());
       const img = await Jimp.read(out);
       trimTransparent(img, 10);
-      return img.getBuffer("image/png");
+      return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
     } catch (err) {
       lastGenerationError = `remove-bg: ${String(err.message || err).slice(0, 300)}`;
       console.warn(lastGenerationError);
@@ -312,7 +379,7 @@ async function toTransparentPng(buffer) {
   const img = await Jimp.read(buffer);
   removeBackground(img);
   trimTransparent(img);
-  return img.getBuffer("image/png");
+  return { buffer: await img.getBuffer("image/png"), plate: detectPlate(img) };
 }
 
 let pollinationsChain = Promise.resolve();
@@ -387,17 +454,20 @@ async function generateImage(meta, modelKey) {
       ext: "svg",
       mime: "image/svg+xml",
       provider: "mock",
+      plate: null,
     };
   }
 
   if (PROVIDER !== "pollinations" && process.env.GEMINI_API_KEY && !geminiQuotaExceeded) {
     try {
       const raw = await generateWithGemini(meta);
+      const transparent = await toTransparentPng(raw);
       return {
-        buffer: await toTransparentPng(raw),
+        buffer: transparent.buffer,
         ext: "png",
         mime: "image/png",
         provider: "gemini",
+        plate: transparent.plate,
       };
     } catch (err) {
       const msg = String(err.message || err);
@@ -409,11 +479,13 @@ async function generateImage(meta, modelKey) {
 
   try {
     const generated = await generateWithPollinations(meta, modelKey);
+    const transparent = await toTransparentPng(generated.buffer);
     return {
-      buffer: await toTransparentPng(generated.buffer),
+      buffer: transparent.buffer,
       ext: "png",
       mime: "image/png",
       provider: generated.provider,
+      plate: transparent.plate,
     };
   } catch (err) {
     lastGenerationError = String(err.message || err).slice(0, 400);
@@ -424,6 +496,7 @@ async function generateImage(meta, modelKey) {
       ext: "svg",
       mime: "image/svg+xml",
       provider: "mock",
+      plate: null,
     };
   }
 }
@@ -443,7 +516,7 @@ function startJob(modelKey, meta) {
     const fileName = `${modelKey}.${generated.ext}`;
     await fs.writeFile(path.join(IMAGES_DIR, fileName), generated.buffer);
     const imageUrl = `/cars/${fileName}`;
-    stmtReady.run(imageUrl, generated.provider || "", modelKey);
+    stmtReady.run(imageUrl, generated.provider || "", JSON.stringify(generated.plate || null), modelKey);
     return imageUrl;
   })();
 
@@ -511,6 +584,8 @@ app.get("/api/car-models", (_req, res) => {
 function statusPayload(row) {
   if (!row) return { status: "missing" };
   if (row.status === "ready" && row.image_path) {
+    let plate = null;
+    try { plate = row.plate ? JSON.parse(row.plate) : null; } catch (_) {}
     return {
       status: "ready",
       cached: true,
@@ -519,6 +594,7 @@ function statusPayload(row) {
       color: row.color || "",
       colorHex: row.color_hex || "",
       provider: row.provider || "",
+      plate,
     };
   }
   if (row.status === "error") {
@@ -562,6 +638,29 @@ function handleStatus(req, res) {
 }
 app.get("/api/car-image/status", handleStatus);
 app.get("/api/car-image", handleStatus);
+
+async function backfillPlates() {
+  try {
+    const rows = db.prepare(
+      "SELECT model_key, image_path FROM car_models WHERE status = 'ready' AND image_path LIKE '%.png' AND (plate IS NULL OR plate = '')"
+    ).all();
+    if (!rows.length) return;
+    const update = db.prepare("UPDATE car_models SET plate = ? WHERE model_key = ?");
+    for (const row of rows) {
+      try {
+        const file = path.join(IMAGES_DIR, path.basename(row.image_path));
+        const img = await Jimp.read(await fs.readFile(file));
+        update.run(JSON.stringify(detectPlate(img)), row.model_key);
+      } catch (err) {
+        console.warn("backfill plate:", row.model_key, err.message);
+      }
+    }
+    console.log(`Placas recalculadas: ${rows.length}`);
+  } catch (err) {
+    console.warn("backfill plates:", err.message);
+  }
+}
+await backfillPlates();
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`AuraCar car-image em http://0.0.0.0:${PORT} (mock=${MOCK}, provider=${PROVIDER}, model=${MODEL})`);
