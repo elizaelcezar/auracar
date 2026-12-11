@@ -7642,7 +7642,7 @@ function drvSearching(on){
   const c=$('#drv-clear');if(c)c.style.display=on?'flex':'none';
   if(on)try{syncVVH()}catch(e){}
 }
-let __sugSeq=0;
+let __sugSeq=0,__searchFocusT=null;
 function hideSug(){
   if(__sugCtl){try{__sugCtl.abort()}catch(e){};__sugCtl=null}
   __sugSeq++;
@@ -7650,6 +7650,7 @@ function hideSug(){
   SUG=[];
 }
 function closeSearch(){
+  clearTimeout(__searchFocusT);
   hideSug();drvSearching(false);
   const f=$('#drv-dest');try{f&&f.blur()}catch(e){}
 }
@@ -7836,6 +7837,7 @@ $('#drv-dest').addEventListener('input',e=>{
   updateFavState();
   const q=e.target.value.trim();drvBottom();DRV_POS=null;DRV_ADDR='';
   if(FAV_OPEN||__nhPanel==='fav')renderPlaces();
+  clearTimeout(__searchFocusT);
   drvSearching(true);
   const c=$('#drv-clear');if(c)c.style.display='flex';
   clearTimeout(__sugT);
@@ -7844,11 +7846,16 @@ $('#drv-dest').addEventListener('input',e=>{
   __sugT=setTimeout(()=>fetchSug(q),380);
 });
 $('#drv-dest').addEventListener('focus',()=>{
-  drvSearching(true);
-  const q=($('#drv-dest').value||'').trim();
-  if(q.length>=3)fetchSug(q);else renderSugHint();
+  clearTimeout(__searchFocusT);
+  __searchFocusT=setTimeout(()=>{
+    if(document.activeElement!==$('#drv-dest'))return;
+    drvSearching(true);
+    const q=($('#drv-dest').value||'').trim();
+    if(q.length>=3)fetchSug(q);else renderSugHint();
+  },180);
 });
 $('#drv-dest').addEventListener('blur',()=>{
+  clearTimeout(__searchFocusT);
   setTimeout(()=>{
     try{draftSave()}catch(e){}
     const f=$('#drv-dest'),box=$('#drv-sug');
@@ -8538,7 +8545,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=107;
+const WEB_BUILD=108;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
