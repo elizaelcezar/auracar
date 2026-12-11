@@ -7789,37 +7789,47 @@ $('#rt-swap')&&($('#rt-swap').onclick=()=>{
   renderFinal();renderStops();drvBottom();draftSave();
 });
 function typedHouseNumber(q){
-  const s=String(q||'');
-  let m=s.match(/(?:,\s*|\bn[ºo°.]?\s*)(\d{1,5})(?=\s*(?:,|$|[-–—]))/i);
+  const s=String(q||'').trim();
+  let m=s.match(/(?:,\s*|\bn[ºo°.]?\s*)(\d{1,5}[A-Za-z]?)(?=\s*(?:,|$|[-–—]))/i);
   if(m)return m[1];
-  m=s.match(/(?:^|[\s,])(\d{1,5})\s*$/);
+  m=s.match(/(?:^|[\s,\-–—])(\d{1,5}[A-Za-z]?)\s*[.,]?\s*$/);
   return m?m[1]:'';
+}
+function placeStreetBase(r){
+  let base=String((r&&(r.street||r.name))||'').trim();
+  const hn=String((r&&r.hn)||'').trim();
+  if(base&&hn){
+    const safe=hn.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    base=base.replace(new RegExp('(?:\\s|,|[-–—])'+safe+'\\s*$','i'),'').trim();
+  }
+  return base;
 }
 function mergeHouseNumber(name,typed){
   const num=typedHouseNumber(typed);
   if(!num)return name;
-  const n=String(name||'');
-  const parts=n.split(/[^0-9]+/);
-  if(parts.includes(String(num)))return n;
-  return n.replace(/\s+$/,'')+' '+num;
+  const n=String(name||'').trim();
+  const m=n.match(/^(.*?)(?:\s|,|[-–—])\d{1,5}[A-Za-z]?\s*$/);
+  const base=m?m[1].trim():n;
+  return (base?base+' '+num:num).trim();
 }
 $('#drv-sug').onclick=e=>{
   const a=e.target.closest('[data-addstop]');if(a){addStop();closeSearch();return}
   const b=e.target.closest('[data-sug]');if(!b)return;
   const r=SUG[+b.dataset.sug];if(!r)return;
   const typed=($('#drv-dest').value||'').trim();
-  let nm=mergeHouseNumber(r.name,typed);
   const typedNum=typedHouseNumber(typed);
+  let nm=r.name||r.street||typed;
   let full=r.full||nm;
   let exact=true;
   if(typedNum){
-    if(String(r.hn||'')!==String(typedNum)){
-      nm=typed;
-      const parts=[typed];
-      [r.district,r.city,r.state].forEach(x=>{
-        if(x&&!parts.join(' ').toLowerCase().includes(String(x).toLowerCase()))parts.push(x);
-      });
-      full=parts.join(', ');
+    const same=String(r.hn||'')===String(typedNum);
+    if(!same){
+      const base=placeStreetBase(r);
+      nm=(base?base+' '+typedNum:typed);
+      const parts=[nm,r.district,r.city,r.state].filter(Boolean);
+      let f=parts.join(', ');
+      if(r.postcode&&!f.toLowerCase().includes(String(r.postcode).toLowerCase()))f+=', '+r.postcode;
+      full=f||nm;
       exact=false;
     }
   }
@@ -8545,7 +8555,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=108;
+const WEB_BUILD=109;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
