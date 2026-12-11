@@ -6527,8 +6527,11 @@ function stopSheet(on){
 }
 function searchRef(){
   try{
-    const ref=(typeof N3!=='undefined'&&(N3.last||N3.origin))||((typeof drvState!=='undefined'&&drvState.lat!=null)?[drvState.lon,drvState.lat]:null);
-    if(ref&&isFinite(ref[0])&&isFinite(ref[1]))return [ +ref[0], +ref[1] ];
+    const route=(typeof N3!=='undefined'&&(N3.last||N3.origin));
+    if(route&&isFinite(route[0])&&isFinite(route[1]))return [ +route[0], +route[1] ];
+    if(typeof __lastPos!=='undefined'&&__lastPos&&isFinite(__lastPos.lat)&&isFinite(__lastPos.lon))return [ +__lastPos.lon, +__lastPos.lat ];
+    const lp=store.get('mm_lastpos',null);
+    if(lp&&isFinite(lp.lat)&&isFinite(lp.lon))return [ +lp.lon, +lp.lat ];
     for(const k of ['mm_home','mm_work']){
       const p=store.get(k,null);
       if(p&&p.lat!=null&&p.lon!=null&&isFinite(p.lat)&&isFinite(p.lon))return [+p.lon,+p.lat];
@@ -6586,7 +6589,7 @@ async function n3Recompute(){
 async function n3StopGeocode(q){
   q=(q||'').trim();
   if(!q)return null;
-  const ref=(N3.last)||N3.origin||(typeof drvState!=='undefined'&&drvState.lat!=null?[drvState.lon,drvState.lat]:null);
+  const ref=searchRef();
   const bias=ref?('&viewbox='+(ref[0]-0.35)+','+(ref[1]+0.35)+','+(ref[0]+0.35)+','+(ref[1]-0.35)+'&bounded=0'):'';
   try{
     const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),9000);
@@ -8515,7 +8518,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=103;
+const WEB_BUILD=104;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
