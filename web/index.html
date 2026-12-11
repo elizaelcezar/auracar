@@ -7812,6 +7812,7 @@ function mergeHouseNumber(name,typed){
   return (base?base+' '+num:num).trim();
 }
 $('#drv-sug').onclick=e=>{
+  e.stopPropagation();
   const a=e.target.closest('[data-addstop]');if(a){addStop();closeSearch();return}
   const b=e.target.closest('[data-sug]');if(!b)return;
   const r=SUG[+b.dataset.sug];if(!r)return;
@@ -8554,7 +8555,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=111;
+const WEB_BUILD=112;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
