@@ -2398,7 +2398,11 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 
 
 /* trilha contínua do seu local até o destino */
-#av-drive .rt-card{position:relative}
+#av-drive .rt-card{position:relative;display:flex;flex-direction:column}
+#av-drive .rt-origin{order:1}
+#av-drive .rt-mid{order:2}
+#av-drive .rt-final{order:3}
+#av-drive .rt-dest{order:4}
 #av-drive .rt-card::before{content:'';position:absolute;left:32px;top:31px;bottom:32px;
   border-left:2px dotted rgba(150,200,230,.34);z-index:0;pointer-events:none}
 #av-drive .rt-line{display:none}
@@ -2406,7 +2410,7 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-drive .rt-dest,#av-drive .rt-final{background:none!important;border:0!important;padding-left:42px}
 #av-drive .rt-dest::before,#av-drive .rt-final::before{content:'';position:absolute;left:32px;right:0;top:0;bottom:0;
   border-radius:14px;z-index:0}
-#av-drive .rt-dest::before{background:rgba(8,20,32,.55);border:1px solid rgba(96,186,255,.14)}
+#av-drive .rt-dest::before{background:rgba(8,20,32,.94);border:1px solid rgba(96,186,255,.14)}
 #av-drive .rt-final::before{background:rgba(255,90,90,.06);border:1px solid rgba(255,90,90,.3)}
 #av-drive .rt-dest:focus-within::before{border-color:rgba(63,182,255,.42);background:rgba(63,182,255,.05)}
 #av-drive .rt-dest>*,#av-drive .rt-final>*{position:relative;z-index:1}
@@ -2859,6 +2863,7 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
 #qs-remove:active{background:rgba(255,90,90,.16)}
 input,textarea,select{-webkit-user-select:text;user-select:text}
 #drv-dest,#stop-q,#qs-q{touch-action:manipulation}
+#av-drive .rt-plus{width:16px;height:16px;fill:none;stroke:#9BE7FF;stroke-width:2;stroke-linecap:round}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -7477,16 +7482,25 @@ function destFromInput(){
     exact:!!(use&&use.exact!==false)};
 }
 function updateFieldAction(){
-  const m=$('#drv-mic');if(!m)return;
+  const m=$('#drv-mic');
   const q=($('#drv-dest').value||'').trim();
   const plus=!!(DEST||q);
-  m.classList.toggle('plus',plus);
-  if(plus){
-    m.setAttribute('aria-label','Adicionar parada');
-    m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>';
-  }else{
-    m.setAttribute('aria-label','Falar destino');
-    m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+  if(m){
+    m.classList.toggle('plus',plus);
+    m.style.display=DEST?'none':'';
+    if(plus){
+      m.setAttribute('aria-label','Adicionar parada');
+      m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>';
+    }else{
+      m.setAttribute('aria-label','Falar destino');
+      m.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>';
+    }
+  }
+  const ico=$('#rt-input-ico');
+  if(ico&&DEST){
+    ico.innerHTML='<svg viewBox="0 0 24 24" class="rt-plus" fill="none" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>';
+  }else if(ico&&!DEST){
+    ico.innerHTML='<svg viewBox="0 0 24 24" class="rt-pin"><path d="M12 21s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.4"/></svg>';
   }
 }
 function renderFinal(){
@@ -8518,7 +8532,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=104;
+const WEB_BUILD=106;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
