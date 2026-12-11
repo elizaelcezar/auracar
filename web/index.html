@@ -7860,6 +7860,12 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#drv-dest, #drv-sug, #drv-fav, #drv-clear, #drv-mic'))return;
   closeSearch();
 });
+const __rtDest=document.querySelector('#av-drive .rt-dest');
+if(__rtDest)__rtDest.addEventListener('click',e=>{
+  if(e.target.closest('#drv-fav, #drv-clear, #drv-mic'))return;
+  const f=$('#drv-dest');
+  if(f&&document.activeElement!==f){try{f.focus()}catch(_){}}
+});
 const __drvClear=$('#drv-clear');
 if(__drvClear)__drvClear.onclick=()=>{
   const f=$('#drv-dest');
@@ -8532,7 +8538,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=106;
+const WEB_BUILD=107;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
