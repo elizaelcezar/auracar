@@ -27,6 +27,12 @@ O APK fica em `app/build/outputs/apk/release/`.
 O APK fala com ELM327 **Bluetooth Classic (SPP)** via ponte nativa (`AuraCarBt`).
 A versão web só suporta BLE ou USB/Serial.
 
+#### Solução de problemas de conexão
+- Ligue a ignição e confira se o ELM327 está bem encaixado na porta OBD2.
+- No APK, pareie o adaptador em **Configurações > Bluetooth do Android** (PIN `1234` ou `0000` costuma ser o padrão) e conceda a permissão **Dispositivos próximos** (Android 12+).
+- Escolha o ELM327 na lista (evite selecionar o som do carro por engano). Erros de conexão ou timeouts mostram orientação e, se necessário, o seletor reabre.
+- Para trocar o aparelho salvo, use **Escolher aparelho** em Configurações > Conexão OBD2.
+
 ### Google Sign-In
 - Projeto Google Cloud: `auracar-517016`
 - Client ID web: `894008723622-bv61urgj7ms7936bu5msq96lu1nig615.apps.googleusercontent.com`

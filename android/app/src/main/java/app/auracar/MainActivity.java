@@ -58,7 +58,10 @@ import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 
+import java.lang.reflect.Method;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -81,6 +84,11 @@ public class MainActivity extends Activity {
     private BluetoothSocket socket;
     private InputStream btIn;
     private OutputStream btOut;
+    private volatile int btGen = 0;
+    private volatile boolean btReady = false;
+    private volatile boolean btDisconnectedNotified = false;
+    private final Object btWriteLock = new Object();
+    private final ExecutorService btSendExec = Executors.newSingleThreadExecutor();
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private MediaSessionManager msm;
@@ -316,7 +324,25 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (inst == this) inst = null;
+        try {
+            synchronized (MainActivity.this) {
+                btGen++;
+                closeQuietlyLocked();
+            }
+        } catch (Exception ignored) {}
+        try { btSendExec.shutdownNow(); } catch (Exception ignored) {}
         super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 12) {
+            boolean ok = hasBtPermission();
+            if (!ok && grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) ok = true;
+            js("window.__btPerm && window.__btPerm(" + (ok ? "true" : "false") + ")");
+        }
     }
 
     private void pickAccount() {
@@ -468,6 +494,62 @@ public class MainActivity extends Activity {
                 } catch (Exception ignored) {}
             });
         }
+
+        @JavascriptInterface
+        public void openBluetoothSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception e) {
+                    Log.e(TAG, "openBluetoothSettings: " + e.getMessage());
+                    try {
+                        Intent i = new Intent(Settings.ACTION_SETTINGS);
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void appSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName()));
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(i);
+                } catch (Exception ignored) {}
+            });
+        }
+    }
+
+    private boolean hasBtPermission() {
+        if (Build.VERSION.SDK_INT < 31) return true;
+        try {
+            return checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String normalizeBtCommand(String cmd) {
+        String c = cmd == null ? "" : cmd;
+        while (c.endsWith("\r") || c.endsWith("\n")) c = c.substring(0, c.length() - 1);
+        return c + "\r";
+    }
+
+    private void notifyBtDisconnected(int gen) {
+        boolean notify = false;
+        synchronized (MainActivity.this) {
+            if (gen == btGen && !btDisconnectedNotified) {
+                btDisconnectedNotified = true;
+                notify = true;
+            }
+        }
+        if (notify) js("window.__bt && window.__bt('disconnected')");
     }
 
     public class BtBridge {
@@ -475,16 +557,17 @@ public class MainActivity extends Activity {
         public String pairedDevices() {
             JSONArray arr = new JSONArray();
             try {
-                if (btAdapter == null) return "[]";
-                if (Build.VERSION.SDK_INT >= 31
-                        && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
-                    return "[]";
+                if (btAdapter == null || !hasBtPermission()) return "[]";
                 Set<BluetoothDevice> devices = btAdapter.getBondedDevices();
-                for (BluetoothDevice d : devices) {
-                    JSONObject o = new JSONObject();
-                    o.put("name", d.getName() == null ? "" : d.getName());
-                    o.put("address", d.getAddress());
-                    arr.put(o);
+                if (devices != null) {
+                    for (BluetoothDevice d : devices) {
+                        JSONObject o = new JSONObject();
+                        try { o.put("name", d.getName() == null ? "" : d.getName()); }
+                        catch (Exception e) { o.put("name", ""); }
+                        try { o.put("address", d.getAddress()); }
+                        catch (Exception e) { o.put("address", ""); }
+                        arr.put(o);
+                    }
                 }
             } catch (Exception e) {
                 Log.e(TAG, "pairedDevices: " + e.getMessage());
@@ -493,66 +576,253 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void connect(String address) {
-            new Thread(() -> {
+        public String status() {
+            JSONObject o = new JSONObject();
+            boolean available = btAdapter != null;
+            boolean permission = hasBtPermission();
+            boolean enabled = false;
+            boolean bonded = false;
+            try {
+                if (available && permission) {
+                    try {
+                        enabled = btAdapter.isEnabled();
+                    } catch (SecurityException se) {
+                        permission = false;
+                    }
+                    if (permission) {
+                        try {
+                            Set<BluetoothDevice> ds = btAdapter.getBondedDevices();
+                            bonded = ds != null && !ds.isEmpty();
+                        } catch (Exception ignored) {}
+                    }
+                }
+                o.put("available", available);
+                o.put("enabled", enabled);
+                o.put("permission", permission);
+                o.put("bonded", bonded);
+            } catch (Exception e) {
                 try {
-                    if (btAdapter == null) throw new Exception("Bluetooth indisponível");
-                    BluetoothDevice dev = btAdapter.getRemoteDevice(address);
-                    try { btAdapter.cancelDiscovery(); } catch (Exception ignored) {}
-                    closeQuietly();
-                    socket = dev.createRfcommSocketToServiceRecord(SPP);
-                    socket.connect();
-                    btIn = socket.getInputStream();
-                    btOut = socket.getOutputStream();
-                    js("window.__bt && window.__bt('connected')");
-                    readLoop();
+                    o.put("available", false);
+                    o.put("enabled", false);
+                    o.put("permission", false);
+                    o.put("bonded", false);
+                } catch (Exception ignored) {}
+            }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            if (Build.VERSION.SDK_INT < 31 || hasBtPermission()) {
+                js("window.__btPerm && window.__btPerm(true)");
+                return;
+            }
+            runOnUiThread(() -> {
+                try {
+                    requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 12);
                 } catch (Exception e) {
-                    js("window.__bt && window.__bt(" + JSONObject.quote("error:" + (e.getMessage() == null ? "falha" : e.getMessage())) + ")");
-                    closeQuietly();
+                    js("window.__btPerm && window.__btPerm(false)");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void connect(final String address) {
+            if (!hasBtPermission()) {
+                js("window.__bt && window.__bt(" + JSONObject.quote("error:Permita o acesso a Dispositivos próximos para conectar o ELM327") + ")");
+                return;
+            }
+            if (btAdapter == null) {
+                js("window.__bt && window.__bt(" + JSONObject.quote("error:Bluetooth indisponível neste aparelho") + ")");
+                return;
+            }
+            try {
+                if (!btAdapter.isEnabled()) {
+                    js("window.__bt && window.__bt(" + JSONObject.quote("error:Ative o Bluetooth do celular") + ")");
+                    return;
+                }
+            } catch (SecurityException se) {
+                js("window.__bt && window.__bt(" + JSONObject.quote("error:Permita o acesso a Dispositivos próximos para conectar o ELM327") + ")");
+                return;
+            }
+            if (address == null || address.trim().isEmpty()) {
+                js("window.__bt && window.__bt(" + JSONObject.quote("error:Aparelho Bluetooth inválido") + ")");
+                return;
+            }
+            final int gen;
+            synchronized (MainActivity.this) {
+                gen = ++btGen;
+                closeQuietlyLocked();
+                btDisconnectedNotified = false;
+            }
+            new Thread(() -> {
+                BluetoothSocket connected = null;
+                Exception lastErr = null;
+                try {
+                    BluetoothDevice dev = btAdapter.getRemoteDevice(address);
+                    if (dev == null) throw new Exception("Aparelho Bluetooth não encontrado");
+                    for (int attempt = 0; attempt < 3 && connected == null; attempt++) {
+                        if (gen != btGen) return;
+                        BluetoothSocket cand = null;
+                        try {
+                            if (attempt == 0) {
+                                cand = dev.createRfcommSocketToServiceRecord(SPP);
+                            } else if (attempt == 1) {
+                                cand = dev.createInsecureRfcommSocketToServiceRecord(SPP);
+                            } else {
+                                Method m = dev.getClass().getMethod("createRfcommSocket", int.class);
+                                cand = (BluetoothSocket) m.invoke(dev, 1);
+                            }
+                        } catch (Exception e) {
+                            lastErr = e;
+                            continue;
+                        }
+                        if (cand == null) continue;
+                        final BluetoothSocket attemptSocket = cand;
+                        synchronized (MainActivity.this) {
+                            if (gen != btGen) {
+                                try { attemptSocket.close(); } catch (Exception ignored) {}
+                                return;
+                            }
+                            socket = attemptSocket;
+                            btReady = false;
+                        }
+                        Runnable watchdog = () -> {
+                            synchronized (MainActivity.this) {
+                                if (gen == btGen && !btReady && socket == attemptSocket) {
+                                    try { attemptSocket.close(); } catch (Exception ignored) {}
+                                }
+                            }
+                        };
+                        uiHandler.postDelayed(watchdog, 12000);
+                        try {
+                            attemptSocket.connect();
+                            uiHandler.removeCallbacks(watchdog);
+                            if (gen != btGen) {
+                                try { attemptSocket.close(); } catch (Exception ignored) {}
+                                return;
+                            }
+                            connected = attemptSocket;
+                        } catch (Exception e) {
+                            uiHandler.removeCallbacks(watchdog);
+                            lastErr = e;
+                            try { attemptSocket.close(); } catch (Exception ignored) {}
+                            synchronized (MainActivity.this) {
+                                if (socket == attemptSocket) socket = null;
+                            }
+                        }
+                    }
+                    if (connected == null) throw lastErr != null ? lastErr : new Exception("falha ao conectar");
+                    InputStream in;
+                    OutputStream out;
+                    try {
+                        in = connected.getInputStream();
+                        out = connected.getOutputStream();
+                    } catch (Exception e) {
+                        try { connected.close(); } catch (Exception ignored) {}
+                        throw e;
+                    }
+                    if (in == null || out == null) {
+                        try { connected.close(); } catch (Exception ignored) {}
+                        throw new Exception("falha ao abrir os canais do Bluetooth");
+                    }
+                    synchronized (MainActivity.this) {
+                        if (gen != btGen) {
+                            try { connected.close(); } catch (Exception ignored) {}
+                            return;
+                        }
+                        socket = connected;
+                        btIn = in;
+                        btOut = out;
+                        btReady = true;
+                        btDisconnectedNotified = false;
+                    }
+                    js("window.__bt && window.__bt('connected')");
+                    readLoop(gen, in);
+                } catch (Exception e) {
+                    String msg = e.getMessage() == null || e.getMessage().trim().isEmpty()
+                            ? "falha ao conectar" : e.getMessage();
+                    boolean notify = false;
+                    synchronized (MainActivity.this) {
+                        if (gen == btGen) {
+                            closeQuietlyLocked();
+                            if (!btDisconnectedNotified) {
+                                btDisconnectedNotified = true;
+                                notify = true;
+                            }
+                        }
+                    }
+                    Log.e(TAG, "bt connect: " + msg);
+                    if (notify) js("window.__bt && window.__bt(" + JSONObject.quote("error:" + msg) + ")");
                 }
             }).start();
         }
 
         @JavascriptInterface
-        public void send(String cmd) {
-            new Thread(() -> {
-                try {
-                    if (btOut != null) {
-                        btOut.write((cmd + "\r").getBytes(StandardCharsets.US_ASCII));
-                        btOut.flush();
+        public void send(final String cmd) {
+            if (cmd == null) return;
+            final int gen = btGen;
+            final String data = normalizeBtCommand(cmd);
+            try {
+                btSendExec.execute(() -> {
+                    try {
+                        synchronized (MainActivity.this) {
+                            if (gen != btGen) return;
+                        }
+                        OutputStream out;
+                        synchronized (MainActivity.this) { out = btOut; }
+                        if (out == null) {
+                            notifyBtDisconnected(gen);
+                            return;
+                        }
+                        synchronized (btWriteLock) {
+                            synchronized (MainActivity.this) {
+                                if (gen != btGen || btOut != out) return;
+                            }
+                            out.write(data.getBytes(StandardCharsets.US_ASCII));
+                            out.flush();
+                        }
+                    } catch (Exception e) {
+                        Log.e(TAG, "send: " + e.getMessage());
+                        notifyBtDisconnected(gen);
                     }
-                } catch (Exception e) {
-                    Log.e(TAG, "send: " + e.getMessage());
-                }
-            }).start();
+                });
+            } catch (Exception e) {
+                Log.e(TAG, "send queue: " + e.getMessage());
+            }
         }
 
         @JavascriptInterface
         public void disconnect() {
-            closeQuietly();
+            synchronized (MainActivity.this) {
+                btGen++;
+                closeQuietlyLocked();
+                btDisconnectedNotified = true;
+            }
             js("window.__bt && window.__bt('disconnected')");
         }
     }
 
-    private void readLoop() {
+    private void readLoop(final int gen, final InputStream in) {
         byte[] buf = new byte[1024];
         try {
             int n;
-            while ((n = btIn.read(buf)) > 0) {
+            while (gen == btGen && (n = in.read(buf)) > 0) {
                 String chunk = new String(buf, 0, n, StandardCharsets.US_ASCII);
                 js("window.__btData && window.__btData(" + JSONObject.quote(chunk) + ")");
             }
-            js("window.__bt && window.__bt('disconnected')");
-        } catch (Exception e) {
-            js("window.__bt && window.__bt('disconnected')");
+        } catch (Exception ignored) {}
+        synchronized (MainActivity.this) {
+            if (gen == btGen) closeQuietlyLocked();
         }
+        notifyBtDisconnected(gen);
     }
 
-    private void closeQuietly() {
+    private void closeQuietlyLocked() {
         try { if (btIn != null) btIn.close(); } catch (Exception ignored) {}
         try { if (btOut != null) btOut.close(); } catch (Exception ignored) {}
         try { if (socket != null) socket.close(); } catch (Exception ignored) {}
-        btIn = null; btOut = null; socket = null;
+        btIn = null; btOut = null; socket = null; btReady = false;
     }
 
     public class MediaBridge {

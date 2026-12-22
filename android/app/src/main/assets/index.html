@@ -86,6 +86,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 h2{margin:0 0 14px;font-size:28px;font-weight:600;color:#dce8ff}
 h3{margin:18px 0 8px;font-size:20px;font-weight:600;color:var(--accent2);letter-spacing:1px;text-transform:uppercase}
 .btn{padding:14px 24px;border-radius:14px;background:#142038;border:1px solid rgba(120,150,210,.3);font-size:22px;display:inline-flex;align-items:center;gap:10px}
+.btn:disabled,.btn.disabled{opacity:.5;cursor:default}
 .btn.pri{background:linear-gradient(180deg,rgba(30,144,255,.55),rgba(20,70,160,.55));border-color:var(--accent);box-shadow:0 0 16px rgba(30,144,255,.4)}
 .btn.red{background:rgba(160,30,40,.45);border-color:#e0434d}
 .btn:active,.tab:active,.ctl:active,.rbtn:active,.tile:active{transform:scale(.96)}
@@ -2736,6 +2737,8 @@ body.launcher #home,body.launcher .airview{padding-bottom:calc(72px + env(safe-a
   background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.14);font-family:inherit;color:#CFE6F5;text-align:left}
 .bt-row b{font-weight:500;font-size:13px;color:#EAF6FF}
 .bt-row small{font-size:11px;color:#5E7F94}
+.bt-row.bt-act{align-items:center;text-align:center;background:rgba(63,182,255,.1);border-color:rgba(63,182,255,.35)}
+.bt-row.bt-act b{color:#BFE9FF}
 .bt-empty{padding:16px 10px;text-align:center;font-size:12px;line-height:1.6;color:#7FA6C0}
 .bt-actions{display:flex;gap:8px;margin-top:10px}
 .bt-actions button{flex:1}
@@ -3103,7 +3106,8 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
     <div>
       <h3 style="margin-top:0">Conexão OBD2 (ELM327)</h3>
       <div style="display:flex;gap:10px;flex-wrap:wrap">
-        <button class="btn pri" id="c-ble"><i class="ico" data-i="bluetooth"></i>Bluetooth (BLE)</button>
+        <button class="btn pri" id="c-ble"><i class="ico" data-i="bluetooth"></i><span id="c-ble-lbl">Bluetooth (BLE)</span></button>
+        <button class="btn" id="c-pick" style="display:none"><i class="ico" data-i="bluetooth"></i>Escolher aparelho</button>
         <button class="btn pri" id="c-ser"><i class="ico" data-i="plug"></i>Serial / USB</button>
         <button class="btn red" id="c-off">Desconectar</button>
       </div>
@@ -3558,6 +3562,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 
 <div id="btpick" role="dialog" aria-modal="true" aria-labelledby="bt-t">
   <div class="ps-card">
+    <button class="ps-x2" id="bt-x" type="button" aria-label="Fechar">×</button>
     <div class="ps-t" id="bt-t">Escolher OBD2</div>
     <div id="bt-list" class="bt-list"></div>
     <div class="bt-actions">
@@ -3897,36 +3902,96 @@ setInterval(tick,1000);tick();
 /* ---------- OBD2 ---------- */
 const hexLines=r=>r.split('\n').map(l=>l.trim()).filter(l=>/^[0-9A-F\s]+$/i.test(l)&&l).join('').replace(/\s/g,'').toUpperCase();
 function pidBytes(resp,pid){const h=hexLines(resp);for(let i=0;i+4<=h.length;i+=2){if(h.substr(i,4)==='41'+pid){const b=[];for(let j=i+4;j+2<=h.length;j+=2)b.push(parseInt(h.substr(j,2),16));return b}}return null}
-const OBD={tr:null,buf:'',res:null,q:Promise.resolve(),sup:new Set(),fails:{},
- log(m){const l=$('#obdlog');l.textContent+=m+'\n';l.scrollTop=l.scrollHeight},
+function obdRespError(resp){
+ const s=String(resp||'').toUpperCase();
+ if(/NO DATA|STOPPED/.test(s))return 'O carro não enviou dados OBD2. Verifique se a ignição está ligada e tente novamente.';
+ if(/UNABLE|ERROR|FAILED|CAN ERROR|BUS INIT/.test(s))return 'O carro não respondeu aos dados OBD2. Verifique se a ignição está ligada, se o ELM327 está bem encaixado na porta OBD2 e tente novamente.';
+ return 'Resposta inesperada do ELM327: '+(s||'vazia');
+}
+const OBD={tr:null,buf:'',res:null,__abort:null,q:Promise.resolve(),sup:new Set(),fails:{},
+ log(m){const l=$('#obdlog');if(!l)return;l.textContent+=m+'\n';l.scrollTop=l.scrollHeight},
  send(cmd,to=2500){
   const run=()=>new Promise((res,rej)=>{
    if(!this.tr)return rej(new Error('sem conexão'));
    this.buf='';
-   const t=setTimeout(()=>{this.res=null;this.buf='';rej(new Error('timeout '+cmd))},to);
-   this.res=txt=>{clearTimeout(t);res(txt)};
-   this.tr.write(cmd+'\r').catch(e=>{clearTimeout(t);rej(e)});
+   let done=false,t=null;
+   const onResp=txt=>{
+    if(done)return;done=true;
+    if(t)clearTimeout(t);
+    if(this.res===onResp)this.res=null;
+    if(this.__abort===abort)this.__abort=null;
+    this.buf='';res(txt);
+   };
+   const abort=err=>{
+    if(done)return;done=true;
+    if(t)clearTimeout(t);
+    if(this.res===onResp)this.res=null;
+    if(this.__abort===abort)this.__abort=null;
+    this.buf='';rej(err instanceof Error?err:new Error(String(err||'falha ao enviar')));
+   };
+   t=setTimeout(()=>abort(new Error('timeout '+cmd)),to);
+   this.res=onResp;
+   this.__abort=abort;
+   try{
+    const w=this.tr.write(cmd+'\r');
+    if(w&&typeof w.then==='function')w.then(null,abort);
+   }catch(e){abort(e)}
   });
   const p=this.q.then(run);this.q=p.catch(()=>{});return p;
  },
+ abortPending(msg){
+  const f=this.__abort;
+  if(f)try{f(new Error(msg||'Conexão encerrada'))}catch(e){}
+ },
  onData(s){this.lastRx=Date.now();this.buf+=s;if(this.buf.includes('>')){const t=this.buf.replace(/>/g,'');this.buf='';const r=this.res;this.res=null;if(r)r(t.replace(/\r/g,'\n').split('\n').map(x=>x.trim()).filter(Boolean).join('\n'))}},
- lost(){if(connected){toast('Conexão OBD2 perdida');disconnect();
-   warnSet('link','warn','OBD2 desconectado','Tentando reconectar automaticamente…');
-   try{obdAutoReconnect()}catch(e){}}},
+ lost(){
+  if(this._losing)return;
+  this._losing=true;
+  try{
+   if(connected){toast('Conexão OBD2 perdida');disconnect();
+    warnSet('link','warn','OBD2 desconectado','Tentando reconectar automaticamente…');
+    try{obdAutoReconnect()}catch(e){}
+    return;
+   }
+   if(OBD.tr||window.__obdConnecting){
+    try{OBD.abortPending('Conexão OBD2 perdida')}catch(e){}
+    try{window.__bt=null;window.__btData=null}catch(e){}
+    const tr=OBD.tr;OBD.tr=null;
+    try{tr&&tr.close()}catch(e){}
+    OBD.res=null;OBD.buf='';
+    setStatus();
+   }
+  }finally{this._losing=false}
+ },
  async init(){
-  try{await this.send('ATZ',5000)}catch(e){}
-  for(const c of['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP0'])await this.send(c,3000);
-  const r=await this.send('0100',15000);
-  if(/UNABLE|ERROR|STOPPED/i.test(r))throw new Error('Ignição desligada ou protocolo não reconhecido');
+  try{await this.send('ATZ',5000)}catch(e){this.log('ATZ sem resposta (continuando)')}
+  for(const c of['ATE0','ATL0','ATS0','ATH0','ATAT1','ATSP0']){
+   try{await this.send(c,3000)}catch(e){this.log('Comando opcional falhou: '+c)}
+  }
+  let r=null;
+  for(let attempt=0;attempt<2;attempt++){
+   try{r=await this.send('0100',20000);break}
+   catch(e){
+    if(attempt===0){this.log('Sem resposta ao 0100, tentando novamente…');continue}
+    throw new Error('O carro não respondeu aos dados OBD2 (0100). Verifique se a ignição está ligada, se o ELM327 está bem encaixado na porta OBD2 e tente novamente.');
+   }
+  }
+  if(/UNABLE|ERROR|STOPPED|NO DATA|CAN ERROR|BUS INIT|FAILED/i.test(r||''))throw new Error(obdRespError(r));
   this.sup=new Set();
   for(const base of[0,0x20,0x40,0x60]){
    const h=base.toString(16).padStart(2,'0').toUpperCase();
-   const resp=await this.send('01'+h,6000);
+   let resp;
+   if(base===0)resp=r;
+   else{
+    try{resp=await this.send('01'+h,6000)}
+    catch(e){this.log('Falha ao ler PIDs '+h+': '+e.message);break}
+   }
    const b=pidBytes(resp,h);if(!b||b.length<4)break;
    const mask=((b[0]<<24)|(b[1]<<16)|(b[2]<<8)|b[3])>>>0;
    for(let i=0;i<32;i++)if(mask&(1<<(31-i)))this.sup.add(base+i+1);
    if(!(mask&1))break;
   }
+  if(!this.sup.size)throw new Error('O carro não respondeu aos dados OBD2. Verifique se a ignição está ligada, se o ELM327 está bem encaixado na porta OBD2 e tente novamente.');
   this.log('PIDs suportados: '+[...this.sup].map(x=>x.toString(16).toUpperCase().padStart(2,'0')).join(' '));
  }};
 const PIDS={
@@ -3947,7 +4012,7 @@ const PIDS={
  '52':['ethanol',b=>b[0]*100/255],'5C':['oil',b=>b[0]-40],'5E':['fuelRate',b=>(b[0]*256+b[1])/20]
 };
 async function readPid(p){
- const resp=await OBD.send('01'+p,p==='01'?3500:2500);
+ const resp=await OBD.send('01'+p,3500);
  const b=pidBytes(resp,p);
  if(b&&b.length){
    D[PIDS[p][0]]=PIDS[p][1](b);OBD.fails[p]=0;
@@ -3957,7 +4022,7 @@ async function readPid(p){
    }
  }else{
    OBD.fails[p]=(OBD.fails[p]||0)+1;
-   if(OBD.fails[p]>=3){OBD.sup.delete(parseInt(p,16));D[PIDS[p][0]]=null}
+   if(OBD.fails[p]>=5){OBD.sup.delete(parseInt(p,16));D[PIDS[p][0]]=null}
  }
 }
 const PID_FAST=['0C','0D'];
@@ -4004,53 +4069,181 @@ async function obdAutoReconnect(){
 function btListDevices(){
   try{return JSON.parse((NATBT&&NATBT.pairedDevices&&NATBT.pairedDevices())||'[]')}catch(e){return[]}
 }
+function btStatus(){
+  try{
+    if(!NATBT||typeof NATBT.status!=='function')return null;
+    const s=JSON.parse(NATBT.status()||'{}');
+    return s&&typeof s==='object'?s:null;
+  }catch(e){return null}
+}
+function openBtSettings(){
+  try{
+    if(NAT&&typeof NAT.openBluetoothSettings==='function'){NAT.openBluetoothSettings();return}
+    if(NAT&&typeof NAT.appSettings==='function'){NAT.appSettings();return}
+    const nm=window.AuraCarMedia;
+    if(nm&&typeof nm.appSettings==='function'){nm.appSettings();return}
+  }catch(e){}
+  try{toast('Não foi possível abrir as configurações do Android')}catch(e){}
+}
+function openAppSettings(){
+  try{
+    if(NAT&&typeof NAT.appSettings==='function'){NAT.appSettings();return}
+    const nm=window.AuraCarMedia;
+    if(nm&&typeof nm.appSettings==='function'){nm.appSettings();return}
+  }catch(e){}
+  try{toast('Não foi possível abrir as configurações do app')}catch(e){}
+}
 function btPickDevice(){
   return new Promise((res,rej)=>{
     const m=document.getElementById('btpick'),list=document.getElementById('bt-list');
     if(!m||!list)return rej(new Error('Seletor de OBD2 indisponível'));
     let settled=false;
-    const close=()=>{m.classList.remove('on');m.onclick=null};
+    const permCb=ok=>{
+      if(settled)return;
+      render();
+      try{if(!ok)toast('Permissão negada. Use "Configurações do app" para liberar Dispositivos próximos.')}catch(e){}
+    };
+    const onVis=()=>{if(!document.hidden&&!settled)render()};
+    const close=()=>{
+      m.classList.remove('on');m.onclick=null;
+      document.removeEventListener('visibilitychange',onVis);
+      try{if(window.__btPerm===permCb)window.__btPerm=null}catch(e){}
+      try{if(window.__btPickClose===fail)window.__btPickClose=null}catch(e){}
+    };
     const fail=()=>{if(settled)return;settled=true;close();rej(new Error('Cancelado'))};
     const render=()=>{
+      const st=btStatus();
+      if(st&&st.available===false){
+        list.innerHTML='<div class="bt-empty">Bluetooth indisponível neste aparelho.<br>No APK, o ELM327 precisa ser Bluetooth Classic (SPP).</div>';
+        return [];
+      }
+      if(st&&st.permission===false){
+        const btOff=st.enabled===false;
+        list.innerHTML='<div class="bt-empty">Para ver e conectar o ELM327, permita o acesso a <b>Dispositivos próximos</b>.<br>Se a permissão foi negada, libere em <b>Configurações do app</b>.</div>'
+          +'<button type="button" class="bt-row bt-act" data-bt-perm="1"><b>Permitir acesso</b><small>Concede a permissão do Bluetooth</small></button>'
+          +'<button type="button" class="bt-row bt-act" data-bt-appsettings="1"><b>Configurações do app</b><small>Libere Dispositivos próximos manualmente</small></button>'
+          +(btOff?'<button type="button" class="bt-row bt-act" data-bt-open="1"><b>Abrir Bluetooth</b><small>Ative o Bluetooth do celular</small></button>':'');
+        return [];
+      }
+      if(st&&st.enabled===false){
+        list.innerHTML='<div class="bt-empty">O Bluetooth está desligado. Ative o Bluetooth do celular para conectar o ELM327.</div>'
+          +'<button type="button" class="bt-row bt-act" data-bt-open="1"><b>Abrir Bluetooth</b><small>Ative o Bluetooth do Android</small></button>';
+        return [];
+      }
       const ds=btListDevices();
-      list.innerHTML=ds.length?ds.map((d,i)=>'<button type="button" class="bt-row" data-bt="'+i+'"><b>'+esc(d.name||'Sem nome')+'</b><small>'+esc(d.address)+'</small></button>').join(''):'<div class="bt-empty">Nenhum aparelho pareado.<br>Pareie o ELM327 no Bluetooth do Android e toque em Atualizar.</div>';
+      list.innerHTML=ds.length?ds.map((d,i)=>'<button type="button" class="bt-row" data-bt="'+i+'"><b>'+esc(d.name||'Sem nome')+'</b><small>'+esc(d.address)+'</small></button>').join('')
+        :'<div class="bt-empty">Nenhum aparelho pareado.<br>Pareie o ELM327 em Configurações &gt; Bluetooth do Android (PIN 1234 ou 0000) e toque em Atualizar.<br>No APK, o adaptador precisa ser Bluetooth Classic (SPP).</div>';
       return ds;
     };
+    try{window.__btPerm=permCb;window.__btPickClose=fail}catch(e){}
+    document.addEventListener('visibilitychange',onVis);
     render();m.classList.add('on');
     m.onclick=e=>{
-      if(e.target.id==='btpick'){fail();return}
+      if(e.target.id==='btpick'||e.target.closest('#bt-x')){fail();return}
       if(e.target.closest('#bt-refresh')){render();return}
-      if(e.target.closest('#bt-bt-settings')){try{NAT&&NAT.openBluetoothSettings&&NAT.openBluetoothSettings()}catch(_){};return}
+      if(e.target.closest('#bt-bt-settings')){openBtSettings();return}
+      if(e.target.closest('[data-bt-open]')){openBtSettings();return}
+      if(e.target.closest('[data-bt-appsettings]')){openAppSettings();return}
+      if(e.target.closest('[data-bt-perm]')){
+        try{
+          if(NATBT&&typeof NATBT.requestPermission==='function')NATBT.requestPermission();
+          else openBtSettings();
+        }catch(_){}
+        return;
+      }
       const row=e.target.closest('[data-bt]');
       if(row){const d=btListDevices()[+row.dataset.bt];if(d){settled=true;close();res(d)}}
     };
   });
 }
+function btFriendlyError(msg){
+  const m=String(msg||'').trim();
+  if(!m)return 'Falha ao conectar ao ELM327.';
+  if(/Tempo esgotado/i.test(m))return m;
+  if(/Permita o acesso/i.test(m))return 'Permita o acesso a Dispositivos próximos para conectar o ELM327.';
+  if(/Ative o Bluetooth/i.test(m))return 'Ative o Bluetooth do celular para conectar o ELM327.';
+  if(/indisponível/i.test(m))return 'Bluetooth indisponível neste aparelho.';
+  if(/read failed|socket might closed|socket closed|connection reset|broken pipe|connection refused|timed out|timeout/i.test(m))
+    return 'Falha na conexão Bluetooth com o ELM327. Verifique se o adaptador está ligado, bem encaixado na porta OBD2, pareado no Android e com a ignição ligada.';
+  return m;
+}
 function btNativeConnect(){
+  if(!NATBT||!NATBT.pairedDevices)return Promise.reject(new Error('Bluetooth nativo indisponível'));
+  const saved=localStorage.getItem('mm_bt_mac');
+  let devs=[];
+  try{devs=btListDevices()}catch(e){}
+  const savedDev=saved?devs.find(x=>x.address===saved):null;
+  if(savedDev)return btNativeStart(savedDev,true);
+  return btPickDevice().then(pick=>btNativeStart(pick,false));
+}
+function btNativeStart(d,usedSaved){
   return new Promise((res,rej)=>{
-    if(!NATBT||!NATBT.pairedDevices)return rej(new Error('Bluetooth nativo indisponível'));
-    const saved=localStorage.getItem('mm_bt_mac');
-    let devs=btListDevices();
-    let d=saved?devs.find(x=>x.address===saved):null;
-    if(!d){
-      btPickDevice().then(pick=>{
-        localStorage.setItem('mm_bt_mac',pick.address);
-        startConn(pick);
-      }).catch(e=>rej(e));
-      return;
+    let state='connecting',timer=null;
+    const clearCb=()=>{
+      try{if(window.__bt===onBt)window.__bt=null}catch(e){}
+      try{if(window.__btData===onData)window.__btData=null}catch(e){}
+    };
+    function fail(raw,allowPick){
+      if(state!=='connecting')return;
+      state='done';
+      if(timer){clearTimeout(timer);timer=null}
+      clearCb();
+      let msg=btFriendlyError(raw);
+      let reopen=false;
+      if(usedSaved){
+        try{localStorage.removeItem('mm_bt_mac')}catch(e){}
+        reopen=allowPick!==false&&btListDevices().length>1;
+        if(reopen)msg='Não foi possível conectar ao ELM327 '+(d.name||d.address)+'. Escolha outro aparelho.';
+        else msg='Não foi possível conectar ao ELM327 '+(d.name||d.address)+'. Toque em conectar novamente e escolha outro aparelho. '+msg;
+      }
+      if(reopen){
+        btPickDevice().then(pick=>{
+          btNativeStart(pick,false).then(res,rej);
+        }).catch(e=>rej(e));
+        return;
+      }
+      rej(new Error(msg));
     }
-    startConn(d);
-    function startConn(d){
-    let done=false;
-    window.__bt=s=>{if(done)return;
-      if(s==='connected'){done=true;localStorage.setItem('mm_bt_mac',d.address);
-        res({name:d.name||'ELM327',write:cmd=>NATBT.send(cmd),close:()=>NATBT.disconnect()})}
-      else if(s&&s.indexOf('error')===0){done=true;rej(new Error(s.slice(6)))}};
-    window.__btData=d=>{try{OBD.onData(d)}catch(e){}};
+    function onData(chunk){if(state==='done')return;try{OBD.onData(chunk)}catch(e){}}
+    function onBt(s){
+      if(state==='done')return;
+      if(s==='connected'){
+        if(state!=='connecting')return;
+        state='active';
+        if(timer){clearTimeout(timer);timer=null}
+        try{localStorage.setItem('mm_bt_mac',d.address)}catch(e){}
+        res({
+          name:d.name||'ELM327',
+          write:async function(cmd){NATBT.send(cmd)},
+          close:function(){
+            state='done';
+            if(timer){clearTimeout(timer);timer=null}
+            clearCb();
+            try{NATBT.disconnect&&NATBT.disconnect()}catch(e){}
+          }
+        });
+      }else if(s==='disconnected'){
+        if(state==='active'){
+          state='done';
+          clearCb();
+          try{OBD.lost()}catch(e){}
+        }else if(state==='connecting'){
+          fail('Conexão Bluetooth encerrada antes de conectar',false);
+        }
+      }else if(typeof s==='string'&&s.indexOf('error')===0){
+        fail(s.slice(6));
+      }
+    }
+    window.__bt=onBt;
+    window.__btData=onData;
     try{toast('Conectando ao '+(d.name||'OBD2')+'…')}catch(e){}
-    NATBT.connect(d.address);
-    setTimeout(()=>{if(!done){done=true;rej(new Error('Sem resposta do ELM327'))}},15000);
-    }
+    timer=setTimeout(()=>{
+      if(state!=='connecting')return;
+      clearCb();
+      try{NATBT.disconnect&&NATBT.disconnect()}catch(e){}
+      fail('Tempo esgotado ao conectar ao ELM327. Verifique se está ligado, pareado e com a ignição ligada.');
+    },15000);
+    try{NATBT.connect(d.address)}catch(e){fail(e&&e.message||'falha ao conectar')}
   });
 }
 async function bleTransport(){
@@ -4077,11 +4270,15 @@ async function serialTransport(){
 }
 async function obdConnect(kind,opts){
  opts=opts||{};
- try{localStorage.setItem('mm_obd_kind',kind)}catch(e){}
+ if(window.__obdConnecting){toast('Conectando…');return}
  if(connected)return toast('Já conectado');
+ try{localStorage.setItem('mm_obd_kind',kind)}catch(e){}
  window.__obdConnecting=true;
  const obBtn=opts.onboard?$('#ob-ble'):null;
- if(obBtn){obBtn.disabled=true;obBtn.dataset.lbl=obBtn.textContent;obBtn.textContent='Conectando…'}
+ const lockBtns=[$('#c-ble'),$('#c-ser'),$('#c-pick'),obBtn].filter(Boolean);
+ const prevDis=lockBtns.map(b=>b.disabled);
+ lockBtns.forEach(b=>{b.disabled=true;b.classList.add('disabled')});
+ if(obBtn){obBtn.dataset.lbl=obBtn.textContent;obBtn.textContent='Conectando…'}
  setStatus('Conectando…');
  try{dgActionsSync()}catch(e){}
  try{
@@ -4104,17 +4301,38 @@ async function obdConnect(kind,opts){
     setTimeout(()=>{onboardDone(nm)},700);
   }else if(!opts.stay) show('vehicle');
  }catch(e){
-  if(/Cancelado/.test(e.message||'')){setStatus();return}
-  OBD.log('Erro: '+e.message);if(!opts.silent)toast('Falha OBD2: '+e.message);
-  if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=e.message;obProg(-1);}
-  try{OBD.tr&&OBD.tr.close()}catch(_){}OBD.tr=null;connected=false;setStatus();
+  const msg=(e&&e.message)||'Falha ao conectar ao OBD2';
+  if(/Cancelado/.test(msg)){
+   try{OBD.abortPending('Cancelado')}catch(_){}
+   try{window.__bt=null;window.__btData=null}catch(_){}
+   const tr=OBD.tr;OBD.tr=null;
+   try{tr&&tr.close()}catch(_){}
+   OBD.res=null;OBD.buf='';connected=false;setStatus();
+  }else{
+   OBD.log('Erro: '+msg);if(!opts.silent)toast('Falha OBD2: '+msg);
+   if(opts.onboard){const er=$('#ob-err');if(er)er.textContent=msg;obProg(-1);}
+   try{OBD.abortPending('Falha na conexão')}catch(_){}
+   try{window.__bt=null;window.__btData=null}catch(_){}
+   const tr=OBD.tr;OBD.tr=null;
+   try{tr&&tr.close()}catch(_){}
+   OBD.res=null;OBD.buf='';connected=false;setStatus();
+  }
  }finally{
   window.__obdConnecting=false;
-  if(obBtn){obBtn.disabled=false;obBtn.textContent=obBtn.dataset.lbl||'Conectar'}
+  lockBtns.forEach((b,i)=>{b.disabled=prevDis[i];b.classList.toggle('disabled',!!prevDis[i])});
+  if(obBtn){obBtn.textContent=obBtn.dataset.lbl||'Conectar'}
   try{dgActionsSync()}catch(e){}
  }
 }
-function disconnect(){connected=false;try{OBD.tr&&OBD.tr.close()}catch(e){}OBD.tr=null;OBD.res=null;setStatus()}
+function disconnect(){
+ connected=false;
+ const tr=OBD.tr;OBD.tr=null;
+ try{OBD.abortPending('Conexão encerrada')}catch(e){}
+ try{window.__bt=null;window.__btData=null}catch(e){}
+ try{tr&&tr.close()}catch(e){}
+ OBD.res=null;OBD.buf='';
+ setStatus();
+}
 function setStatus(txt){
  const on=connected;
  $('#obd-status').innerHTML='<span class="chip">'+(txt||(on?'Conectado: '+(OBD.tr?OBD.tr.name:''):'Desconectado'))+'</span>';
@@ -4130,7 +4348,20 @@ function setStatus(txt){
     go.title=tt;go.setAttribute('aria-label',tt)}
   try{renderHomeModel();syncHeader()}catch(e){}
 }
+if(NATBT){
+ const bl=$('#c-ble-lbl');if(bl)bl.textContent='Bluetooth ELM327';
+ const pk=$('#c-pick');if(pk)pk.style.display='';
+}
 $('#c-ble').onclick=()=>obdConnect(NATBT?'bt':'ble');
+$('#c-pick')&&($('#c-pick').onclick=()=>{
+ btPickDevice().then(pick=>{
+  try{localStorage.setItem('mm_bt_mac',pick.address)}catch(e){}
+  if(connected)disconnect();
+  try{OBD.log('Aparelho Bluetooth selecionado: '+(pick.name||pick.address))}catch(e){}
+  toast('Aparelho salvo: '+(pick.name||pick.address));
+  setStatus();
+ }).catch(e=>{if(!/Cancelado/.test(e&&e.message||''))toast((e&&e.message)||'Falha ao escolher aparelho')});
+});
 $('#c-ser').onclick=()=>obdConnect('serial');
 $('#c-off').onclick=()=>{disconnect();toast('Desconectado')};
 
@@ -4665,7 +4896,7 @@ document.getElementById('set-launcher').onclick=()=>{
   else toast('Disponível no app Android');
   setTimeout(launcherSync,600);
 };
-$('#t-about').onclick=()=>alert('Painel OBD2\n\n• Conecte um adaptador ELM327 compatível por Bluetooth BLE ou USB/Serial.\n• Leituras variam conforme o veículo e os PIDs suportados.\n• Maps abre a navegação do Google Maps.\n• YouTube Music usa a saída de áudio configurada no aparelho; selecione Bluetooth ou AUX no sistema do veículo.\n• OBD2 genérico não acessa portas, cintos, câmera de ré ou funções proprietárias.');
+$('#t-about').onclick=()=>alert('Painel OBD2\n\n• No APK, conecte um ELM327 Bluetooth Classic (SPP) pareado no Android. Na web, use Bluetooth BLE ou USB/Serial.\n• Leituras variam conforme o veículo e os PIDs suportados.\n• Maps abre a navegação do Google Maps.\n• YouTube Music usa a saída de áudio configurada no aparelho; selecione Bluetooth ou AUX no sistema do veículo.\n• OBD2 genérico não acessa portas, cintos, câmera de ré ou funções proprietárias.');
 document.addEventListener('pointerdown',function once(){document.removeEventListener('pointerdown',once);if(navigator.wakeLock)wake(true,true)},{once:true});
 
 /* ---------- imagem do carro ---------- */
@@ -8112,6 +8343,11 @@ $('#cv-trips-btn')&&($('#cv-trips-btn').onclick=()=>{
 
 
 window.__auracarBack=function(){
+  const bp=document.getElementById('btpick');
+  if(bp&&bp.classList.contains('on')){
+    try{window.__btPickClose&&window.__btPickClose()}catch(e){}
+    return true;
+  }
   const wu=document.getElementById('webupdate');
   if(wu&&wu.classList.contains('on')){return true}
   const nr=document.getElementById('navresume');
@@ -8555,7 +8791,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=112;
+const WEB_BUILD=113;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
