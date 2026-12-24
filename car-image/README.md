@@ -52,6 +52,56 @@ Observações:
 - O Pollinations limita aproximadamente 1 imagem a cada 45 s por IP. A fila (`POLLINATIONS_MIN_INTERVAL_MS`) e as retentativas evitam erros em sequência.
 - `REMOVE_BG=1` usa o modelo de segmentação; se ele falhar, há um fallback por chroma key/flood fill.
 
+## Aura 360 — panorama por GPS
+
+A visão de navegação do app pede imagens panorâmicas por posição GPS. O backend responde sempre em JSON rápido; a geração de imagem nunca bloqueia a requisição.
+
+### Endpoints
+
+- `GET /api/pano?lat=<num>&lon=<num>&heading=<0..359>&fov=<40..110>&hint=<texto opcional>`
+  - `lat`/`lon` obrigatórios e dentro de `[-90,90]`/`[-180,180]`; `heading` (default `0`) é normalizado para `0..359` e arredondado em buckets de `20°`; `fov` (default `85`) é limitado a `40..110` e arredondado a múltiplos de `5`; `hint` passa por `clean(..., 160)` (sem acentos/controle/`<`/`>`).
+  - Parâmetros inválidos: `400` com `{ "ok": false, "error": "..." }`.
+  - Street View pronto:
+    ```json
+    {"ok":true,"provider":"streetview","status":"ready","imageUrl":"/api/pano/image?sv=1&pano=<panoId>&h=0&fov=85","panoId":"...","heading":0,"fov":85,"copyright":"...","date":"...","cached":false}
+    ```
+  - Generativo pronto:
+    ```json
+    {"ok":true,"provider":"generative","status":"ready","imageUrl":"/api/pano/image?gen=g_-25428_-49273&w=1280&h=720","cell":"g_-25428_-49273","cached":true}
+    ```
+  - Generativo em andamento (HTTP `200`; o frontend mantém o fallback procedural e tenta de novo):
+    ```json
+    {"ok":false,"provider":"generative","status":"pending","retryAfterMs":5000,"cell":"g_-25428_-49273"}
+    ```
+  - Sem provedor/desligado: `{"ok":false,"provider":"none","status":"unavailable"}`.
+  - `imageUrl` é relativo ao host da API (o frontend prefixa `CAR_IMAGE_API`).
+- `GET /api/pano/image`
+  - `?sv=1&pano=<id>&h=<bucket>&fov=<fov>`: JPEG do Street View, com cache em disco/memória; sem chave ou falha responde `404`/`502` com JSON curto.
+  - `?gen=<cellKey>&w=1280&h=720`: JPEG gerado salvo em cache; se não existir (ou estiver expirado) responde `404` — nunca gera sincronamente aqui.
+  - `?mock=1&seed=<cellKey>&w=1280&h=720`: somente com `PANO_MOCK=1`; devolve um SVG panorâmico determinístico (`Content-Type: image/svg+xml`, cache curto) para testes locais sem rede.
+  - `pano`, `gen` e `seed` são validados com regex restrita; o caminho do arquivo é sempre montado dentro de `DATA_DIR/pano` (sem path traversal).
+
+### Fallback em camadas e cache
+
+1. **Street View** (se `GOOGLE_MAPS_API_KEY` existir e `PANO_MOCK` não estiver ativo): consulta `streetview/metadata` com `radius=50`, `source=outdoor`, timeout de 4 s e cache em memória por célula (~110 m) por 24 h. Se `status !== "OK"`, guarda a ausência de cobertura com TTL e cai para o generativo. A chave fica apenas no servidor, nunca aparece em respostas, logs ou URLs retornadas; erros são gravados mascarados em `lastPanoError` (`/health`).
+2. **Generativo** (default `PANO_GENERATIVE=1`): célula arredondada a 3 casas decimais (`g_<lat>_<lon>`, ex.: `g_-25428_-49273`). Se `DATA_DIR/pano/<cellKey>.jpg` existir e estiver fresco (`PANO_CACHE_TTL_MS`, default 7 dias), responde `ready`. Caso contrário, inicia **um único job em background** por célula (Map em memória; polls repetidos compartilham o mesmo job e recebem `pending` com `retryAfterMs: 5000`) e responde `pending` na hora.
+   - O job monta um prompt em inglês (panorama ultra-wide ao nível da rua, período do dia em UTC-3, asfalto, calçadas, prédios, árvores, carros estacionados nas laterais, sem texto/marca d'água/UI, sem carro principal em primeiro plano, 16:9). Usa o `hint` quando informado; senão tenta reverse geocode no BigDataCloud (timeout 3 s, cache por célula) e, se falhar, usa as coordenadas.
+   - Gera via Pollinations (`1280x720`, seed derivada da célula, `nologo=true`, timeout `PANO_GEN_TIMEOUT_MS`, até 2 tentativas) usando a mesma fila `enqueuePollinations` (respeita `POLLINATIONS_MIN_INTERVAL_MS`), recorta a faixa inferior de 42 px do watermark com Jimp e salva JPEG qualidade ~82 de forma atômica.
+   - Falhas entram em backoff em memória (5 min, dobrando até 30 min) para não repetir o job a cada poll; o `pending` devolve `retryAfterMs` maior nesse período. Jobs nunca rejeitam sem tratamento.
+3. **Sem provedor**: `{ ok:false, provider:"none", status:"unavailable" }`.
+
+Arquivos em `DATA_DIR/pano`: imagens Street View ficam em `sv_<sha1>.jpg` (limite ~400 arquivos) e panoramas generativos em `g_<lat>_<lon>.jpg` (limite ~200 arquivos, removendo os mais antigos antes de salvar). O volume `/data` do Dokploy preserva tudo entre deploys.
+
+### Modo mock local
+
+`PANO_MOCK=1` ignora Google/Pollinations, responde `ready` com `imageUrl: "/api/pano/image?mock=1&seed=<cellKey>&w=1280&h=720"` e serve um SVG panorâmico determinístico (céu, skyline, prédios, rua, postes e carros estacionados) em milissegundos. É **apenas para desenvolvimento/testes locais**; não usar em produção.
+
+### Rate limit e atribuição
+
+- Limites próprios por IP, separados do limite de geração de carros: `/api/pano` ~240 req/min e `/api/pano/image` ~600 req/min (navegação em movimento busca vários frames ao longo da rota). `CORS_ORIGINS` continua valendo para essas rotas.
+- Quando `provider === "streetview"`, o frontend deve exibir a atribuição **“Imagens © Google”** (além do `copyright`/`date` retornados pela API, quando presentes).
+- `/health` informa `streetViewEnabled`, `panoGenerative`, `panoMock`, `panoCacheFiles` e `lastPanoError`.
+
 ## Variáveis
 
 | Variável | Padrão | Descrição |
@@ -68,6 +118,12 @@ Observações:
 | `MAX_REQUESTS_PER_MINUTE` | `60` | limite simples por IP |
 | `POLLINATIONS_MIN_INTERVAL_MS` | `46000` | intervalo mínimo entre gerações Pollinations |
 | `GEMINI_TIMEOUT_MS` | `90000` | timeout da chamada Gemini |
+| `GOOGLE_MAPS_API_KEY` | — | chave server-side do Google Street View (não é enviada ao cliente) |
+| `PANO_GENERATIVE` | `1` | `0` desliga o fallback generativo do panorama |
+| `PANO_MOCK` | `0` | `1` ativa o panorama SVG determinístico local (apenas testes, sem rede) |
+| `PANO_CACHE_TTL_MS` | `604800000` | validade do panorama generativo em cache (7 dias) |
+| `PANO_GOOGLE_TTL_MS` | `86400000` | validade da imagem Street View em cache (24 h) |
+| `PANO_GEN_TIMEOUT_MS` | `180000` | timeout de cada chamada ao Pollinations para panorama |
 
 ## Rodar local
 
@@ -111,12 +167,14 @@ a URL versionada, o provedor e a caixa da placa.
 
 ## Endpoints
 
-- `GET /health` — status, provedor, modelo e último erro.
+- `GET /health` — status, provedor, modelo, último erro e flags do panorama (`streetViewEnabled`, `panoGenerative`, `panoMock`, `panoCacheFiles`, `lastPanoError`).
 - `POST /api/car-image` — inicia/retorna a geração da base branca.
 - `GET /api/car-image/status?key=<modelKey>` — acompanha o job e devolve `plate`.
 - `GET /api/car-image?key=<modelKey>` — alias do status.
 - `GET /api/car-models` — modelos já cacheados.
 - `GET /api/youtube/search?q=<texto>` — busca o primeiro vídeo do YouTube para a música atual (cache de 10 min), usado pelo player interno da tela Ouvir.
+- `GET /api/pano?lat=&lon=&heading=&fov=&hint=` — resolve o panorama da posição (Street View → generativo → `none`).
+- `GET /api/pano/image` — serve a imagem do panorama (`sv`, `gen` ou `mock`).
 - `GET /cars/<arquivo>?v=<pipeline>` — PNG transparente versionado.
 
 ## Custo e duplicidade

@@ -2891,6 +2891,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #av-drive .rt-plus{width:16px;height:16px;fill:none;stroke:#9BE7FF;stroke-width:2;stroke-linecap:round}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="aura360.css?v=114">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -3545,6 +3546,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
     <span id="n3-fuel-n">0</span>
   </button>
   <div class="n3-cam" id="n3-cam">
+    <button id="n3-360" class="n3-360" aria-label="Visão 360" title="Visão 360"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9.2" ry="4.3"/><path d="M12 3.2c3 0 5.4 3.9 5.4 8.8s-2.4 8.8-5.4 8.8-5.4-3.9-5.4-8.8S9 3.2 12 3.2z"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg><span>360</span></button>
     <button data-cam="far" aria-label="Vista de cima"><svg viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/></svg><span>Topo</span></button>
     <button data-cam="mid" class="on" aria-label="Vista 3D"><svg viewBox="0 0 24 24"><path d="M4 16l8-9 8 9"/><path d="M4 20h16"/></svg><span>3D</span></button>
     <button data-cam="close" aria-label="Vista aproximada"><svg viewBox="0 0 24 24"><path d="M4 14l8-11 8 11"/><path d="M4 19h16"/><path d="M8 19v3M16 19v3"/></svg><span>Perto</span></button>
@@ -3558,6 +3560,114 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
       <button class="n3-btn pri" id="n3-stop">+ Parada</button>
       <button class="n3-btn" id="n3-maps">Google Maps</button>
       <button class="n3-btn danger" id="n3-end">Encerrar</button>
+    </div>
+  </div>
+
+  <div id="n360" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Aura 360, visão imersiva da rota">
+    <div class="n360-stage" id="n360-stage">
+      <div class="n360-proc" id="n360-proc" aria-hidden="true">
+        <div class="n360-local" id="n360-local"></div>
+        <div class="n360-sky" id="n360-sky"></div>
+        <div class="n360-stars"></div>
+        <div class="n360-glow"></div>
+        <div class="n360-ground"></div>
+        <div class="n360-layer n360-far" id="n360-far"><i class="n360-tile"></i><i class="n360-tile"></i><i class="n360-tile"></i><i class="n360-tile"></i></div>
+        <div class="n360-layer n360-near" id="n360-near"><i class="n360-tile"></i><i class="n360-tile"></i><i class="n360-tile"></i><i class="n360-tile"></i><i class="n360-tile"></i></div>
+        <div class="n360-horizon"></div>
+        <div class="n360-weather"></div>
+        <div class="n360-rain"></div>
+        <svg class="n360-road" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+          <defs>
+            <linearGradient id="n360-roadg" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#183A52"/><stop offset=".35" stop-color="#0E2436"/><stop offset="1" stop-color="#050D16"/>
+            </linearGradient>
+            <linearGradient id="n360-roadfade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#081826" stop-opacity=".2"/><stop offset=".25" stop-color="#081826" stop-opacity="0"/><stop offset="1" stop-color="#02060B" stop-opacity=".55"/>
+            </linearGradient>
+          </defs>
+          <path d="M472 250 L528 250 L975 600 L25 600 Z" fill="url(#n360-roadg)"/>
+          <path d="M472 250 L528 250 L975 600 L25 600 Z" fill="url(#n360-roadfade)"/>
+          <path class="n360-redge" d="M472 250 L25 600"/>
+          <path class="n360-redge" d="M528 250 L975 600"/>
+          <path class="n360-redge" d="M474 250 L33 600" stroke-width="1" opacity=".5"/>
+          <path class="n360-redge" d="M526 250 L967 600" stroke-width="1" opacity=".5"/>
+          <path d="M500 250 L500 600" stroke="rgba(63,182,255,.14)" stroke-width="26" fill="none"/>
+          <path class="n360-lane" d="M500 268 L500 596" fill="none" stroke-width="6" stroke-dasharray="7 16 12 28 19 44 27 64 36 84 46 104"/>
+        </svg>
+      </div>
+      <div class="n360-photo" id="n360-photo" aria-hidden="true">
+        <img id="n360-imgA" alt="" draggable="false" decoding="async">
+        <img id="n360-imgB" alt="" draggable="false" decoding="async">
+      </div>
+      <div class="n360-vignette" aria-hidden="true"></div>
+      <div class="n360-route" id="n360-route" aria-hidden="true">
+        <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice">
+          <defs>
+            <linearGradient id="n360-rgrad" gradientUnits="userSpaceOnUse" x1="0" y1="600" x2="0" y2="220">
+              <stop offset="0" stop-color="#DFF8FF"/><stop offset=".45" stop-color="#4FC4FF"/><stop offset="1" stop-color="#2E8CFF"/>
+            </linearGradient>
+          </defs>
+          <path id="n360-rglow" d=""></path>
+          <path id="n360-rglow2" d=""></path>
+          <path id="n360-rline" d=""></path>
+          <path id="n360-rflow" d=""></path>
+          <g class="n360-chev" data-chev="0"><path d="M-13 10 L0 -11 L13 10"/></g>
+          <g class="n360-chev" data-chev="1"><path d="M-13 10 L0 -11 L13 10"/></g>
+          <g class="n360-chev" data-chev="2"><path d="M-13 10 L0 -11 L13 10"/></g>
+        </svg>
+        <div class="n360-rdist" id="n360-rdist">—</div>
+      </div>
+      <div class="n360-carpos" aria-hidden="true">
+        <div class="n360-carwrap" id="n360-carwrap">
+          <div class="n360-carshadow"></div>
+          <img id="n360-car" src="car.png" alt="" draggable="false" decoding="async">
+        </div>
+      </div>
+    </div>
+
+    <div class="n360-hud">
+      <div class="n360-top">
+        <button class="n360-tbtn n360-back" id="n360-back" type="button" aria-label="Voltar ao mapa" title="Voltar ao mapa">
+          <svg viewBox="0 0 24 24"><path d="M20 12H5"/><path d="M11 6l-6 6 6 6"/></svg><span>Mapa</span>
+        </button>
+        <div class="n360-man off" id="n360-man">
+          <div class="n360-manico" id="n360-man-ico"></div>
+          <div class="n360-mantx"><b id="n360-man-t">Rota</b><small id="n360-man-s"></small></div>
+          <div class="n360-mandist" id="n360-man-d">—</div>
+        </div>
+        <button class="n360-tbtn n360-recenter" id="n360-recenter" type="button" aria-label="Recentralizar visão" title="Recentralizar visão (Home)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+
+      <div class="n360-provider" id="n360-provider">
+        <i class="n360-dot local" id="n360-dot"></i><span id="n360-prov">Aura Vision · local</span>
+      </div>
+
+      <div class="n360-cluster">
+        <div class="n360-compass" id="n360-compass" role="img" aria-label="Bússola">
+          <div class="n360-tape" id="n360-tape"></div>
+          <i class="n360-cneedle"></i>
+        </div>
+        <div class="n360-clrow">
+          <div class="n360-speed"><b id="n360-spd">0</b><small>km/h</small></div>
+          <span id="n360-deg">0°</span>
+        </div>
+      </div>
+
+      <div class="n360-bottom">
+        <div class="n360-loc">
+          <span id="n360-street">Aura 360</span>
+          <small id="n360-city"></small>
+        </div>
+        <span class="n360-attrib" id="n360-attrib">Aura Vision</span>
+        <div class="n360-actions">
+          <button class="n360-abtn pri" id="n360-mapa" type="button">Mapa</button>
+          <button class="n360-abtn" id="n360-maps" type="button">Google Maps</button>
+          <button class="n360-abtn danger" id="n360-end" type="button">Encerrar</button>
+        </div>
+      </div>
+      <div class="n360-sr" id="n360-live" aria-live="polite" role="status"></div>
     </div>
   </div>
 </div>
@@ -8974,7 +9084,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=113;
+const WEB_BUILD=114;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -10222,5 +10332,6 @@ else{
 try{const vsel=store.get('mm_voice','');if(vsel&&NATSP&&NATSP.setVoice)NATSP.setVoice(vsel)}catch(e){}
 }
 </script>
+<script src="aura360.js?v=114"></script>
 </body>
 </html>

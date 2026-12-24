@@ -43,6 +43,17 @@ A versão web só suporta BLE ou USB/Serial.
 - O Client ID **web** acima é usado como `serverClientId`; o cliente Android apenas autoriza o pacote/assinatura.
 - O `client_secret` **não** deve ser commitado nem compartilhado.
 
+## Navegação Aura 360
+
+A tela de navegação ativa (`#nav3d`) tem o botão **360**, que abre a visão imersiva Aura 360:
+
+- **Street View real** quando o backend `car-image` tem `GOOGLE_MAPS_API_KEY` (a chave fica só no servidor, com cache em disco por `pano_id`/heading).
+- **Cenas fotorrealistas por GPS** (fallback generativo via Pollinations, cacheadas por célula de ~100 m).
+- **Cenas locais embutidas** (`web/n360-day.jpg`, `n360-dusk.jpg`, `n360-night.jpg`) para abertura instantânea e uso offline.
+- Sobre a cena: carro atual do usuário, rota em SVG estilo Reality View, próxima manobra, bússola, velocidade, arraste/pinça para olhar em volta e botões Mapa/Google Maps/Encerrar.
+
+Endpoints e variáveis de ambiente do backend estão em `car-image/README.md` (`GET /api/pano`, `GET /api/pano/image`, `GOOGLE_MAPS_API_KEY`, `PANO_GENERATIVE`, `PANO_MOCK`).
+
 ## Atualizações
 - O APK carrega a versão web publicada; ajustes visuais não exigem novo APK.
 - No Android, o ícone de recarregar no cabeçalho busca a versão mais recente e preserva os dados locais.

@@ -1,0 +1,251 @@
+/* ===== Aura 360 / Reality View =====
+   Overlay imersivo leve sobre a navegação (#nav3d). Sem libs externas.
+   Performance: apenas opacity/transform, sem backdrop-filter nos blocos grandes. */
+
+#nav3d.n360-on #navmap{display:none}
+#nav3d.n360-on .n3-top,
+#nav3d.n360-on .n3-turn,
+#nav3d.n360-on .n3-next,
+#nav3d.n360-on .n3-bottom,
+#nav3d.n360-on .n3-cam,
+#nav3d.n360-on .n3-fuel,
+#nav3d.n360-on .n3-loading{visibility:hidden!important;pointer-events:none!important}
+#n3-360{color:#DFF8FF!important;border-color:rgba(63,182,255,.62)!important;
+  background:linear-gradient(180deg,rgba(22,70,110,.95),rgba(8,28,48,.95))!important;
+  box-shadow:0 0 22px rgba(63,182,255,.30),inset 0 1px 0 rgba(160,235,255,.20)}
+#n3-360 svg{stroke-width:1.55!important}
+
+#n360{position:absolute;inset:0;z-index:30;display:none;overflow:hidden;background:#03080F;
+  color:#EAF6FF;font-family:'Manrope',Inter,-apple-system,sans-serif;contain:layout paint;
+  user-select:none;-webkit-user-select:none;touch-action:none}
+#n360.on{display:block;animation:n360In .2s ease both}
+@keyframes n360In{from{opacity:0}to{opacity:1}}
+#n360 *{box-sizing:border-box}
+#n360 button{font-family:inherit;cursor:pointer}
+#n360 button:focus-visible{outline:2px solid #9BE7FF;outline-offset:2px}
+#n360 .n360-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- cena de fundo (foto realista local + procedural) ---------- */
+.n360-stage{position:absolute;inset:0;overflow:hidden;touch-action:none;background:#03080F}
+.n360-proc{position:absolute;inset:0;pointer-events:none;transition:opacity .45s ease}
+.n360-local{position:absolute;inset:0;z-index:0;opacity:0;background:#040A12 center 50%/cover no-repeat;
+  transform:translate3d(0,0,0) scale(1.12);transform-origin:50% 50%;will-change:transform;transition:opacity .55s ease;pointer-events:none}
+#n360.has-local-photo .n360-local{opacity:1}
+#n360[data-sky="day"] .n360-local{background-image:url(n360-day.jpg)}
+#n360[data-sky="dusk"] .n360-local,#n360[data-sky="dawn"] .n360-local{background-image:url(n360-dusk.jpg)}
+#n360[data-sky="night"] .n360-local{background-image:url(n360-night.jpg)}
+#n360.has-local-photo .n360-sky,#n360.has-local-photo .n360-stars,#n360.has-local-photo .n360-glow,
+#n360.has-local-photo .n360-ground,#n360.has-local-photo .n360-far,#n360.has-local-photo .n360-near,
+#n360.has-local-photo .n360-horizon,#n360.has-local-photo .n360-road{opacity:0!important;visibility:hidden!important;animation:none!important}
+#n360.has-local-photo[data-sky="night"] .n360-local{filter:saturate(1.05) brightness(.96)}
+#n360.has-local-photo[data-sky="dusk"] .n360-local,#n360.has-local-photo[data-sky="dawn"] .n360-local{filter:saturate(1.06) contrast(1.03)}
+#n360.has-photo .n360-proc{opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s .45s}
+.n360-sky{position:absolute;inset:0;
+  background:linear-gradient(180deg,#02060E 0%,#04101F 34%,#0A2740 54%,#123A57 60%,#06131F 64%,#03080F 100%)}
+#n360[data-sky="night"] .n360-sky{background:linear-gradient(180deg,#02050C 0%,#04101E 36%,#092239 55%,#0F3550 60%,#06111C 64%,#03080F 100%)}
+#n360[data-sky="dawn"] .n360-sky{background:linear-gradient(180deg,#081226 0%,#14284A 32%,#3E4C78 50%,#8A6A78 57%,#24344C 62%,#040A12 100%)}
+#n360[data-sky="day"] .n360-sky{background:linear-gradient(180deg,#081C33 0%,#123B60 32%,#24618F 50%,#4E93B8 58%,#133048 63%,#040A12 100%)}
+#n360[data-sky="dusk"] .n360-sky{background:linear-gradient(180deg,#070F22 0%,#1A2448 32%,#4A3A72 48%,#B06A5E 56%,#3A3148 61%,#050A12 100%)}
+.n360-stars{position:absolute;inset:0 0 42% 0;opacity:0;transition:opacity .6s ease;
+  background-image:
+    radial-gradient(1.4px 1.4px at 12% 18%,rgba(210,240,255,.9),transparent 60%),
+    radial-gradient(1.2px 1.2px at 26% 34%,rgba(190,230,255,.7),transparent 60%),
+    radial-gradient(1.6px 1.6px at 41% 12%,rgba(220,245,255,.85),transparent 60%),
+    radial-gradient(1.1px 1.1px at 55% 28%,rgba(180,225,255,.65),transparent 60%),
+    radial-gradient(1.5px 1.5px at 68% 10%,rgba(215,240,255,.8),transparent 60%),
+    radial-gradient(1.2px 1.2px at 82% 24%,rgba(190,230,255,.7),transparent 60%),
+    radial-gradient(1.4px 1.4px at 92% 38%,rgba(210,240,255,.75),transparent 60%),
+    radial-gradient(1px 1px at 7% 42%,rgba(180,220,250,.55),transparent 60%),
+    radial-gradient(1.2px 1.2px at 34% 46%,rgba(200,235,255,.5),transparent 60%),
+    radial-gradient(1px 1px at 74% 44%,rgba(190,225,250,.5),transparent 60%)}
+#n360[data-sky="night"] .n360-stars{opacity:.9}
+#n360[data-sky="dawn"] .n360-stars{opacity:.28}
+.n360-glow{position:absolute;left:50%;top:34%;width:min(900px,140vw);height:44%;transform:translate(-50%,0);
+  background:radial-gradient(ellipse 50% 50% at 50% 70%,rgba(90,180,255,.28),rgba(40,110,190,.10) 45%,transparent 72%);
+  pointer-events:none}
+#n360[data-sky="night"] .n360-glow{background:radial-gradient(ellipse 50% 50% at 50% 70%,rgba(60,130,220,.20),rgba(30,80,150,.08) 45%,transparent 72%)}
+#n360[data-sky="dawn"] .n360-glow{background:radial-gradient(ellipse 50% 50% at 50% 70%,rgba(255,180,150,.26),rgba(120,110,190,.10) 46%,transparent 72%)}
+#n360[data-sky="dusk"] .n360-glow{background:radial-gradient(ellipse 50% 50% at 50% 70%,rgba(255,150,110,.30),rgba(130,90,170,.12) 46%,transparent 72%)}
+.n360-ground{position:absolute;left:0;right:0;top:42%;bottom:0;
+  background:linear-gradient(180deg,#0B2234 0%,#081826 20%,#040C15 60%,#02060B 100%)}
+.n360-weather{position:absolute;inset:0;opacity:0;transition:opacity .8s ease;pointer-events:none;
+  background:linear-gradient(180deg,rgba(10,24,40,.55),rgba(6,16,28,.30))}
+#n360[data-wx="cloud"] .n360-weather{opacity:.55}
+#n360[data-wx="rain"] .n360-weather{opacity:.8}
+#n360[data-wx="storm"] .n360-weather{opacity:.92}
+#n360[data-wx="fog"] .n360-weather{opacity:.85;background:linear-gradient(180deg,rgba(90,120,150,.35),rgba(30,50,70,.35))}
+#n360[data-wx="snow"] .n360-weather{opacity:.6;background:linear-gradient(180deg,rgba(120,150,180,.38),rgba(40,60,85,.30))}
+.n360-rain{position:absolute;inset:0;opacity:0;transition:opacity .8s ease;pointer-events:none;
+  background-image:repeating-linear-gradient(104deg,rgba(190,230,255,0) 0 22px,rgba(190,230,255,.10) 22px 23px,rgba(190,230,255,0) 23px 46px)}
+#n360[data-wx="rain"] .n360-rain{opacity:.7}
+#n360[data-wx="storm"] .n360-rain{opacity:.85}
+
+/* camadas panorâmicas (3 cópias = 360° sem emenda) */
+.n360-layer{position:absolute;left:0;display:flex;pointer-events:none;will-change:auto}
+.n360-layer .n360-tile{height:100%;background-repeat:no-repeat;background-size:100% 100%;flex:0 0 auto}
+.n360-far{width:400%;height:21%;bottom:58%;z-index:2}
+.n360-far .n360-tile{width:25%}
+.n360-near{width:500%;height:27%;bottom:53%;z-index:3}
+.n360-near .n360-tile{width:20%}
+.n360-horizon{position:absolute;left:0;right:0;top:42%;height:14%;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(50,120,185,.16) 55%,rgba(10,26,42,.5))}
+.n360-road{position:absolute;inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.n360-road .n360-lane{stroke:rgba(190,230,255,.42);stroke-linecap:round}
+.n360-road .n360-lane-glow{stroke:rgba(63,182,255,.22);stroke-linecap:round}
+.n360-road .n360-redge{stroke:rgba(120,200,255,.28);stroke-width:2.5;fill:none}
+#n360.moving:not(.reduced) .n360-lane{animation:n360Lane 1.05s linear infinite}
+@keyframes n360Lane{from{stroke-dashoffset:0}to{stroke-dashoffset:-26}}
+#n360.reduced .n360-lane{animation:none!important}
+@media (prefers-reduced-motion:reduce){
+  #n360.on{animation:none}
+  #n360.moving .n360-lane{animation:none!important}
+}
+
+/* ---------- camada de imagem (Street View / generativa) ---------- */
+.n360-photo{position:absolute;inset:0;z-index:5;opacity:0;transition:opacity .45s ease;overflow:hidden;
+  background:#03080F;pointer-events:none}
+.n360-photo.on{opacity:1}
+.n360-photo img{position:absolute;left:-20%;top:0;width:140%;height:100%;object-fit:cover;object-position:50% 55%;
+  opacity:0;transition:opacity .42s ease;will-change:transform,opacity;pointer-events:none;user-select:none;-webkit-user-drag:none;
+  transform:translate3d(0,0,0);backface-visibility:hidden}
+.n360-photo img.on{opacity:1}
+.n360-vignette{position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 56%,transparent 52%,rgba(0,5,12,.52) 100%),
+             linear-gradient(180deg,rgba(2,7,14,.34),transparent 16%,transparent 80%,rgba(2,7,14,.42))}
+
+/* ---------- rota sobreposta (Reality View) ---------- */
+.n360-route{position:absolute;inset:0;z-index:7;display:none;pointer-events:none}
+.n360-route.on{display:block}
+.n360-route svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+#n360-rglow{fill:none;stroke:rgba(63,182,255,.20);stroke-width:30;stroke-linecap:round}
+#n360-rglow2{fill:none;stroke:rgba(63,182,255,.26);stroke-width:15;stroke-linecap:round}
+#n360-rline{fill:none;stroke:url(#n360-rgrad);stroke-width:7;stroke-linecap:round}
+#n360-rflow{fill:none;stroke:rgba(230,250,255,.85);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:26 40;stroke-dashoffset:0}
+#n360.moving:not(.reduced) #n360-rflow{animation:n360Flow 1.15s linear infinite}
+@keyframes n360Flow{to{stroke-dashoffset:-66}}
+#n360.reduced #n360-rflow{animation:none!important}
+#n360.moving .n360-chev path{animation:n360Chev 1.7s ease-in-out infinite}
+.n360-chev path{fill:none;stroke:#DFF8FF;stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;opacity:.5}
+.n360-chev[data-chev="1"] path{animation-delay:.22s}
+.n360-chev[data-chev="2"] path{animation-delay:.44s}
+@keyframes n360Chev{0%,100%{opacity:.32}45%{opacity:1}}
+#n360.reduced .n360-chev path{animation:none!important;opacity:.7}
+@media (prefers-reduced-motion:reduce){
+  #n360 #n360-rflow{animation:none!important}
+  #n360 .n360-chev path{animation:none!important;opacity:.7}
+}
+.n360-rdist{position:absolute;left:50%;top:38%;transform:translate(-50%,-100%);padding:3px 11px;border-radius:999px;
+  background:rgba(4,12,22,.84);border:1px solid rgba(96,200,255,.45);color:#DFF8FF;
+  font-family:'Manrope',Inter,sans-serif;font-weight:600;font-size:clamp(12px,1.45vw,17px);letter-spacing:-.01em;
+  white-space:nowrap;box-shadow:0 8px 20px -12px #000}
+
+/* ---------- carro do usuário ---------- */
+.n360-carpos{position:absolute;left:50%;bottom:calc(clamp(104px,14vh,132px) + env(safe-area-inset-bottom));
+  width:clamp(150px,min(62vw,36vh),430px);transform:translateX(-50%);z-index:8;pointer-events:none}
+.n360-carwrap{position:relative;width:100%;transform:translate3d(0,0,0);will-change:transform;transform-origin:50% 85%}
+.n360-carshadow{position:absolute;left:50%;bottom:-4%;width:88%;height:17%;transform:translateX(-50%);
+  border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.72),rgba(0,0,0,.25) 48%,rgba(0,0,0,0) 72%);z-index:0}
+#n360-car{position:relative;z-index:1;display:block;width:100%;height:auto;pointer-events:none;user-select:none;-webkit-user-drag:none;
+  mix-blend-mode:screen;-webkit-mask-image:radial-gradient(ellipse 52% 52% at 50% 52%,#000 58%,transparent 96%);
+  mask-image:radial-gradient(ellipse 52% 52% at 50% 52%,#000 58%,transparent 96%);
+  filter:drop-shadow(0 14px 18px rgba(0,0,0,.55))}
+#n360-car.gen{mix-blend-mode:normal;-webkit-mask-image:none;mask-image:none;filter:drop-shadow(0 16px 22px rgba(0,0,0,.62))}
+
+/* ---------- HUD ---------- */
+.n360-hud{position:absolute;inset:0;z-index:12;pointer-events:none}
+.n360-top{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
+  width:min(800px,calc(100% - 16px));display:flex;align-items:stretch;gap:6px}
+.n360-tbtn{flex:0 0 auto;width:46px;min-width:44px;height:48px;min-height:44px;border-radius:13px;
+  background:rgba(4,12,22,.84);border:1px solid rgba(96,186,255,.30);color:#BFE9FF;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  font-size:8px;letter-spacing:.06em;font-weight:600;pointer-events:auto;padding:0}
+.n360-tbtn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block}
+.n360-tbtn:active{background:rgba(63,182,255,.20)}
+.n360-recenter{margin-left:auto}
+.n360-man{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:5px 10px;min-height:48px;
+  border-radius:14px;background:rgba(4,12,22,.84);border:1px solid rgba(96,186,255,.28);overflow:hidden;pointer-events:none}
+.n360-man.off{display:none}
+.n360-manico{width:34px;height:34px;flex:0 0 auto;border-radius:10px;background:rgba(63,182,255,.14);
+  border:1px solid rgba(63,182,255,.32);color:#9BE7FF;display:flex;align-items:center;justify-content:center}
+.n360-manico svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.n360-mantx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.n360-mantx b{font-size:clamp(12.5px,1.4vw,15.5px);font-weight:600;color:#EAF6FF;line-height:1.15;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n360-mantx small{font-size:clamp(9.5px,1.05vw,11.5px);color:#7FA6C0;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n360-mandist{font-family:'Manrope',Inter,sans-serif;font-weight:600;font-size:clamp(14px,1.8vw,21px);
+  color:#EAF6FF;letter-spacing:-.02em;white-space:nowrap;flex:0 0 auto}
+
+.n360-provider{position:absolute;left:10px;top:calc(68px + env(safe-area-inset-top));z-index:13;
+  display:inline-flex;align-items:center;gap:6px;height:26px;max-width:calc(100% - 158px);
+  padding:0 10px;border-radius:999px;background:rgba(4,12,22,.82);border:1px solid rgba(96,186,255,.24);
+  color:#CFE6F5;font-size:10.5px;letter-spacing:.03em;pointer-events:none;white-space:nowrap;overflow:hidden}
+#n360-prov{overflow:hidden;text-overflow:ellipsis}
+.n360-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:#6E8CA0}
+.n360-dot.ok{background:#5CF2C2;box-shadow:0 0 8px rgba(92,242,194,.6)}
+.n360-dot.wait{background:#FFC46B;box-shadow:0 0 8px rgba(255,196,107,.5);animation:n360Dot 1.2s ease-in-out infinite}
+.n360-dot.local{background:#5E9BBE}
+@keyframes n360Dot{50%{opacity:.35}}
+#n360.reduced .n360-dot{animation:none!important}
+
+.n360-cluster{position:absolute;right:10px;top:calc(66px + env(safe-area-inset-top));z-index:13;
+  width:clamp(124px,32vw,158px);padding:5px 8px 6px;border-radius:13px;background:rgba(4,12,22,.82);
+  border:1px solid rgba(96,186,255,.24);display:flex;flex-direction:column;gap:1px;pointer-events:none}
+.n360-compass{position:relative;height:25px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
+.n360-tape{position:absolute;left:0;top:0;height:100%;width:2160px;will-change:auto}
+.n360-clab{position:absolute;top:1px;transform:translateX(-50%);font-size:9px;font-weight:600;
+  color:rgba(191,233,255,.82);letter-spacing:.03em;line-height:11px}
+.n360-clab.maj{color:#EAF6FF;font-size:10px}
+.n360-ctick{position:absolute;width:1px;background:rgba(170,215,245,.42)}
+.n360-cneedle{position:absolute;left:50%;top:0;width:1px;height:100%;background:linear-gradient(180deg,#9BE7FF,#3FB6FF);
+  transform:translateX(-.5px);z-index:2}
+.n360-cneedle:after{content:'';position:absolute;left:50%;top:0;transform:translateX(-50%);
+  border-left:3px solid transparent;border-right:3px solid transparent;border-top:5px solid #BFEFFF}
+.n360-clrow{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.n360-speed b{font-family:'Manrope',Inter,sans-serif;font-size:clamp(18px,2.2vw,24px);font-weight:600;
+  color:#EAF6FF;letter-spacing:-.02em;line-height:1.05}
+.n360-speed small{font-size:8.5px;color:#7FA6C0;margin-left:2px;letter-spacing:.04em}
+#n360-deg{font-family:'Manrope',Inter,sans-serif;font-size:11px;color:#9CC4DC;font-weight:500}
+
+.n360-bottom{position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  width:min(860px,calc(100% - 20px));display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;pointer-events:none}
+.n360-loc{flex:1 1 100px;min-width:0;display:flex;flex-direction:column;line-height:1.18;
+  text-shadow:0 1px 2px rgba(0,0,0,.65);pointer-events:none}
+#n360-street{font-size:clamp(12.5px,1.35vw,15px);font-weight:600;color:#EAF6FF;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#n360-city{font-size:10px;color:#93B6CB;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n360-attrib{flex:0 0 auto;margin-left:auto;font-size:9.5px;color:#93B6CB;letter-spacing:.02em;
+  text-shadow:0 1px 2px rgba(0,0,0,.65);pointer-events:none;white-space:nowrap}
+.n360-actions{flex:1 0 100%;display:flex;gap:7px;pointer-events:none}
+.n360-abtn{flex:1 1 0;min-width:0;height:46px;min-height:44px;border-radius:13px;
+  background:rgba(4,12,22,.86);border:1px solid rgba(96,186,255,.28);color:#EAF6FF;
+  font-family:'Manrope',Inter,sans-serif;font-size:clamp(11px,1.35vw,14.5px);font-weight:600;
+  letter-spacing:.01em;pointer-events:auto;padding:0 6px;white-space:nowrap;
+  display:flex;align-items:center;justify-content:center;gap:6px}
+.n360-abtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.n360-abtn.pri{background:rgba(14,46,74,.90);border-color:rgba(96,210,255,.55);color:#DFF6FF}
+.n360-abtn.danger{color:#FFC9C9;border-color:rgba(255,120,120,.36);background:rgba(44,10,14,.84)}
+.n360-abtn:active{background:rgba(63,182,255,.22)}
+
+/* paisagem larga: pílula de fonte centralizada sob o card de manobra */
+@media (min-aspect-ratio:1/1) and (min-width:700px){
+  #n360 .n360-provider{left:50%;transform:translateX(-50%);top:calc(70px + env(safe-area-inset-top));max-width:280px}
+}
+/* telas muito estreitas */
+@media (max-width:350px){
+  .n360-tbtn{width:44px;height:46px}
+  .n360-man{gap:6px;padding:5px 7px}
+  .n360-manico{width:30px;height:30px;border-radius:9px}
+  .n360-manico svg{width:19px;height:19px}
+  .n360-abtn{font-size:11px;height:44px;gap:4px}
+  .n360-abtn svg{width:14px;height:14px}
+}
+/* telas baixas (retrato curto / split screen) */
+@media (max-height:560px){
+  .n360-cluster{top:calc(60px + env(safe-area-inset-top));padding:4px 8px 5px}
+  .n360-compass{height:22px}
+  .n360-abtn{height:44px}
+  .n360-carpos{bottom:calc(100px + env(safe-area-inset-bottom))}
+}
