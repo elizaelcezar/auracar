@@ -489,7 +489,7 @@ iframe{background:#03080F;border-radius:12px}
 .lsn-ctl .play{width:68px;height:68px;background:radial-gradient(circle at 50% 32%,rgba(40,130,200,.55),rgba(4,14,26,.9));
  border:1px solid rgba(120,220,255,.55);box-shadow:0 0 26px rgba(63,182,255,.3),inset 0 0 18px rgba(63,182,255,.16)}
 .lsn-actions{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
-.chipbtn{height:44px;padding:0 18px;border-radius:14px;display:flex;align-items:center;gap:8px;
+.chipbtn{height:44px;padding:0 18px;border-radius:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;
  background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.18);color:#CFE6F5;font-size:13px;font-family:inherit}
 .chipbtn svg{width:1.15em;height:1.15em;min-width:16px;min-height:16px;fill:none;stroke:currentColor;stroke-width:1.6;flex:0 0 auto}
 .chipbtn.pri{background:rgba(63,182,255,.12);border-color:rgba(63,182,255,.4);color:#9BE7FF}
@@ -2301,6 +2301,27 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 #av-listen .cover #ls-initials{display:none!important}
 #av-listen .cover #cover-vis{transition:opacity .35s ease,filter .35s ease}
 #av-listen .cover:not(.playing) #cover-vis{opacity:.5;filter:saturate(.75) brightness(.9)}
+/* capa: animação de áudio ou vídeo do YouTube (escolha do usuário) */
+.cover.video{background:#000}
+.cover.video #cover-vis,.cover.video #ls-initials{display:none!important}
+.ytbox{position:absolute;inset:0;z-index:2;display:none;background:#000}
+.cover.video .ytbox{display:block}
+.ytbox iframe{width:100%;height:100%;border:0;display:block;background:#000}
+.ytmsg{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  padding:22px;text-align:center;font-size:13px;line-height:1.5;color:#B9D7E8;background:rgba(3,8,15,.84);
+  transition:opacity .25s ease}
+.ytmsg span{position:static!important;font-size:inherit!important;font-weight:400!important;letter-spacing:0!important;color:inherit!important;z-index:auto!important}
+.ytmsg.hide{opacity:0;pointer-events:none}
+.ytmsg.err{background:rgba(3,8,15,.93)}
+.ytmsg .ytopen{display:none;height:38px;padding:0 16px;border-radius:11px;font-family:inherit;font-size:12.5px;white-space:nowrap;
+  color:#9BE7FF;background:rgba(63,182,255,.12);border:1px solid rgba(63,182,255,.4)}
+.ytmsg.err .ytopen{display:inline-flex;align-items:center}
+.lsn-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lsn-mode{display:flex;padding:3px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(96,186,255,.16)}
+.lsn-mode button{height:28px;padding:0 11px;border-radius:9px;border:0;background:transparent;color:#6F93A8;
+  font-family:inherit;font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+.lsn-mode button.on{background:rgba(63,182,255,.16);color:#BFEFFF;box-shadow:inset 0 0 0 1px rgba(96,186,255,.22)}
+@media (max-aspect-ratio:1/1){.lsn-top{justify-content:center}}
 
 #dock{display:none!important}
 
@@ -2585,8 +2606,9 @@ html.booting #tabs,html.booting #bottom,html.booting #topbar,html.booting #dock{
 .lsn-playrow{display:flex;flex-direction:column;align-items:flex-start}
 @media (min-aspect-ratio:1/1),(min-width:820px){
   .lsn-playrow{flex-direction:row;align-items:center;gap:clamp(14px,2vw,26px);margin-top:clamp(16px,2.6vh,30px)}
-  .lsn-playrow .lsn-ctl{margin-top:0}
-  .lsn-playrow .lsn-actions{margin-top:0;flex-wrap:nowrap}
+  .lsn-playrow .lsn-ctl{margin-top:0;flex:0 0 auto}
+  .lsn-playrow .lsn-actions{margin-top:0;flex-wrap:nowrap;flex:0 0 auto}
+  .lsn-playrow .lsn-actions .chipbtn{flex:0 0 auto}
 }
 @media (max-aspect-ratio:1/1) and (max-width:819px){
   .lsn-playrow{width:100%;align-items:center}
@@ -3359,9 +3381,21 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 <div class="airview" id="av-listen">
   <button class="aback" data-back="1" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
   <div class="lsn">
-    <div class="cover"><canvas id="cover-vis" aria-hidden="true"></canvas><span id="ls-initials">NM</span></div>
+    <div class="cover" id="ls-cover"><canvas id="cover-vis" aria-hidden="true"></canvas>
+      <div class="ytbox" id="ls-ytbox" aria-hidden="true">
+        <iframe id="ls-ytframe" title="Vídeo do YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        <div class="ytmsg hide" id="ls-ytmsg"><span id="ls-ytmsg-txt">Carregando vídeo…</span><button class="ytopen" id="ls-ytopen2" type="button">Abrir no YouTube</button></div>
+      </div>
+      <span id="ls-initials">NM</span>
+    </div>
     <div class="lsn-info">
-      <div class="lsn-k">YouTube Music · Bluetooth / AUX</div>
+      <div class="lsn-top">
+        <div class="lsn-k">YouTube Music · Bluetooth / AUX</div>
+        <div class="lsn-mode" role="group" aria-label="Capa da música">
+          <button id="ls-mode-vis" class="on" type="button" aria-pressed="true">Animação</button>
+          <button id="ls-mode-video" type="button" aria-pressed="false">Vídeo</button>
+        </div>
+      </div>
       <div class="lsn-title" id="ls-title">Nenhuma música</div>
       <div class="lsn-artist" id="ls-artist">Abra o YouTube Music ou escolha seus arquivos</div>
       <div class="lsn-prog"><span id="ls-cur">0:00</span><div class="bar" id="ls-bar"><i id="ls-fill"></i></div><span id="ls-dur">0:00</span></div>
@@ -3372,6 +3406,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
         <button id="ls-next" aria-label="Próxima"><svg viewBox="0 0 24 24"><path d="M15 5h3v14h-3zM4 5l10 7-10 7z"/></svg></button>
       </div>
       <div class="lsn-actions">
+        <button class="chipbtn" id="ls-yt"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.8 12 4.8 12 4.8s-5.9 0-7.6.4a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.7.4 7.6.4 7.6.4s5.9 0 7.6-.4a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8z"/><path d="M10 15l5-3-5-3z"/></svg>Abrir YouTube</button>
         <button class="chipbtn pri" id="ls-ytm"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>Abrir YouTube Music</button>
         <button class="chipbtn" id="ls-access" style="display:none">Ativar acesso a notificações</button>
         <button class="chipbtn" id="ls-permset" style="display:none">Permitir configurações restritas</button>
@@ -3832,6 +3867,7 @@ function show(n,opts){
   opts=opts||{};
   if(n==='health'||n==='connect')n='diag';
   if(cur==='drive'&&n!=='drive'){clearTimeout(__drvVoiceT);try{drvListenStop()}catch(e){}}
+  if(cur==='listen'&&n!=='listen'){try{lsYtStop(true)}catch(e){}}
   try{if(n&&!opts.noSave)store.set('mm_view',n)}catch(e){}
   if(!opts.back&&cur&&cur!==n){if(HIST[HIST.length-1]!==cur)HIST.push(cur);if(HIST.length>40)HIST.shift()}
   const air=AIRVIEWS.includes(n), immersive=n==='home'||air;
@@ -3851,7 +3887,7 @@ function show(n,opts){
         clearTimeout(__drvVoiceT);
         __drvVoiceT=setTimeout(()=>{try{drvVoiceAsk()}catch(e){}},700);
       }
-    }if(n==='listen'){lsSync();mediaRender();tryAutoMediaPerm();try{coverVisStart();sysVisStart()}catch(e){}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();try{applyCarImages();fetchGeneratedCar()}catch(e){}}if(n==='diag'){diagBuild();diagSync();}
+    }if(n==='listen'){lsYtHold=true;try{lsSync();mediaRender();tryAutoMediaPerm();lsYtApply(false)}finally{lsYtHold=false}}if(n==='health'){hlBuild();hlSync();}if(n==='car'){carSync();try{applyCarImages();fetchGeneratedCar()}catch(e){}}if(n==='diag'){diagBuild();diagSync();}
     renderDock();return}
   const target=n==='vehicle'?$('#vehicle'):$('#v-'+n);
   if(!target || !VIEWS.includes(n)) return;
@@ -5198,6 +5234,7 @@ function lsSync(){
     ''}
   const f=$('#ls-fill');if(f)f.style.width=(audio.duration?clamp(audio.currentTime/audio.duration,0,1)*100:0)+'%';
   $('#ls-cur').textContent=fmt(audio.currentTime||0);$('#ls-dur').textContent=fmt(audio.duration||0);
+  if(typeof lsYtSync==='function'&&!lsYtHold&&typeof cur!=='undefined'&&cur==='listen'&&typeof lsMode!=='undefined'&&lsMode==='video')lsYtSync(false,true);
 }
 const HLL={rpm:['Rotação','rpm'],spd:['Velocidade','km/h'],temp:['Temperatura','°C'],volt:['Bateria','V'],
  fuel:['Combustível','%'],load:['Carga do motor','%'],thr:['Acelerador','%'],iat:['Ar de admissão','°C'],
@@ -5249,6 +5286,149 @@ function hlSync(){
   }
   healthUi();
 }
+/* capa: animação de áudio x vídeo do YouTube (escolha do usuário) */
+const YT_WEB_FALLBACK='https://auracar-web-cbc626-168-138-247-146.sslip.io';
+const ytWrapBase=()=>((location.protocol==='http:'||location.protocol==='https:')?location.origin:YT_WEB_FALLBACK)+'/yt.html';
+let lsMode=(store.get('mm_ls_mode','vis')==='video')?'video':'vis';
+let lsYtHold=false;
+let lsYt={query:'',id:'',token:0,loading:false,ready:false,timer:0};
+function lsTrackData(){
+  try{
+    if(typeof sysMedia==='function'&&sysMedia()){
+      return {title:String(SYS.title||'').trim(),artist:String(SYS.artist||'').trim()};
+    }
+  }catch(e){}
+  try{
+    if(typeof pl!=='undefined'&&pl&&pl.length&&idx>=0&&pl[idx]&&typeof meta==='function')return meta(pl[idx]);
+  }catch(e){}
+  return {title:'',artist:''};
+}
+function lsTrackQuery(){
+  const m=lsTrackData();
+  return [m.title,m.artist].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+}
+function lsYtSetMsg(txt,err){
+  const box=$('#ls-ytmsg');if(!box)return;
+  const t=$('#ls-ytmsg-txt');if(t)t.textContent=txt||'';
+  box.classList.toggle('hide',!txt);
+  box.classList.toggle('err',!!err);
+  if(!txt){clearTimeout(lsYt.timer);lsYt.timer=0}
+}
+function lsYtStop(clear){
+  lsYt.token++;
+  lsYt.loading=false;lsYt.ready=false;
+  clearTimeout(lsYt.timer);lsYt.timer=0;
+  const f=$('#ls-ytframe');if(f){try{f.src='about:blank'}catch(e){}}
+  if(clear){lsYt.query='';lsYt.id=''}
+  lsYtSetMsg('',false);
+}
+async function lsYtSearch(q){
+  const key=q.toLowerCase().trim();
+  try{
+    const c=JSON.parse(sessionStorage.getItem('mm_yt_q')||'{}');
+    if(c&&c[key]&&Date.now()-c[key].at<1800000)return c[key].id;
+  }catch(e){}
+  const ctrl=('AbortController' in window)?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>{try{ctrl.abort()}catch(e){}},9000):null;
+  try{
+    const base=(typeof CAR_IMAGE_API!=='undefined'&&CAR_IMAGE_API)?CAR_IMAGE_API:CAR_IMAGE_DEFAULT;
+    const r=await fetch(base+'/api/youtube/search?q='+encodeURIComponent(q),ctrl?{signal:ctrl.signal}:undefined);
+    if(!r.ok)throw new Error('http '+r.status);
+    const d=await r.json();
+    const id=String((d&&d.videoId)||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,11);
+    if(!id)throw new Error('sem vídeo');
+    try{
+      const c=JSON.parse(sessionStorage.getItem('mm_yt_q')||'{}');
+      c[key]={id,at:Date.now()};
+      const ks=Object.keys(c).slice(-40),o={};ks.forEach(k=>o[k]=c[k]);
+      sessionStorage.setItem('mm_yt_q',JSON.stringify(o));
+    }catch(e){}
+    return id;
+  }finally{if(timer)clearTimeout(timer)}
+}
+async function lsYtSync(force,autoplay){
+  if(lsMode!=='video')return;
+  const q=lsTrackQuery();
+  if(!q){
+    if(!lsYt.id&&!lsYt.loading)lsYtSetMsg('Toque em uma música no YouTube Music para ver o vídeo aqui.',false);
+    return;
+  }
+  if(!force&&q===lsYt.query&&(lsYt.id||lsYt.loading))return;
+  const token=++lsYt.token;
+  lsYt.query=q;lsYt.id='';lsYt.loading=true;lsYt.ready=false;
+  clearTimeout(lsYt.timer);lsYt.timer=0;
+  lsYtSetMsg('Buscando vídeo…',false);
+  const f=$('#ls-ytframe');if(f){try{f.src='about:blank'}catch(e){}}
+  let id='';
+  try{id=await lsYtSearch(q)}catch(e){}
+  if(token!==lsYt.token||lsMode!=='video')return;
+  lsYt.loading=false;
+  if(!id){
+    lsYtSetMsg('Vídeo não encontrado para “'+(lsTrackData().title||'esta música')+'”.',true);
+    return;
+  }
+  lsYt.id=id;
+  lsYtSetMsg('Carregando vídeo…',false);
+  const f2=$('#ls-ytframe');
+  if(f2){
+    const auto=(autoplay===false)?0:1;
+    f2.src=ytWrapBase()+'?v='+encodeURIComponent(id)+'&autoplay='+auto+'&_='+Date.now();
+  }
+  lsYt.timer=setTimeout(()=>{
+    if(token===lsYt.token&&!lsYt.ready&&lsMode==='video')
+      lsYtSetMsg('Não foi possível exibir o vídeo aqui. Toque em “Abrir no YouTube”.',true);
+  },14000);
+}
+function lsYtApply(autoplay){
+  const cover=$('#ls-cover');
+  const video=lsMode==='video';
+  if(cover)cover.classList.toggle('video',video);
+  const bv=$('#ls-mode-vis'),bY=$('#ls-mode-video');
+  if(bv){bv.classList.toggle('on',!video);bv.setAttribute('aria-pressed',String(!video))}
+  if(bY){bY.classList.toggle('on',video);bY.setAttribute('aria-pressed',String(video))}
+  const yb=$('#ls-ytbox');if(yb)yb.setAttribute('aria-hidden',String(!video));
+  if(video){
+    try{if(__visRaf)cancelAnimationFrame(__visRaf)}catch(e){}
+    __visOn=false;__visRaf=null;
+    try{sysVisStop()}catch(e){}
+    const cv=$('#cover-vis');if(cv){try{cv.getContext('2d').clearRect(0,0,cv.width,cv.height)}catch(e){}}
+    lsYtSync(true,autoplay);
+  }else{
+    lsYtStop(true);
+    try{coverVisStart();if(typeof SYS!=='undefined'&&SYS&&SYS.playing)sysVisStart()}catch(e){}
+  }
+}
+function lsSetMode(mode,autoplay){
+  lsMode=(mode==='video')?'video':'vis';
+  try{store.set('mm_ls_mode',lsMode)}catch(e){}
+  lsYtApply(autoplay);
+}
+function lsOpenYouTube(){
+  const q=lsTrackQuery();
+  let u='https://www.youtube.com/';
+  if(lsYt.id&&lsYt.query===q)u='https://www.youtube.com/watch?v='+encodeURIComponent(lsYt.id);
+  else if(q)u='https://www.youtube.com/results?search_query='+encodeURIComponent(q);
+  try{extOpen(u)}catch(e){}
+  try{toast('Abrindo YouTube')}catch(e){}
+}
+window.addEventListener('message',e=>{
+  try{
+    const fr=$('#ls-ytframe');
+    if(!fr||e.source!==fr.contentWindow)return;
+    const d=typeof e.data==='string'?JSON.parse(e.data):e.data;
+    if(!d||d.auraYt!==1)return;
+    if(d.type==='ready'){
+      lsYt.ready=true;lsYtSetMsg('',false);
+    }else if(d.type==='error'){
+      lsYtSetMsg('Não foi possível exibir o vídeo aqui. Toque em “Abrir no YouTube”.',true);
+    }
+  }catch(err){}
+});
+$('#ls-mode-vis')&&($('#ls-mode-vis').onclick=()=>lsSetMode('vis'));
+$('#ls-mode-video')&&($('#ls-mode-video').onclick=()=>lsSetMode('video',true));
+$('#ls-yt')&&($('#ls-yt').onclick=()=>lsOpenYouTube());
+$('#ls-ytopen2')&&($('#ls-ytopen2').onclick=e=>{e.stopPropagation();lsOpenYouTube()});
+
 $('#ls-ytm').onclick=()=>extOpen('https://music.youtube.com','_blank','noopener');
 $('#ls-play').onclick=()=>togglePlay();
 $('#ls-prev').onclick=()=>prevTrack();
@@ -8426,9 +8606,12 @@ function mediaRender(){
     if(lp)lp.innerHTML='<svg viewBox="0 0 24 24">'+(SYS.playing?P.pause:P.play)+'</svg>';
     __sysSync={pos:Math.max(0,(SYS.position||0)/1000),dur:Math.max(0,(SYS.duration||0)/1000),
       at:Date.now(),playing:!!SYS.playing,speed:(SYS.speed||1)||1};
-    if(SYS.playing)sysVisStart();else sysVisStop();
+    if(SYS.playing){
+      if(!(typeof lsMode!=='undefined'&&lsMode==='video'))sysVisStart();
+    }else sysVisStop();
     progTick();
   }
+  if(typeof cur!=='undefined'&&cur==='listen'&&!lsYtHold&&typeof lsMode!=='undefined'&&lsMode==='video'&&typeof lsYtSync==='function')lsYtSync(false,true);
   renderDock();
 }
 function mediaRefresh(){if(!NATM)return;try{SYS=JSON.parse(NATM.list()||'{}');mediaRender()}catch(e){}}
@@ -9310,7 +9493,7 @@ function drawCoverScene(ctx,w,h,bars,wave,amp,t,idle){
 function coverVis(){
   const cv=document.getElementById('cover-vis');
   const view=document.getElementById('av-listen');
-  if(!cv||!view||!view.classList.contains('on')){__visOn=false;__visRaf=null;return}
+  if(!cv||!view||!view.classList.contains('on')||(typeof lsMode!=='undefined'&&lsMode==='video')){__visOn=false;__visRaf=null;return}
   __visOn=true;__visRaf=requestAnimationFrame(coverVis);
   const ctx=cv.getContext('2d');
   const dpr=Math.min(2,window.devicePixelRatio||1);

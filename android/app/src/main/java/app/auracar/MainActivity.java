@@ -146,8 +146,13 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
-                if (scheme.equals("http") || scheme.equals("https") || scheme.equals("geo")
-                        || scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("intent")) {
+                boolean web = scheme.equals("http") || scheme.equals("https");
+                /* iframes (vídeo do YouTube / wrapper do app) carregam dentro do WebView */
+                if (!req.isForMainFrame() && web) {
+                    return false;
+                }
+                if (web || scheme.equals("geo") || scheme.equals("tel")
+                        || scheme.equals("mailto") || scheme.equals("intent")) {
                     openExternal(u.toString());
                     return true;
                 }

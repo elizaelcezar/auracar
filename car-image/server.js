@@ -645,6 +645,69 @@ app.get("/api/car-models", (_req, res) => {
   res.json(stmtList.all());
 });
 
+/* ---------- busca de vídeo do YouTube (capa da tela Ouvir) ---------- */
+const ytSearchCache = new Map();
+const YT_CACHE_TTL_MS = 10 * 60 * 1000;
+const YT_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36";
+
+function ytDecode(raw) {
+  try { return JSON.parse('"' + String(raw || "").replace(/\n/g, "\\n") + '"'); }
+  catch (_) { return String(raw || ""); }
+}
+
+async function searchYouTube(query) {
+  const q = String(query || "").replace(/\s+/g, " ").trim().slice(0, 140);
+  if (!q) throw new Error("Consulta vazia.");
+  const now = Date.now();
+  const cached = ytSearchCache.get(q);
+  if (cached && now - cached.at < YT_CACHE_TTL_MS) return cached;
+
+  const url = "https://www.youtube.com/results?search_query=" + encodeURIComponent(q)
+    + "&sp=EgIQAQ%253D%253D&hl=pt-BR&gl=BR";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  let html = "";
+  try {
+    const r = await fetch(url, {
+      signal: ctrl.signal,
+      headers: { "user-agent": YT_UA, "accept-language": "pt-BR,pt;q=0.9,en;q=0.6" },
+    });
+    if (!r.ok) throw new Error("YouTube respondeu " + r.status);
+    html = await r.text();
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const re = /"videoRenderer":\{"videoId":"([\w-]{11})"[\s\S]{0,1800}?"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/g;
+  const m = re.exec(html);
+  if (!m) throw new Error("Nenhum vídeo encontrado.");
+  const item = { videoId: m[1], title: ytDecode(m[2]), query: q, at: now };
+  if (ytSearchCache.size >= 300) {
+    const oldest = ytSearchCache.keys().next().value;
+    if (oldest !== undefined) ytSearchCache.delete(oldest);
+  }
+  ytSearchCache.set(q, item);
+  return item;
+}
+
+app.get("/api/youtube/search", rateLimit, async (req, res) => {
+  try {
+    const q = String(req.query.q || "").trim();
+    if (!q) return res.status(400).json({ ok: false, error: "Parâmetro 'q' é obrigatório." });
+    const item = await searchYouTube(q);
+    return res.json({
+      ok: true,
+      videoId: item.videoId,
+      title: item.title,
+      query: item.query,
+      url: "https://www.youtube.com/watch?v=" + item.videoId,
+    });
+  } catch (err) {
+    console.warn("youtube search:", err.message);
+    return res.status(502).json({ ok: false, error: "Não foi possível buscar o vídeo agora." });
+  }
+});
+
 function statusPayload(row) {
   if (!row) return { status: "missing" };
   if (row.status === "ready" && row.image_path) {

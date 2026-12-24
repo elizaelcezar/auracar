@@ -116,6 +116,7 @@ a URL versionada, o provedor e a caixa da placa.
 - `GET /api/car-image/status?key=<modelKey>` — acompanha o job e devolve `plate`.
 - `GET /api/car-image?key=<modelKey>` — alias do status.
 - `GET /api/car-models` — modelos já cacheados.
+- `GET /api/youtube/search?q=<texto>` — busca o primeiro vídeo do YouTube para a música atual (cache de 10 min), usado pelo player interno da tela Ouvir.
 - `GET /cars/<arquivo>?v=<pipeline>` — PNG transparente versionado.
 
 ## Custo e duplicidade

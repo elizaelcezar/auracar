@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>AURACAR · Vídeo</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}
+#player,#player iframe{width:100%;height:100%;border:0;display:block}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search);
+  var id=String(q.get('v')||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,11);
+  var autoplay=q.get('autoplay')==='1';
+  var ready=false,failed=false;
+  function post(o){o.auraYt=1;try{parent.postMessage(JSON.stringify(o),'*')}catch(e){}}
+  function fail(code){if(failed)return;failed=true;post({type:'error',code:String(code||'load')})}
+  if(!id){fail('bad-id');return}
+  window.onYouTubeIframeAPIReady=function(){
+    try{
+      new YT.Player('player',{
+        videoId:id,
+        width:'100%',
+        height:'100%',
+        playerVars:{
+          autoplay:autoplay?1:0,
+          playsinline:1,
+          controls:1,
+          rel:0,
+          modestbranding:1,
+          iv_load_policy:3,
+          fs:1,
+          enablejsapi:1,
+          origin:location.origin
+        },
+        events:{
+          onReady:function(e){
+            ready=true;
+            post({type:'ready'});
+            if(autoplay){try{e.target.playVideo()}catch(_){}}
+          },
+          onStateChange:function(e){
+            post({type:'state',state:e.data});
+          },
+          onError:function(e){
+            fail('yt-'+(e&&e.data!=null?e.data:''));
+          }
+        }
+      });
+    }catch(err){fail('init')}
+  };
+  var tag=document.createElement('script');
+  tag.src='https://www.youtube.com/iframe_api';
+  tag.onerror=function(){fail('api')};
+  document.head.appendChild(tag);
+  setTimeout(function(){if(!ready)fail('timeout')},12000);
+})();
+</script>
+</body>
+</html>
