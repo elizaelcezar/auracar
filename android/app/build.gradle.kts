@@ -9,8 +9,8 @@ android {
         applicationId = "app.auracar"
         minSdk = 26
         targetSdk = 35
-        versionCode = 980
-        versionName = "0.9.80"
+        versionCode = 981
+        versionName = "0.9.81"
     }
 
     signingConfigs {

@@ -3362,7 +3362,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 
     <div class="nh-actions nh-route-actions" id="nh-routeactions">
       <button class="nh-saveroute" id="nh-saveroute" aria-label="Salvar rota"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v6h8V4M8 20v-6h8v6"/></svg></button>
-      <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Google Maps</span></button>
+      <button class="nh-go" id="drv-navbtn"><svg viewBox="0 0 24 24"><path d="M3 11l18-8-8 18-2-8-8-2z"/></svg><span>Navegar</span></button>
       <button class="nh-go waze" id="drv-wazebtn" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3.2a8.8 8.8 0 00-8.8 8.8c0 3 1.5 5.7 3.8 7.3V22l3-1.7c.6.1 1.3.2 2 .2a8.8 8.8 0 000-17.6z"/><circle cx="9" cy="10.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="15" cy="10.5" r="1.15" fill="currentColor" stroke="none"/><path d="M8.4 14.4c1 1.2 2.2 1.8 3.6 1.8s2.6-.6 3.6-1.8"/></svg><span>Waze</span></button>
     </div>
 
@@ -3869,7 +3869,7 @@ function navAppsInit(){
   else{__hasWaze=natHasPkg(PKG_WAZE);__hasMaps=natHasPkg(PKG_MAPS)}
   const wb=$('#drv-wazebtn');if(wb)wb.style.display=__hasWaze?'flex':'none';
   const row=$('#nh-routeactions');if(row)row.classList.toggle('haswaze',__hasWaze);
-  const lbl=$('#drv-navbtn span');if(lbl)lbl.textContent=__hasMaps?'Google Maps':'Instalar Google Maps';
+  const lbl=$('#drv-navbtn span');if(lbl)lbl.textContent='Navegar';
 }
 try{
   const _mig=(window.AuraCar&&window.AuraCar.takeWebData)?window.AuraCar.takeWebData():'';
@@ -5606,11 +5606,12 @@ function openRouteTo(destName,pos,via,addrText,app){
   if(!destName)return false;
   const stops=(via||[]).filter(Boolean).slice(0,9);
   const exact=!!(pos&&isFinite(pos.lat)&&pos.exact!==false);
+  const destPos=exact?{lat:+pos.lat,lon:+pos.lon}:null;
   const destArg=exact?((+pos.lat)+','+(+pos.lon)):String(addrText||DRV_ADDR||destName).trim();
   const wp=stops.map(gmapsArg).filter(Boolean);
-  const navApp=app||'maps';
-  if(navApp!=='waze'&&!__hasMaps){try{extOpen(PLAY_MAPS)}catch(e){};toast('Instale o Google Maps');return false}
-  let url;
+  const navApp=app||'nav';
+  const stopData=stops.map(x=>({name:(x&&x.name)||String(x),full:(x&&x.full)||'',lat:(x&&x.lat!=null)?+x.lat:null,lon:(x&&x.lon!=null)?+x.lon:null,exact:!(x&&x.exact===false)}));
+  let url='';
   if(navApp==='waze'){
     url=exact&&pos&&pos.lat!=null
       ? 'https://waze.com/ul?ll='+(+pos.lat)+','+(+pos.lon)+'&navigate=yes'
@@ -5619,15 +5620,23 @@ function openRouteTo(destName,pos,via,addrText,app){
     url='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(destArg);
     if(wp.length)url+='&waypoints='+encodeURIComponent(wp.join('|'));
   }
+  const inApp=navApp!=='waze'&&!!window.maplibregl;
+  if(!inApp&&navApp!=='waze'&&!__hasMaps){try{extOpen(PLAY_MAPS)}catch(e){};toast('Instale o Google Maps');return false}
   try{
     NAV={dest:destName,destFull:destArg,stops:stops.map(x=>(x&&x.name)||String(x)),
-      stopData:stops.map(x=>({name:(x&&x.name)||String(x),full:(x&&x.full)||'',lat:(x&&x.lat!=null)?+x.lat:null,lon:(x&&x.lon!=null)?+x.lon:null,exact:!(x&&x.exact===false)})),
-      destPos:exact?{lat:+pos.lat,lon:+pos.lon}:null,
-      at:Date.now(),external:true,externalAt:Date.now()};
+      stopData,destPos,at:Date.now(),external:!inApp,externalAt:inApp?0:Date.now()};
+    if(inApp)NAV.source='aura360';
     store.set('mm_nav',NAV);
   }catch(e){}
   try{tripStart(destName)}catch(e){}
   try{renderDock()}catch(e){}
+  if(inApp){
+    /* navegação integrada (mapa + Aura 360), sem sair para o Google Maps */
+    try{closeNavResume()}catch(e){}
+    try{clearRouteFields()}catch(e){}
+    try{n3Start(destName,stopData,destPos)}catch(e){try{console.warn('n3Start',e)}catch(_){}}
+    return true;
+  }
   try{extOpen(url)}catch(e){try{location.href=url}catch(_){} }
   clearRouteFields();
   return true;
@@ -5648,8 +5657,8 @@ async function drvGo(app){
     try{const g=await n3Geocode(dest);if(g&&isFinite(g.lat))pos={lat:g.lat,lon:g.lon,name:dest,exact:true}}catch(e){}
   }
   draftSave();
-  openRouteTo(dest,pos,via,addrText,app||'maps');
-  toast((app==='waze')?'Abrindo no Waze…':'Abrindo no Google Maps…');
+  openRouteTo(dest,pos,via,addrText,app||'nav');
+  toast((app==='waze')?'Abrindo no Waze…':'Iniciando navegação…');
 }
 $('#drv-dest').addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
@@ -8417,7 +8426,7 @@ if(__sbd)__sbd.onclick=()=>closeSearch();
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#av-drive').classList.contains('searching')){e.preventDefault();closeSearch()}
 });
-$('#drv-navbtn').onclick=()=>drvGo('maps');
+$('#drv-navbtn').onclick=()=>drvGo('nav');
 $('#drv-wazebtn')&&($('#drv-wazebtn').onclick=()=>drvGo('waze'));
 
 
@@ -8487,9 +8496,18 @@ $('#nr-maps')&&($('#nr-maps').onclick=()=>{closeNavResume();n3Resume()});
 $('#nr-page')&&($('#nr-page').onclick=()=>{closeNavResume();show('drive',{noVoice:true})});
 $('#navresume')&&($('#navresume').onclick=e=>{if(e.target&&e.target.id==='navresume')closeNavResume()});
 function n3Resume(){
-  /* retomar = abrir/focar o Google Maps na rota ativa, sem recalcular nem reiniciar */
+  /* retomar = voltar à navegação integrada na rota ativa, sem sair para o Google Maps */
+  try{if(N3.route&&N3.dest){show('drive',{noVoice:true});n3Show(true);return}}catch(e){}
+  try{if(typeof n3Restore==='function'&&n3Restore())return}catch(e){}
+  if(NAV&&window.maplibregl){
+    const stopData=(NAV.stopData&&NAV.stopData.length?NAV.stopData:(NAV.stops||[]).map(n=>({name:(n&&n.name)||String(n)})))
+      .map(x=>({name:x.name||String(x),lat:x.lat!=null?+x.lat:null,lon:x.lon!=null?+x.lon:null,full:x.full||x.name||''}));
+    const pos=(NAV.destPos&&isFinite(NAV.destPos.lat)&&isFinite(NAV.destPos.lon))?{lat:+NAV.destPos.lat,lon:+NAV.destPos.lon}:null;
+    try{show('drive',{noVoice:true})}catch(e){}
+    try{n3Start(NAV.dest||NAV.destFull,stopData,pos);return}catch(e){}
+  }
   if(NAV){
-    try{if(!TRIP)tripStart(NAV.dest||'Google Maps')}catch(e){}
+    try{if(!TRIP)tripStart(NAV.dest||'Navegação')}catch(e){}
     const url=mapsUrlFromNav(NAV);
     if(url){try{extOpen(url)}catch(e){};return}
   }
@@ -9084,7 +9102,7 @@ const ghDl=document.getElementById('gh-dl');if(ghDl)ghDl.onclick=()=>extOpen('ht
   setTimeout(go,1200);
 })();
 const APK_VER_URL='https://raw.githubusercontent.com/elizaelcezar/auracar/main/web/version.json';
-const WEB_BUILD=114;
+const WEB_BUILD=115;
 async function checkApkUpdate(){
   const btn=document.getElementById('gh-dl');if(!btn)return;
   btn.classList.remove('on');
@@ -10007,7 +10025,7 @@ async function aNavTo(name,pos){
   try{show('drive',{noVoice:true})}catch(e){}
   const f=document.getElementById('drv-dest');
   if(f){f.value=name;try{f.dispatchEvent(new Event('input',{bubbles:true}))}catch(e){}}
-  aSay('Abrindo rota para '+name+' no Google Maps.');
+  aSay('Iniciando navegação para '+name+'.');
   let p=pos;
   if((!p||!isFinite(p.lat))&&!typedHouseNumber(name)){
     try{const g=await n3Geocode(name);if(g&&isFinite(g.lat))p={lat:g.lat,lon:g.lon,name:name,exact:true}}catch(e){}
